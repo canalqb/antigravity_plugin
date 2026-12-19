@@ -1,3 +1,6 @@
+# Pasta local com arquivos sensiveis (tokens, chaves de API, dados pessoais) - NUNCA versionar
+/nao_enviar_para_github/
+
 # Arquivos locais com segredos / anotacoes pessoais (nunca versionar)
 /implementacao.txt
 /plano_implementacao_gerenciador_modelos_hermes.txt

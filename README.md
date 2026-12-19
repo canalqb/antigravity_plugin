@@ -177,7 +177,7 @@ A interface local fica em **http://127.0.0.1:50998/** (somente localhost) com as
 | Complemento | `%USERPROFILE%\antigravity-add-model` ou `<install>\addon` |
 | Guia detalhado do zero (genérico para qualquer usuário) | [`DOCUMENTACAO_COMPLETA.md`](DOCUMENTACAO_COMPLETA.md) |
 | Guia do usuário final | [`LEIA-ME.txt`](LEIA-ME.txt) |
-| Especificação do produto | `implementacao.txt` (local, não versionado — contém token) |
+| Especificação do produto | `nao_enviar_para_github/implementacao.txt` (pasta local ignorada pelo Git — contém tokens e chaves) |
 
 ---
 
