@@ -111,6 +111,10 @@ def classify_error(status: int | None, body_text: str = "") -> tuple[str, str]:
     low = (body_text or "").lower()
     quota_words = ("quota", "credit", "insufficient", "balance", "budget", "cota", "saldo")
     if status == 400:
+        degraded_words = ("degraded", "function cannot be invoked", "model is not available",
+                          "temporarily unavailable", "temporarily not available")
+        if any(w in low for w in degraded_words):
+            return STATE_MODEL_UNAVAILABLE, "Modelo temporariamente indisponivel no fornecedor (degradado)"
         return STATE_CONFIG_ERROR, "Requisicao invalida (HTTP 400)"
     if status == 401:
         return STATE_INVALID_TOKEN, "Token invalido ou expirado (HTTP 401)"

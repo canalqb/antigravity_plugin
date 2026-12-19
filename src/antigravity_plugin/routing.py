@@ -230,7 +230,9 @@ def _try_model_once(model: dict, messages: list[dict], max_tokens: int = 8,
             latency = int((time.time() - start) * 1000)
             state, msg = providers.STATE_UNKNOWN, "Erro interno (%s)" % type(exc).__name__
 
-        if cred.get("id"):
+        # Modelo indisponivel/degradado no fornecedor nao e falha da credencial:
+        # preserva o estado dos tokens e nao tenta os demais.
+        if state != providers.STATE_MODEL_UNAVAILABLE and cred.get("id"):
             _update_cred_after_call(cred["id"], state, msg, str(status_code or ""))
         _record_usage(provider["id"], cred.get("id"), model["id"], status_code, state, latency, attempt_index)
         attempts_log.append({"credential": cred.get("label"), "credential_mask": cred.get("secret_mask", ""),
@@ -240,8 +242,8 @@ def _try_model_once(model: dict, messages: list[dict], max_tokens: int = 8,
                 "latency_ms": latency, "credential_id": cred.get("id"),
                 "credential_label": cred.get("label"), "credential_mask": cred.get("secret_mask", ""),
                 "attempts": attempts_log}
-        # 400/422 nao se resolvem trocando token -> interrompe
-        if state == providers.STATE_CONFIG_ERROR:
+        # 400/422 e indisponibilidade do modelo nao se resolvem trocando token -> interrompe
+        if state in (providers.STATE_CONFIG_ERROR, providers.STATE_MODEL_UNAVAILABLE):
             break
     return last
 
@@ -283,10 +285,14 @@ def invoke(model_id: str, messages: list[dict] | None = None, max_tokens: int = 
                 alt["primary_failure"] = {"status": result.get("status"), "message": result.get("message")}
                 return alt
     # registra alerta quando todos falharam
+    if result.get("status") == "model_unavailable":
+        hint = "Modelo indisponivel no fornecedor; tente outro modelo ou aguarde."
+    else:
+        hint = "Verifique o token em Provedores e Modelos."
     notifications.notify(
         title="Falha de inferencia: %s" % (model.get("display_name") or model.get("external_model_id")),
-        message_safe="%s: %s. Verifique o token em Provedores e Modelos." % (
-            model.get("provider_name") or model["provider_id"], result.get("message") or result.get("status")),
+        message_safe="%s: %s. %s" % (
+            model.get("provider_name") or model["provider_id"], result.get("message") or result.get("status"), hint),
         severity="warning", provider_id=model["provider_id"], model_id=model_id,
         credential_id=result.get("credential_id"), action_required=True,
     )
