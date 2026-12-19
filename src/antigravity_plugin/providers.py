@@ -216,8 +216,8 @@ def create_provider(data: dict, origin: str = "ui") -> dict:
         conn.execute(
             """INSERT INTO providers
             (id, name, provider_type, base_url, models_url, auth_type, auth_header, auth_prefix,
-             default_headers, default_payload, api_format, enabled, sync_enabled, builtin, docs_url, notes, created_at, updated_at)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?,0,?,?,?,?)""",
+             default_headers, default_payload, api_format, enabled, sync_enabled, builtin, docs_url, token_url, notes, created_at, updated_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?,0,?,?,?,?,?)""",
             (
                 pid, name, data.get("provider_type") or "custom",
                 (data.get("base_url") or "").strip(),
@@ -230,6 +230,7 @@ def create_provider(data: dict, origin: str = "ui") -> dict:
                 data.get("api_format") or "openai",
                 1 if data.get("sync_enabled", True) else 0,
                 data.get("docs_url") or "",
+                data.get("token_url") or "",
                 data.get("notes") or "", ts, ts,
             ),
         )
@@ -243,7 +244,7 @@ def create_provider(data: dict, origin: str = "ui") -> dict:
 
 def update_provider(provider_id: str, data: dict) -> dict:
     allowed = ["name", "provider_type", "base_url", "models_url", "auth_type", "auth_header",
-               "auth_prefix", "api_format", "enabled", "sync_enabled", "docs_url", "notes"]
+               "auth_prefix", "api_format", "enabled", "sync_enabled", "docs_url", "token_url", "notes"]
     conn = db.connect()
     try:
         row = conn.execute("SELECT * FROM providers WHERE id=?", (provider_id,)).fetchone()
@@ -701,11 +702,12 @@ def sync_provider(provider_id: str, origin: str = "sync") -> dict:
     error_safe = None
     conn = db.connect()
     try:
-        existing_rows = conn.execute(
-            "SELECT * FROM models WHERE provider_id=? AND source_metadata NOT LIKE '%\"manual\": true%'",
-            (provider_id,),
-        ).fetchall()
-        existing = {r["external_model_id"]: db.row_to_dict(r) for r in existing_rows}
+        all_rows = conn.execute("SELECT * FROM models WHERE provider_id=?", (provider_id,)).fetchall()
+        existing_all = {r["external_model_id"]: db.row_to_dict(r) for r in all_rows}
+        existing = {
+            ext: row for ext, row in existing_all.items()
+            if not db.json_load(row.get("source_metadata"), {}).get("manual")
+        }
     finally:
         conn.close()
 
@@ -716,27 +718,44 @@ def sync_provider(provider_id: str, origin: str = "sync") -> dict:
             secret = security.unprotect(cred["secret"])
         except Exception:
             secret = None
-    try:
-        fetched = fetch_provider_models(provider, secret)
-    except HttpError as exc:
-        state, msg = classify_error(exc.status, exc.body)
+    fetched = None
+    if not ((provider.get("models_url") or "").strip() or (provider.get("base_url") or "").strip()):
         status = "error"
-        error_safe = "%s: %s" % (state, msg)
-        fetched = None
-    except TimeoutError as exc:
-        status = "error"
-        error_safe = "timeout: %s" % exc
-        fetched = None
-    except (ConnectionError, OSError) as exc:
-        status = "error"
-        error_safe = "network: %s" % exc
-        fetched = None
-    except Exception as exc:
-        status = "error"
-        error_safe = "erro ao consultar catalogo (%s)" % type(exc).__name__
-        fetched = None
+        error_safe = "Fornecedor sem URL base/endpoint de modelos configurado"
+    else:
+        try:
+            fetched = fetch_provider_models(provider, secret)
+        except HttpError as exc:
+            state, msg = classify_error(exc.status, exc.body)
+            status = "error"
+            error_safe = "%s: %s" % (state, msg)
+            fetched = None
+        except TimeoutError as exc:
+            status = "error"
+            error_safe = "timeout: %s" % exc
+            fetched = None
+        except (ConnectionError, OSError) as exc:
+            status = "error"
+            error_safe = "network: %s" % exc
+            fetched = None
+        except Exception as exc:
+            status = "error"
+            error_safe = "erro ao consultar catalogo (%s)" % type(exc).__name__
+            fetched = None
 
     if fetched is not None:
+        # Remove duplicatas e entradas invalidas retornadas pelo provedor
+        unicos = []
+        vistos_fetch = set()
+        for m in fetched:
+            if not isinstance(m, dict):
+                continue
+            ext = m.get("external_model_id")
+            if not ext or ext in vistos_fetch:
+                continue
+            vistos_fetch.add(ext)
+            unicos.append(m)
+        fetched = unicos
         if not fetched and existing:
             status = "error"
             error_safe = "catalogo vazio retornado; lista anterior preservada"
@@ -756,8 +775,12 @@ def sync_provider(provider_id: str, origin: str = "sync") -> dict:
                 for m in fetched:
                     ext = m["external_model_id"]
                     seen.add(ext)
-                    cur = existing.get(ext)
+                    cur = existing_all.get(ext)
                     if cur:
+                        manual = db.json_load(cur.get("source_metadata"), {}).get("manual")
+                        src_meta = dict(m.get("source_metadata") or {})
+                        if manual:
+                            src_meta["manual"] = True
                         conn.execute(
                             """UPDATE models SET display_name=?, description=?, capabilities=?, context_window=?,
                                input_limit=?, output_limit=?, pricing_metadata=?, source_metadata=?,
@@ -766,7 +789,7 @@ def sync_provider(provider_id: str, origin: str = "sync") -> dict:
                             (m["display_name"], m["description"], json.dumps(m["capabilities"]),
                              m["context_window"], m["input_limit"], m["output_limit"],
                              json.dumps(m.get("pricing_metadata") or {}),
-                             json.dumps(m.get("source_metadata") or {}), ts, ts, cur["id"]),
+                             json.dumps(src_meta), ts, ts, cur["id"]),
                         )
                         updated += 1
                     else:
@@ -782,8 +805,11 @@ def sync_provider(provider_id: str, origin: str = "sync") -> dict:
                              m["output_limit"], json.dumps(m.get("pricing_metadata") or {}),
                              json.dumps(m.get("source_metadata") or {}), ts, ts, ts, ts),
                         )
+                        existing_all[ext] = {"id": mid, "external_model_id": ext, "missing_sync_count": 0,
+                                             "availability_status": "available",
+                                             "source_metadata": json.dumps(m.get("source_metadata") or {})}
                         added += 1
-                # ausentes: carencia de 2 sincronizacoes bem-sucedidas
+                # ausentes: carencia de 2 sincronizacoes bem-sucedidas (somente modelos de catalogo)
                 for ext, cur in existing.items():
                     if ext in seen:
                         continue
@@ -810,11 +836,12 @@ def sync_provider(provider_id: str, origin: str = "sync") -> dict:
             conn.commit()
         finally:
             conn.close()
-        notifications.notify(
-            title="Falha ao sincronizar %s" % provider["name"],
-            message_safe="Catalogo anterior mantido. %s" % (error_safe or ""),
-            severity="warning", provider_id=provider_id,
-        )
+        if error_safe:
+            notifications.notify(
+                title="Falha ao sincronizar %s" % provider["name"],
+                message_safe="Catalogo anterior mantido. %s" % (error_safe or ""),
+                severity="warning", provider_id=provider_id,
+            )
 
     finished = db.now_iso()
     conn = db.connect()

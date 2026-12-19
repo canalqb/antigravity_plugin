@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Antigravity plugin canalqb</title>
+<style>
+/* @CanalQb - Exclusive Design License 2026 */
+:root{--verde:#28a745;--verde-esc:#1f8a37;--erro:#d32f2f;--aviso:#ffc107;--info:#2196f3;--texto:#333;--texto2:#555;--borda:#e2e6ea;--fundo:#f4f7f5;--card:#fff;--radius:10px}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;background:var(--fundo);color:var(--texto);font-size:14px}
+header.top{background:#fff;border-bottom:3px solid var(--verde);padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;position:sticky;top:0;z-index:20}
+header.top img{width:32px;height:32px;border-radius:6px}
+header.top h1{font-size:18px;margin:0;color:var(--texto)}
+header.top .ver{font-size:12px;background:#e9f7ee;color:var(--verde-esc);padding:2px 8px;border-radius:20px;font-weight:600}
+header.top .spacer{flex:1}
+.pill{font-size:12px;padding:4px 10px;border-radius:20px;font-weight:600;background:#eee;color:#555}
+.pill.ok{background:#e9f7ee;color:var(--verde-esc)}
+.pill.err{background:#fdecea;color:var(--erro)}
+.pill.warn{background:#fff8e1;color:#8a6d00}
+nav.tabs{display:flex;gap:4px;padding:10px 20px 0;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--borda)}
+nav.tabs button{border:1px solid transparent;border-bottom:none;background:transparent;padding:9px 14px;border-radius:8px 8px 0 0;cursor:pointer;font-weight:600;color:var(--texto2);font-size:13px}
+nav.tabs button.active{background:var(--fundo);border-color:var(--borda);color:var(--verde-esc)}
+main{padding:18px 20px 50px;max-width:1280px;margin:0 auto}
+section.tab{display:none}
+section.tab.active{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--borda);border-radius:var(--radius);padding:14px 16px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.card .num{font-size:26px;font-weight:700;color:var(--verde-esc)}
+.card .lbl{font-size:12px;color:var(--texto2);text-transform:uppercase;letter-spacing:.3px}
+h2.sec{font-size:16px;margin:22px 0 10px;color:var(--texto);border-left:4px solid var(--verde);padding-left:10px}
+h3{font-size:14px;margin:0 0 8px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+button.btn{background:var(--verde);border:none;color:#fff;padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px}
+button.btn:hover{background:var(--verde-esc)}
+button.btn.sec{background:#fff;color:var(--texto);border:1px solid var(--borda)}
+button.btn.sec:hover{background:#f0f2f0}
+button.btn.danger{background:var(--erro)}
+button.btn.warn{background:#b8860b}
+button.btn.sm{padding:4px 9px;font-size:12px;border-radius:6px}
+button.btn:disabled{opacity:.5;cursor:not-allowed}
+input,select,textarea{font-family:inherit;font-size:13px;padding:7px 9px;border:1px solid var(--borda);border-radius:7px;background:#fff;color:var(--texto);max-width:100%}
+textarea{font-family:Consolas,"Roboto Mono",monospace;font-size:12px;min-height:70px;width:100%}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--texto2);font-weight:600}
+label.f input,label.f select,label.f textarea{font-weight:400}
+table.tbl{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--borda);border-radius:var(--radius);overflow:hidden}
+table.tbl th{background:#f7f9f8;text-align:left;padding:9px 10px;font-size:12px;color:var(--texto2);border-bottom:1px solid var(--borda);white-space:nowrap}
+table.tbl td{padding:8px 10px;border-bottom:1px solid #f0f2f0;vertical-align:top}
+table.tbl tr:last-child td{border-bottom:none}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:10px;background:#eef1f0;color:#555;margin:1px 2px 1px 0}
+.tag.v{background:#e9f7ee;color:var(--verde-esc)}
+.tag.w{background:#fff8e1;color:#8a6d00}
+.tag.e{background:#fdecea;color:var(--erro)}
+.tag.b{background:#e3f2fd;color:#0b5fa5}
+.small{font-size:12px;color:var(--texto2)}
+.mono{font-family:Consolas,"Roboto Mono",monospace;font-size:12px;word-break:break-all}
+.providers{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px}
+.prov-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.cred{border:1px solid var(--borda);border-radius:8px;padding:8px 10px;margin-top:8px;background:#fafcfb}
+.cred .row{row-gap:6px}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;z-index:100;padding:40px 12px;overflow:auto}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:12px;max-width:820px;width:100%;padding:18px 20px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.modal h2{margin:0 0 12px;font-size:17px;border-left:4px solid var(--verde);padding-left:10px}
+.modal .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.check{display:flex;align-items:center;gap:6px;font-size:13px}
+#toast{position:fixed;right:16px;bottom:16px;z-index:200;display:flex;flex-direction:column;gap:8px;max-width:420px}
+#toast div{background:#222;color:#fff;padding:10px 14px;border-radius:8px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#toast div.ok{background:var(--verde-esc)} #toast div.err{background:var(--erro)}
+.hidden{display:none!important}
+.ob{position:fixed;inset:0;z-index:500;background:#f4f7f5;overflow:auto;padding:28px 14px}
+.ob-card{max-width:900px;margin:0 auto;background:#fff;border:1px solid var(--borda);border-radius:14px;padding:22px 26px;box-shadow:0 6px 24px rgba(0,0,0,.08)}
+.ob-card h1{margin:0 0 4px;font-size:22px;color:var(--verde-esc)}
+.ob-card h2{font-size:15px;margin:20px 0 8px;border-left:4px solid var(--verde);padding-left:10px}
+.ob-card p,.ob-card li{font-size:14px;line-height:1.6;color:var(--texto)}
+.ob-card pre{background:#1a1a1a;color:#f8f8f2;padding:12px 14px;border-radius:8px;overflow:auto;font-size:12.5px;border-left:4px solid var(--verde);white-space:pre-wrap;word-break:break-word}
+.ob-card code{font-family:Consolas,"Roboto Mono",monospace}
+.ob-steps{counter-reset:ob;list-style:none;padding:0;margin:0}
+.ob-steps>li{position:relative;padding:10px 10px 10px 46px;margin-bottom:10px;border:1px solid var(--borda);border-radius:10px}
+.ob-steps>li::before{counter-increment:ob;content:counter(ob);position:absolute;left:12px;top:11px;width:26px;height:26px;border-radius:50%;background:var(--verde);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px}
+.ob-links a{display:inline-block;margin:4px 8px 4px 0;color:var(--verde-esc);font-weight:600}
+.ob-ok{margin-top:14px;padding:10px 12px;border-radius:8px;background:#e9f7ee;color:var(--verde-esc);font-size:13px}
+.table-scroll{max-height:258px;overflow:auto;border:1px solid var(--borda);border-radius:var(--radius);background:#fff}
+.table-scroll table.tbl{border:none;border-radius:0;margin:0}
+.table-scroll thead th{position:sticky;top:0;z-index:2}
+.list-scroll{max-height:520px;overflow-y:auto;padding-right:4px}
+.providers-wrap{max-height:1150px;overflow-y:auto;padding-right:4px}
+.cred-list{max-height:430px;overflow-y:auto;margin-top:8px;padding-right:4px}
+.hint{background:#e9f7ee;border-left:4px solid var(--verde);padding:10px 12px;border-radius:8px;color:var(--texto2);font-size:13px;margin-bottom:12px;line-height:1.55}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.searchbox{flex:1;min-width:220px}
+.notif{border-left:4px solid var(--info);background:#fff;border-radius:8px;padding:10px 12px;margin-bottom:8px;border-top:1px solid var(--borda);border-right:1px solid var(--borda);border-bottom:1px solid var(--borda)}
+.notif.unread{background:#f6fbf7}
+.notif.warning{border-left-color:var(--aviso)} .notif.error{border-left-color:var(--erro)} .notif.success{border-left-color:var(--verde)}
+.notif .t{font-weight:600;font-size:13px} .notif .m{font-size:12px;color:var(--texto2);margin:3px 0}
+.flexcol{display:flex;flex-direction:column;gap:8px}
+footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);font-size:12px;color:var(--texto2);text-align:center}
+</style>
+</head>
+<body>
+<header class="top">
+  <img src="assets/tray.ico" alt="Antigravity plugin canalqb">
+  <h1>Antigravity plugin canalqb</h1>
+  <span class="ver" id="hdr-version">v—</span>
+  <span class="spacer"></span>
+  <span class="pill" id="hdr-service">serviço: —</span>
+  <span class="pill" id="hdr-port">porta: —</span>
+  <span class="pill" id="hdr-unread">0 notificações</span>
+</header>
+<nav class="tabs" id="tabs">
+  <button data-tab="overview" class="active">Visão geral</button>
+  <button data-tab="providers">Fornecedores</button>
+  <button data-tab="models">Modelos</button>
+  <button data-tab="preferred">Meu modelo preferido</button>
+  <button data-tab="notifications">Notificações</button>
+  <button data-tab="settings">Configurações</button>
+</nav>
+<main>
+  <section class="tab active" id="tab-overview"></section>
+  <section class="tab" id="tab-providers"></section>
+  <section class="tab" id="tab-models"></section>
+  <section class="tab" id="tab-preferred"></section>
+  <section class="tab" id="tab-notifications"></section>
+  <section class="tab" id="tab-settings"></section>
+  <footer class="foot">Antigravity plugin canalqb · CanalQb · <a href="https://canalqb.com.br" target="_blank" rel="noopener noreferrer">canalqb.com.br</a></footer>
+</main>
+<div class="modal-bg" id="modal-bg"><div class="modal" id="modal"></div></div>
+<div id="onboarding"></div>
+<div id="toast"></div>
+<script>
+"use strict";
+const LOCAL_HOST = (location.hostname === "127.0.0.1" || location.hostname === "localhost") && location.protocol !== "file:";
+const API_BASE = LOCAL_HOST ? "" : (localStorage.getItem("apc_api_base") || "http://127.0.0.1:50998");
+const state = {status:null, providers:[], models:[], prefs:{preferences:[], task_types:[]}, notifications:[], settings:{}, about:null, probe:null, creds:{}, provSearch:"", notifSearch:"", prefSearch:"", filters:{q:"",provider:"",capability:"",status:"",local:"",active:""}};
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function toast(msg, kind){const d=document.createElement("div"); d.className=kind||""; d.textContent=msg; document.getElementById("toast").appendChild(d); setTimeout(()=>d.remove(), 4200);}
+async function api(method, path, body){
+  const opt={method, headers:{}};
+  if(body!==undefined){opt.headers["Content-Type"]="application/json"; opt.body=JSON.stringify(body);}
+  const r=await fetch(API_BASE + path, opt);
+  let data=null; try{data=await r.json();}catch(e){data={error:"Resposta inválida"};}
+  if(!r.ok || (data && data.error && r.status>=400)){const msg=(data && data.error) || ("HTTP "+r.status); toast(msg,"err"); throw new Error(msg);}
+  return data;
+}
+function matchText(hay, q){ if(!q) return true; const h=(hay||"").toString().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); const n=(q||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); return n.split(/\s+/).filter(Boolean).every(w=>h.includes(w)); }
+function fmtDate(s){if(!s)return "—"; try{return new Date(s).toLocaleString("pt-BR");}catch(e){return s;}}
+function tagCaps(caps){return (caps||[]).map(c=>'<span class="tag">'+esc(c)+'</span>').join("");}
+function statusTag(m){
+  const st=m.availability_status||"";
+  if(st==="available") return '<span class="tag v">disponível</span>';
+  if(st==="unavailable") return '<span class="tag e">indisponível</span>';
+  return '<span class="tag w">'+esc(st||"—")+'</span>';
+}
+function statusCred(st){
+  const ok=["valid"].includes(st), bad=["invalid_token","expired_or_revoked","no_credits","quota_reached","budget_limit"].includes(st), w=["rate_limited","network_error","timeout","model_no_access","unknown_error","model_unavailable"].includes(st);
+  const cls=ok?"v":bad?"e":w?"w":"";
+  return '<span class="tag '+cls+'">'+esc(st||"untested")+'</span>';
+}
+async function refreshAll(render){
+  try{
+    state.status=await api("GET","/api/status");
+    renderHeader();
+    if(render) await render();
+  }catch(e){}
+}
+function renderHeader(){
+  const s=state.status; if(!s) return;
+  document.getElementById("hdr-version").textContent="v"+s.version;
+  const svc=document.getElementById("hdr-service");
+  svc.textContent="serviço: "+(s.service_running?("rodando"):(s.service.status||"parado"));
+  svc.className="pill "+(s.service_running?"ok":"err");
+  document.getElementById("hdr-port").textContent="porta: "+s.port;
+  const u=document.getElementById("hdr-unread");
+  u.textContent=s.counts.notifications_unread+" notificação(ões)";
+  u.className="pill "+(s.counts.notifications_unread?"warn":"");
+}
+
+// ---------------- OVERVIEW
+async function renderOverview(){
+  const s=state.status;
+  if(!s) return;
+  const c=s.counts;
+  const svc=s.service||{};
+  const el=document.getElementById("tab-overview");
+  el.innerHTML = `
+  <div class="grid">
+    <div class="card"><div class="lbl">Fornecedores</div><div class="num">${c.providers}</div></div>
+    <div class="card"><div class="lbl">Credenciais</div><div class="num">${c.credentials}</div></div>
+    <div class="card"><div class="lbl">Modelos disponíveis</div><div class="num">${c.models_available}</div><div class="small">${c.models} cadastrados · ${c.models_active} ativos</div></div>
+    <div class="card"><div class="lbl">Modelos locais</div><div class="num">${c.models_local}</div><div class="small">Ollama / offline</div></div>
+    <div class="card"><div class="lbl">Modelo preferido</div><div class="num" style="font-size:16px">${esc(s.preferred_model||"—")}</div><div class="small">${c.models_preferred} preferência(s) por finalidade</div></div>
+    <div class="card"><div class="lbl">Porta de acesso</div><div class="num">${s.port}</div><div class="small">${esc(s.bind_address)} · UI em ${s.web_port}</div></div>
+  </div>
+  <div class="card">
+    <div class="row between">
+      <div><h3>Serviço local (proxy do Antigravity)</h3>
+      <div class="small">Estado: <strong>${esc(svc.status||"desconhecido")}</strong> · PID ${esc(svc.pid||"—")} · Endpoint ${esc(svc.endpoint||("http://127.0.0.1:"+s.port))}</div>
+      <div class="small">Última sincronização: ${fmtDate(s.last_sync)}</div></div>
+      <div class="row">
+        <button class="btn sec" onclick="svcAction('start')">Iniciar</button>
+        <button class="btn sec" onclick="svcAction('stop')">Parar</button>
+        <button class="btn" onclick="svcAction('restart')">Reiniciar</button>
+      </div>
+    </div>
+  </div>
+  <h2 class="sec">Ações rápidas</h2>
+  <div class="hint"><strong>Como adicionar um modelo customizado:</strong> escolha um fornecedor na aba <em>Fornecedores</em> (ou cadastre um novo em <em>+ Novo fornecedor Custom</em>), clique em <strong>Adicionar token</strong> e valide a chave; depois vá em <a href="#" onclick="showTab('models');return false;">Modelos</a> &rarr; <strong>+ Adicionar modelo customizado</strong>, informe o identificador exato do modelo (ex.: <span class="mono">meu-modelo-v1</span>), nome, contexto e saída. O modelo entra na lista e no proxy local na hora.</div>
+  <div class="row">
+    <button class="btn" onclick="syncAllNow()">Atualizar catálogos agora</button>
+    <button class="btn" onclick="openAddModelModal()">+ Adicionar modelo customizado</button>
+    <button class="btn sec" onclick="showTab('providers')">Gerenciar fornecedores e tokens</button>
+    <button class="btn sec" onclick="showTab('models')">Pesquisar modelos</button>
+    <button class="btn sec" onclick="showTab('preferred')">Definir modelo preferido</button>
+  </div>
+  <div class="small" style="margin-top:10px">Complemento em <span class="mono">${esc(s.addon_path)}</span> · Dados em <span class="mono">${esc(s.data_dir)}</span> · ${s.addon_ready?"complemento pronto":"<span style='color:#d32f2f'>complemento não encontrado</span>"}</div>`;
+}
+async function svcAction(action){
+  try{const r=await api("POST","/api/service",{action}); toast("Serviço: "+action+" — "+(r.ok?"ok":"verifique o log"), r.ok?"ok":"err"); await refreshAll(renderOverview);}catch(e){}
+}
+async function syncAllNow(){
+  try{toast("Sincronizando catálogos..."); const r=await api("POST","/api/sync",{}); toast(r.summary||"Sincronização concluída","ok"); await refreshAll(renderOverview);}catch(e){}
+}
+
+// ---------------- PROVIDERS
+async function loadProviders(){
+  state.providers=await api("GET","/api/providers");
+  for(const p of state.providers){ try{state.creds[p.id]=await api("GET","/api/providers/"+encodeURIComponent(p.id)+"/credentials");}catch(e){state.creds[p.id]=[];} }
+  renderProviders();
+}
+function providerSearchText(p){
+  const creds=state.creds[p.id]||[];
+  return [p.name,p.id,p.provider_type,p.base_url,p.models_url,p.docs_url,p.notes,p.sync_status,
+    (p.credential_count||0)+" tokens",(p.model_count||0)+" modelos",
+    creds.map(c=>[c.label,c.secret_mask,c.status,c.last_error_message_safe||""].join(" ")).join(" ")].join(" ");
+}
+function renderProviders(){
+  const el=document.getElementById("tab-providers");
+  const cards=state.providers.map(p=>{
+    const creds=state.creds[p.id]||[];
+    const sText=providerSearchText(p).toLowerCase();
+    const credHtml=creds.length? creds.map(c=>`
+      <div class="cred" data-search="${esc([c.label,c.secret_mask,c.status,c.last_error_message_safe||"",c.priority].join(" ").toLowerCase())}">
+        <div class="row between">
+          <div><strong>${esc(c.label)}</strong> ${statusCred(c.status)} <span class="mono">${esc(c.secret_mask||"")}</span></div>
+          <div class="small">prioridade ${esc(c.priority)} · ${c.enabled?"ativa":"inativa"}</div>
+        </div>
+        <div class="small">Última validação: ${fmtDate(c.last_validated_at)} ${c.last_error_message_safe?("· "+esc(c.last_error_message_safe)):""}</div>
+        <div class="row" style="margin-top:6px">
+          <button class="btn sm sec" onclick="validateCred('${esc(c.id)}','${esc(p.id)}')">Validar</button>
+          <button class="btn sm sec" onclick="toggleCred('${esc(c.id)}', ${c.enabled?0:1}, '${esc(p.id)}')">${c.enabled?"Desativar":"Ativar"}</button>
+          <button class="btn sm sec" onclick="replaceCred('${esc(c.id)}','${esc(p.id)}')">Trocar token</button>
+          <button class="btn sm danger" onclick="deleteCred('${esc(c.id)}','${esc(p.id)}')">Excluir</button>
+        </div>
+      </div>`).join("") : '<div class="small" style="margin-top:8px">Nenhum token cadastrado. Adicione um token para liberar os modelos deste fornecedor.</div>';
+    return `<div class="card provider-card" data-search="${esc(sText)}">
+      <div class="prov-head">
+        <div><h3>${esc(p.name)} <span class="tag b">${esc(p.provider_type)}</span></h3>
+          <div class="small mono">${esc(p.base_url||"— (configure em Editar fornecedor)")}</div>
+          <div class="small">${p.model_count} modelos (${p.active_model_count} ativos) · ${p.credential_count} token(s) · sincronização: ${esc(p.sync_status||"—")} ${p.last_sync_at?("em "+fmtDate(p.last_sync_at)):""}</div>
+        </div>
+        <div class="row">
+          <label class="check"><input type="checkbox" ${p.enabled?"checked":""} onchange="toggleProvider('${esc(p.id)}', this.checked)"> ativo</label>
+        </div>
+      </div>
+      ${p.notes?('<div class="small" style="margin-top:4px">'+esc(p.notes)+'</div>'):""}
+      <div class="row" style="margin-top:10px">
+        <button class="btn sm" onclick="openCredModal('${esc(p.id)}')">Adicionar token</button>
+        ${p.token_url?`<a class="btn sm sec" href="${esc(p.token_url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Obter token</a>`:""}
+        <button class="btn sm sec" onclick="syncProvider('${esc(p.id)}')">Atualizar modelos</button>
+        <button class="btn sm sec" onclick="openCustomModelModal('${esc(p.id)}')">Adicionar modelo</button>
+        <button class="btn sm sec" onclick="openProviderEditModal('${esc(p.id)}')">Editar fornecedor</button>
+        ${p.builtin?"":`<button class="btn sm danger" onclick="deleteProvider('${esc(p.id)}')">Excluir fornecedor</button>`}
+      </div>
+      <div class="cred-list">${credHtml}</div>
+    </div>`;
+  }).join("");
+  el.innerHTML = `
+    <div class="row between" style="margin-bottom:12px">
+      <h2 class="sec" style="margin:0">Fornecedores e credenciais</h2>
+      <button class="btn" onclick="openProviderModal()">+ Novo fornecedor Custom</button>
+    </div>
+    <div class="hint">Todos os fornecedores conhecidos já estão cadastrados. Clique em <strong>Adicionar token</strong> para liberar os modelos de cada um; para endpoints que dependem de configuração (ex.: Cloudflare com ACCOUNT_ID, Portkey, LiteLLM), use <strong>Editar fornecedor</strong>. As listas exibem até 5 itens por vez e rolam; use a pesquisa para filtrar qualquer palavra de qualquer coluna.</div>
+    <div class="toolbar"><input id="prov-search" class="searchbox" placeholder="Filtrar fornecedores e tokens (qualquer palavra)..." value="${esc(state.provSearch)}" oninput="state.provSearch=this.value; filterProviders()"><span class="small" id="prov-count"></span></div>
+    <div class="providers-wrap"><div class="providers" id="prov-list">${cards}</div></div>`;
+  filterProviders();
+}
+function filterProviders(){
+  const q=state.provSearch||"";
+  const cards=document.querySelectorAll("#prov-list .provider-card");
+  let vis=0;
+  cards.forEach(card=>{
+    const ok=matchText(card.getAttribute("data-search")||"", q);
+    card.style.display=ok?"":"none";
+    if(ok) vis++;
+    const creds=card.querySelectorAll(".cred");
+    if(ok && q){
+      const anyCred=[...creds].some(cr=>matchText(cr.getAttribute("data-search")||"", q));
+      creds.forEach(cr=>{ cr.style.display=(anyCred? matchText(cr.getAttribute("data-search")||"", q) : true)?"":"none"; });
+    } else if(ok){ creds.forEach(cr=>{ cr.style.display=""; }); }
+  });
+  const c=document.getElementById("prov-count"); if(c) c.textContent=vis+" de "+cards.length+" fornecedor(es)";
+}
+function openProviderEditModal(pid){
+  const p=state.providers.find(x=>x.id===pid); if(!p){toast("Fornecedor não encontrado","err");return;}
+  const authOpts=["bearer","header","x-api-key","none"].map(v=>`<option value="${v}" ${((p.auth_type||"bearer")===v)?"selected":""}>${v}</option>`).join("");
+  const fmtOpts=["openai","responses","anthropic"].map(v=>`<option value="${v}" ${((p.api_format||"openai")===v)?"selected":""}>${v}</option>`).join("");
+  document.getElementById("modal").innerHTML=`<h2>Editar fornecedor — ${esc(p.name)}</h2>
+    <div class="form-grid">
+      <label class="f">Nome<input id="pe-name" value="${esc(p.name)}"></label>
+      <label class="f">Tipo<select id="pe-type"><option value="cloud" ${p.provider_type==="cloud"?"selected":""}>cloud</option><option value="gateway" ${p.provider_type==="gateway"?"selected":""}>gateway</option><option value="local" ${p.provider_type==="local"?"selected":""}>local</option><option value="custom" ${p.provider_type==="custom"?"selected":""}>custom</option></select></label>
+      <label class="f">URL base<input id="pe-base" value="${esc(p.base_url||"")}" placeholder="https://api.exemplo.com/v1"></label>
+      <label class="f">Endpoint de modelos<input id="pe-models" value="${esc(p.models_url||"")}" placeholder="https://api.exemplo.com/v1/models"></label>
+      <label class="f">Autenticação<select id="pe-auth">${authOpts}</select></label>
+      <label class="f">Header da chave<input id="pe-header" value="${esc(p.auth_header||"Authorization")}"></label>
+      <label class="f">Prefixo<textarea hidden></textarea><input id="pe-prefix" value="${esc(p.auth_prefix||"")}" placeholder="Bearer "></label>
+      <label class="f">Formato da API<select id="pe-format">${fmtOpts}</select></label>
+      <label class="f">Documentação<input id="pe-docs" value="${esc(p.docs_url||"")}"></label>
+      <label class="f">Link para obter o token<input id="pe-token-url" value="${esc(p.token_url||"")}" placeholder="https://.../api-keys"></label>
+      <label class="f">Observações<input id="pe-notes" value="${esc(p.notes||"")}"></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label class="check"><input id="pe-enabled" type="checkbox" ${p.enabled?"checked":""}> ativo</label>
+      <label class="check"><input id="pe-sync" type="checkbox" ${p.sync_enabled?"checked":""}> sincronizar catálogo</label>
+    </div>
+    <div class="actions"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" onclick="saveProviderEdit('${esc(pid)}')">Salvar fornecedor</button></div>`;
+  document.getElementById("modal-bg").classList.add("open");
+}
+async function saveProviderEdit(pid){
+  try{
+    const body={name:document.getElementById("pe-name").value, provider_type:document.getElementById("pe-type").value, base_url:document.getElementById("pe-base").value.trim(), models_url:document.getElementById("pe-models").value.trim(), auth_type:document.getElementById("pe-auth").value, auth_header:document.getElementById("pe-header").value, auth_prefix:document.getElementById("pe-prefix").value, api_format:document.getElementById("pe-format").value, docs_url:document.getElementById("pe-docs").value, token_url:document.getElementById("pe-token-url").value.trim(), notes:document.getElementById("pe-notes").value, enabled:document.getElementById("pe-enabled").checked, sync_enabled:document.getElementById("pe-sync").checked};
+    await api("PATCH","/api/providers/"+encodeURIComponent(pid),body); closeModal(); toast("Fornecedor atualizado","ok"); await loadProviders();
+  }catch(e){}
+}
+async function toggleProvider(id, enabled){
+  try{await api("PATCH","/api/providers/"+encodeURIComponent(id),{enabled:!!enabled}); toast("Fornecedor atualizado","ok"); await loadProviders();}catch(e){await loadProviders();}
+}
+async function deleteProvider(id){
+  if(!confirm("Excluir este fornecedor Custom e seus modelos/tokens?")) return;
+  try{await api("DELETE","/api/providers/"+encodeURIComponent(id)); toast("Fornecedor excluído","ok"); await loadProviders();}catch(e){}
+}
+async function syncProvider(id){
+  try{toast("Sincronizando..."); const r=await api("POST","/api/providers/"+encodeURIComponent(id)+"/sync",{}); toast((r.provider_name||id)+": +"+r.added+" novos, "+r.updated+" atualizados, "+r.unavailable+" indisponíveis ("+r.status+")", r.status==="ok"?"ok":"err"); await loadProviders(); await refreshAll();}catch(e){}
+}
+function openProviderModal(){
+  document.getElementById("modal").innerHTML=`<h2>Novo fornecedor Custom</h2>
+    <div class="form-grid">
+      <label class="f">Nome *<input id="np-name" placeholder="Meu provedor"></label>
+      <label class="f">Identificador (opcional)<input id="np-id" placeholder="meu-provedor"></label>
+      <label class="f">URL base (…/v1) *<input id="np-base" placeholder="https://api.exemplo.com/v1"></label>
+      <label class="f">Endpoint de modelos<input id="np-models" placeholder="https://api.exemplo.com/v1/models"></label>
+      <label class="f">Autenticação<select id="np-auth"><option value="bearer">Bearer (Authorization: Bearer …)</option><option value="header">Header direto</option><option value="x-api-key">x-api-key</option><option value="none">Sem autenticação</option></select></label>
+      <label class="f">Formato<select id="np-format"><option value="openai">OpenAI compatível</option><option value="responses">responses</option><option value="anthropic">anthropic</option></select></label>
+    </div>
+    <div class="actions"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" onclick="createProvider()">Salvar</button></div>`;
+  document.getElementById("modal-bg").classList.add("open");
+}
+async function createProvider(){
+  try{
+    const body={name:document.getElementById("np-name").value, id:document.getElementById("np-id").value, base_url:document.getElementById("np-base").value, models_url:document.getElementById("np-models").value||undefined, auth_type:document.getElementById("np-auth").value, api_format:document.getElementById("np-format").value, provider_type:"custom", sync_enabled:true};
+    await api("POST","/api/providers",body); closeModal(); toast("Fornecedor criado","ok"); await loadProviders();
+  }catch(e){}
+}
+function openCredModal(pid){
+  const p=state.providers.find(x=>x.id===pid)||{};
+  document.getElementById("modal").innerHTML=`<h2>Adicionar token — ${esc(p.name||pid)}</h2>
+    <div class="small" style="margin-bottom:8px">O token cadastrado alimenta automaticamente todos os modelos deste fornecedor. Depois de salvo, só a máscara é exibida.</div>
+    ${p.token_url?`<div class="hint">Onde obter o token: <a href="${esc(p.token_url)}" target="_blank" rel="noopener noreferrer">${esc(p.token_url)}</a></div>`:'<div class="hint">Não sabe onde pegar o token? Use <strong>Editar fornecedor</strong> para cadastrar o link de obtenção.</div>'}
+    <div class="form-grid">
+      <label class="f">Apelido<input id="cm-label" placeholder="principal"></label>
+      <label class="f">Token / API key *<input id="cm-token" type="password" autocomplete="off" placeholder="cole aqui"></label>
+      <label class="f">Prioridade (menor = preferido)<input id="cm-prio" type="number" value="10" min="1" max="99"></label>
+      <label class="check" style="align-self:end"><input id="cm-validate" type="checkbox" checked> Validar ao salvar</label>
+    </div>
+    <div class="actions"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" onclick="addCred('${esc(pid)}')">Validar e salvar</button></div>`;
+  document.getElementById("modal-bg").classList.add("open");
+}
+async function addCred(pid){
+  try{
+    const body={label:document.getElementById("cm-label").value, token:document.getElementById("cm-token").value, priority:parseInt(document.getElementById("cm-prio").value||"10"), validate:document.getElementById("cm-validate").checked};
+    if(!body.token.trim()){toast("Informe o token","err");return;}
+    const r=await api("POST","/api/providers/"+encodeURIComponent(pid)+"/credentials",body);
+    closeModal();
+    const v=r.validation;
+    toast("Token salvo"+(v?(" — "+v.status+": "+v.message):""), (v&&v.status==="valid")?"ok":"err");
+    await loadProviders();
+  }catch(e){}
+}
+async function validateCred(cid, pid){
+  try{const v=await api("POST","/api/credentials/"+encodeURIComponent(cid)+"/validate",{}); toast("Validação: "+v.status+" — "+v.message, v.status==="valid"?"ok":"err"); await loadProviders();}catch(e){}
+}
+async function toggleCred(cid, enabled, pid){try{await api("PATCH","/api/credentials/"+encodeURIComponent(cid),{enabled:!!enabled}); await loadProviders();}catch(e){}}
+async function replaceCred(cid, pid){
+  const tok=prompt("Cole o novo token (substituir o atual):"); if(!tok) return;
+  try{await api("PATCH","/api/credentials/"+encodeURIComponent(cid),{token:tok}); toast("Token substituído","ok"); await loadProviders();}catch(e){}
+}
+async function deleteCred(cid, pid){ if(!confirm("Excluir este token?")) return; try{await api("DELETE","/api/credentials/"+encodeURIComponent(cid)); toast("Token excluído","ok"); await loadProviders();}catch(e){} }
+function openCustomModelModal(pid){ openAddModelModal(pid); }
+function openAddModelModal(pid){
+  if(!state.providers || !state.providers.length){ toast("Carregue a aba Fornecedores primeiro","err"); return; }
+  const provOpts=(state.providers||[]).map(p=>`<option value="${esc(p.id)}" ${pid===p.id?"selected":""}>${esc(p.name)}${p.enabled?"":" (inativo)"}</option>`).join("");
+  document.getElementById("modal").innerHTML=`<h2>Adicionar modelo customizado</h2>
+    <div class="hint"><strong>Dica:</strong> informe o identificador exato do modelo no provedor (ex.: <span class="mono">nvidia/nemotron-3-ultra-550b-a55b</span>). O endpoint padrão é a URL base do fornecedor + <span class="mono">/chat/completions</span>. Depois de salvar, use <strong>Editar</strong> na lista de modelos para ajustar invoke_url, payload, headers, limites e demais campos avançados. Se o fornecedor ainda não existir, cadastre-o em <em>Fornecedores &rarr; + Novo fornecedor Custom</em> primeiro.</div>
+    <div class="form-grid">
+      <label class="f">Fornecedor *<select id="nc-provider">${provOpts}</select></label>
+      <label class="f">Identificador do modelo *<input id="nc-ext" placeholder="ex.: meu-modelo-v1"></label>
+      <label class="f">Nome exibido<input id="nc-name" placeholder="opcional (padrão: identificador)"></label>
+      <label class="f">Descrição<input id="nc-desc" placeholder="opcional"></label>
+      <label class="f">Contexto (tokens)<input id="nc-ctx" type="number" placeholder="ex.: 131072"></label>
+      <label class="f">Saída máxima<input id="nc-out" type="number" placeholder="ex.: 8192"></label>
+      <label class="f">Capacidades (vírgula)<input id="nc-caps" placeholder="text, vision, tools, reasoning"></label>
+    </div>
+    <div class="row" style="margin-top:8px"><label class="check"><input id="nc-enabled" type="checkbox" checked> ativo</label></div>
+    <div class="actions"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" onclick="createCustomModel('${esc(pid||"")}')">Salvar modelo</button></div>`;
+  document.getElementById("modal-bg").classList.add("open");
+}
+async function createCustomModel(pid){
+  try{
+    const sel=document.getElementById("nc-provider");
+    const provider_id=(sel&&sel.value)||pid||"";
+    const caps=(document.getElementById("nc-caps").value||"").split(",").map(s=>s.trim()).filter(Boolean);
+    const body={external_model_id:document.getElementById("nc-ext").value, display_name:document.getElementById("nc-name").value, description:document.getElementById("nc-desc").value, capabilities:caps.length?caps:null, context_window:parseInt(document.getElementById("nc-ctx").value)||null, output_limit:parseInt(document.getElementById("nc-out").value)||null, enabled:document.getElementById("nc-enabled").checked};
+    if(!body.external_model_id.trim()){toast("Informe o identificador do modelo","err");return;}
+    await api("POST","/api/models",Object.assign({provider_id},body)); closeModal(); toast("Modelo adicionado","ok"); await loadModels();
+  }catch(e){}
+}
+
+// ---------------- MODELS
+async function loadModels(){
+  const f=state.filters;
+  const qs=new URLSearchParams();
+  if(f.provider) qs.set("provider",f.provider); if(f.capability) qs.set("capability",f.capability); if(f.status) qs.set("status",f.status); if(f.local) qs.set("local",f.local); if(f.active) qs.set("active",f.active);
+  state.models=await api("GET","/api/models?"+qs.toString());
+  if(!state.providers.length){ try{state.providers=await api("GET","/api/providers");}catch(e){} }
+  renderModels();
+}
+function modelSearchText(m){
+  return [m.display_name,m.external_model_id,m.provider_name,m.provider_type,m.availability_status,m.test_status||"",(m.capabilities||[]).join(" "),(m.capabilities||[]).join(","),m.context_window||"",m.output_limit||"",m.is_local?"local":"",m.enabled?"ativo":"inativo",m.tested?"testado":"não testado",m.is_preferred?"preferido":""].join(" ").toLowerCase();
+}
+function renderModels(){
+  const el=document.getElementById("tab-models");
+  const provOpts=state.providers.map(p=>`<option value="${esc(p.id)}" ${state.filters.provider===p.id?"selected":""}>${esc(p.name)}</option>`).join("");
+  const caps=["text","vision","image","audio","video","tools","reasoning","coding","embedding","rerank"];
+  const rows=state.models.map(m=>`
+    <tr data-search="${esc(modelSearchText(m))}">
+      <td><strong>${esc(m.display_name)}</strong> ${m.is_preferred?'<span class="tag v">preferido</span>':''}<div class="small mono">${esc(m.external_model_id)}</div></td>
+      <td>${esc(m.provider_name)} ${m.is_local?'<span class="tag b">local</span>':''}</td>
+      <td>${tagCaps(m.capabilities)}</td>
+      <td class="small">${m.context_window?Number(m.context_window).toLocaleString("pt-BR"):"—"}${m.output_limit?" / "+Number(m.output_limit).toLocaleString("pt-BR"):""}</td>
+      <td>${statusTag(m)} ${m.tested?'<span class="tag v">testado</span>':''}${m.test_status&&m.test_status!=="ok"?'<span class="tag e">'+esc(m.test_status)+'</span>':''}</td>
+      <td><label class="check"><input type="checkbox" ${m.enabled?"checked":""} onchange="toggleModel('${esc(m.id)}', this.checked)"> ativo</label></td>
+      <td><div class="row">
+        <button class="btn sm sec" onclick="openModelEdit('${esc(m.id)}')">Editar</button>
+        <button class="btn sm" onclick="testModel('${esc(m.id)}')">Testar</button>
+        ${(m.source_metadata&&m.source_metadata.manual)?`<button class="btn sm danger" onclick="deleteModel('${esc(m.id)}')">Excluir</button>`:""}
+      </div></td>
+    </tr>`).join("");
+  el.innerHTML=`
+    <div class="row between" style="margin-bottom:8px">
+      <h2 class="sec" style="margin:0">Pesquisa e filtros de modelos</h2>
+      <button class="btn" onclick="openAddModelModal()">+ Adicionar modelo customizado</button>
+    </div>
+    <div class="hint"><strong>Como adicionar um modelo customizado:</strong> clique em <strong>+ Adicionar modelo customizado</strong>, escolha o fornecedor (já cadastrado na aba Fornecedores), informe o identificador exato do modelo e salve. A lista exibe até 5 linhas por vez com barra de rolagem; a pesquisa filtra qualquer palavra de qualquer coluna conforme você digita.</div>
+    <div class="card" style="margin-bottom:12px">
+      <div class="row">
+        <input id="f-q" class="searchbox" placeholder="Pesquisar em qualquer coluna: nome, id, fornecedor, capacidade, estado..." value="${esc(state.filters.q)}" oninput="state.filters.q=this.value; filterModels()">
+        <select id="f-provider" onchange="state.filters.provider=this.value; loadModels()"><option value="">Todos os fornecedores</option>${provOpts}</select>
+        <select id="f-cap" onchange="state.filters.capability=this.value; loadModels()"><option value="">Todas as capacidades</option>${caps.map(c=>`<option value="${c}" ${state.filters.capability===c?"selected":""}>${c}</option>`).join("")}</select>
+        <select id="f-status" onchange="state.filters.status=this.value; loadModels()">
+          <option value="">Todos os estados</option><option value="available" ${state.filters.status==="available"?"selected":""}>disponível</option><option value="unavailable" ${state.filters.status==="unavailable"?"selected":""}>indisponível</option>
+        </select>
+        <label class="check"><input type="checkbox" ${state.filters.local==="1"?"checked":""} onchange="state.filters.local=this.checked?'1':''; loadModels()"> locais</label>
+        <label class="check"><input type="checkbox" ${state.filters.active==="1"?"checked":""} onchange="state.filters.active=this.checked?'1':''; loadModels()"> ativos</label>
+      </div>
+      <div class="small" style="margin-top:8px"><span id="model-count"></span></div>
+    </div>
+    <div class="table-scroll" id="model-table-scroll"><table class="tbl"><thead><tr><th>Modelo</th><th>Fornecedor</th><th>Capacidades</th><th>Contexto / saída</th><th>Estado</th><th>Ativo</th><th>Ações</th></tr></thead><tbody id="model-rows">${rows||'<tr id="model-empty"><td colspan="7" class="small">Nenhum modelo encontrado. Sincronize um fornecedor ou clique em "+ Adicionar modelo customizado".</td></tr>'}</tbody></table></div>`;
+  filterModels();
+}
+function filterModels(){
+  const q=state.filters.q||"";
+  const rows=document.querySelectorAll("#model-rows tr[data-search]");
+  let vis=0;
+  rows.forEach(tr=>{ const ok=matchText(tr.getAttribute("data-search")||"", q); tr.style.display=ok?"":"none"; if(ok) vis++; });
+  const empty=document.getElementById("model-empty");
+  if(empty){ empty.style.display=(rows.length===0)?"":"none"; }
+  const c=document.getElementById("model-count");
+  if(c) c.textContent=(q? vis+" de ":"")+rows.length+" modelo(s) encontrado(s) — exibe até 5 linhas por vez; role para ver os demais.";
+}
+let _deb=null;
+function debounceLoadModels(){clearTimeout(_deb); _deb=setTimeout(loadModels,250);}
+async function toggleModel(id, enabled){try{await api("PATCH","/api/models/"+encodeURIComponent(id),{enabled:!!enabled}); await loadModels();}catch(e){await loadModels();}}
+async function deleteModel(id){if(!confirm("Excluir este modelo manual?"))return; try{await api("DELETE","/api/models/"+encodeURIComponent(id)); toast("Modelo excluído","ok"); await loadModels();}catch(e){}}
+async function testModel(id){
+  try{toast("Testando modelo..."); const r=await api("POST","/api/models/"+encodeURIComponent(id)+"/test",{}); if(r.ok){toast("OK em "+r.latency_ms+" ms — "+(r.reply_excerpt||"").slice(0,80), "ok");}else{toast("Falhou: "+r.status+" — "+(r.message||""), "err");} await loadModels(); await refreshAll();}catch(e){}
+}
+async function openModelEdit(id){
+  try{
+    const m=await api("GET","/api/models/"+encodeURIComponent(id));
+    const c=m.config||{};
+    const J=(v)=>esc(JSON.stringify(v==null?{}:v));
+    document.getElementById("modal").innerHTML=`<h2>${esc(m.display_name)} <span class="small mono">${esc(m.external_model_id)}</span></h2>
+      <div class="small" style="margin-bottom:8px">Fornecedor: <strong>${esc(m.provider_name)}</strong> · URL base: <span class="mono">${esc(m.provider_base_url)}</span> · credenciais disponíveis: ${m.credentials.length}</div>
+      <div class="form-grid">
+        <label class="f">Nome exibido<input id="me-name" value="${esc(m.display_name)}"></label>
+        <label class="f">Descrição<input id="me-desc" value="${esc(m.description)}"></label>
+        <label class="f">Prioridade de credencial<select id="me-pol"><option value="auto" ${c.credential_policy==="auto"?"selected":""}>Automática (prioridade/failover)</option><option value="first" ${c.credential_policy==="first"?"selected":""}>Somente primeira</option></select></label>
+        <label class="f">invoke_url (vazio = padrão do fornecedor)<input id="me-url" value="${esc(c.invoke_url||"")}" placeholder="${esc(m.provider_base_url)}/chat/completions"></label>
+        <label class="f">Modelo (parâmetro model)<input id="me-model" value="${esc(c.model_parameter||m.external_model_id)}"></label>
+        <label class="f">timeout (ms)<input id="me-timeout" type="number" value="${esc(c.timeout||1800000)}"></label>
+        <label class="f">connect_timeout (s)<input id="me-ct" type="number" value="${esc(c.connect_timeout||30)}"></label>
+        <label class="f">read_timeout (s)<input id="me-rt" type="number" value="${esc(c.read_timeout||1800)}"></label>
+        <label class="f">state<select id="me-state"><option value="enabled" ${c.state==="enabled"?"selected":""}>enabled</option><option value="disabled" ${c.state==="disabled"?"selected":""}>disabled</option></select></label>
+      </div>
+      <div class="row" style="margin-top:8px"><label class="check"><input id="me-stream" type="checkbox" ${c.stream?"checked":""}> stream</label><label class="check"><input id="me-enabled" type="checkbox" ${c.enabled?"checked":""}> configuração ativa</label></div>
+      <h3 style="margin-top:14px">Avançado (JSON)</h3>
+      <div class="form-grid">
+        <label class="f">payload<input type="hidden"><textarea id="me-payload" placeholder='{"temperature":0.2}'>${J(c.payload)}</textarea></label>
+        <label class="f">headers<textarea id="me-headers" placeholder='{"X-Teste":"1"}'>${J(c.headers)}</textarea></label>
+        <label class="f">token_limits<textarea id="me-limits" placeholder='{"max_input":0,"max_output":0}'>${J(c.token_limits)}</textarea></label>
+        <label class="f">advanced_parameters<textarea id="me-adv" placeholder='{}'>${J(c.advanced_parameters)}</textarea></label>
+      </div>
+      <div class="actions">
+        <button class="btn sec" onclick="closeModal()">Fechar</button>
+        <button class="btn warn" onclick="resetModelConfig('${esc(m.id)}')">Restaurar padrão</button>
+        <button class="btn sec" onclick="testModel('${esc(m.id)}')">Testar agora</button>
+        <button class="btn" onclick="saveModelEdit('${esc(m.id)}')">Salvar</button>
+      </div>`;
+    document.getElementById("modal-bg").classList.add("open");
+  }catch(e){}
+}
+function jsonOrFail(id){
+  const el=document.getElementById(id); const raw=el.value.trim()||"{}";
+  try{const v=JSON.parse(raw); return v;}catch(e){el.focus(); throw new Error("JSON inválido no campo "+id.replace("me-",""));}
+}
+async function saveModelEdit(id){
+  try{
+    const cfg={credential_policy:document.getElementById("me-pol").value, invoke_url:document.getElementById("me-url").value, model_parameter:document.getElementById("me-model").value, timeout:parseInt(document.getElementById("me-timeout").value||"1800000"), connect_timeout:parseInt(document.getElementById("me-ct").value||"30"), read_timeout:parseInt(document.getElementById("me-rt").value||"1800"), state:document.getElementById("me-state").value, stream:document.getElementById("me-stream").checked, enabled:document.getElementById("me-enabled").checked, payload:jsonOrFail("me-payload"), headers:jsonOrFail("me-headers"), token_limits:jsonOrFail("me-limits"), advanced_parameters:jsonOrFail("me-adv")};
+    await api("PUT","/api/models/"+encodeURIComponent(id)+"/config",cfg);
+    await api("PATCH","/api/models/"+encodeURIComponent(id),{display_name:document.getElementById("me-name").value, description:document.getElementById("me-desc").value});
+    closeModal(); toast("Configuração salva e aplicada ao plugin","ok"); await loadModels();
+  }catch(e){if(e.message) toast(e.message,"err");}
+}
+async function resetModelConfig(id){ if(!confirm("Restaurar a configuração padrão deste modelo?"))return; try{await api("POST","/api/models/"+encodeURIComponent(id)+"/config/reset",{}); toast("Configuração restaurada","ok"); closeModal(); await loadModels();}catch(e){} }
+
+// ---------------- PREFERENCES
+async function loadPrefs(){
+  state.prefs=await api("GET","/api/preferences");
+  if(!state.models.length){try{state.models=await api("GET","/api/models");}catch(e){}}
+  renderPrefs();
+}
+function renderPrefs(){
+  const el=document.getElementById("tab-preferred");
+  const types=state.prefs.task_types||[];
+  const modelOpts=(sel)=>'<option value="">— escolha —</option>'+state.models.filter(m=>m.availability_status==="available").map(m=>`<option value="${esc(m.id)}" ${sel===m.id?"selected":""}>${esc(m.display_name)} — ${esc(m.provider_name)} (${esc(m.external_model_id)})</option>`).join("");
+  const taskOpts=types.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join("");
+  const list=(state.prefs.preferences||[]).map(p=>{
+    const prim=p.primary_model_id?((state.models.find(m=>m.id===p.primary_model_id)||{}).display_name||p.primary_model_id):"—";
+    const alts=(p.fallback_model_ids||[]).map(f=>esc((state.models.find(m=>m.id===f)||{}).display_name||f)).join(", ")||"—";
+    const st=[p.task_type,prim,alts,p.automatic_failover?"sim":"não",p.allow_cross_provider?"entre fornecedores":"mesmo fornecedor",p.updated_at||""].join(" ").toLowerCase();
+    return `<tr data-search="${esc(st)}"><td><strong>${esc(p.task_type)}</strong></td><td>${esc(prim)}</td><td class="small">${alts}</td><td>${p.automatic_failover?"sim":"não"}${p.allow_cross_provider?" / entre fornecedores":" / mesmo fornecedor"}</td><td class="small">${fmtDate(p.updated_at)}</td></tr>`;
+  }).join("");
+  el.innerHTML=`
+    <h2 class="sec">Meu modelo preferido</h2>
+    <div class="card">
+      <div class="small" style="margin-bottom:10px">Defina o modelo principal e os alternativos de contingência por finalidade. A seleção automática só troca de modelo/token quando o usuário habilitar o failover ou quando o escolhido estiver indisponível.</div>
+      <div class="form-grid">
+        <label class="f">Finalidade<select id="pr-task">${taskOpts}</select></label>
+        <label class="f">Modelo principal<select id="pr-primary">${modelOpts("")}</select></label>
+        <label class="f">Alternativos de contingência (um por linha ou vírgula)<textarea id="pr-fallbacks" placeholder="Cole os ids dos modelos alternativos"></textarea></label>
+        <label class="f">Política de credencial<select id="pr-cred"><option value="auto">Automática (prioridade + failover)</option><option value="first">Somente primeira</option></select></label>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label class="check"><input id="pr-failover" type="checkbox" checked> failover automático</label>
+        <label class="check"><input id="pr-cross" type="checkbox" checked> permitir fallback para outro fornecedor</label>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" onclick="savePref()">Salvar preferência</button>
+        <button class="btn sec" onclick="testPref()">Testar este modelo agora</button>
+      </div>
+    </div>
+    <h2 class="sec">Preferências salvas</h2>
+    <div class="toolbar"><input id="pref-search" class="searchbox" placeholder="Filtrar preferências (qualquer palavra de qualquer coluna)..." oninput="state.prefSearch=this.value; filterPrefs()"><span class="small" id="pref-count"></span></div>
+    <div class="table-scroll"><table class="tbl"><thead><tr><th>Finalidade</th><th>Principal</th><th>Alternativos</th><th>Failover</th><th>Atualizado</th></tr></thead><tbody id="pref-rows">${list||'<tr id="pref-empty"><td colspan="5" class="small">Nenhuma preferência definida ainda.</td></tr>'}</tbody></table></div>`;
+  const sel=document.getElementById("pr-task");
+  if(sel){sel.addEventListener("change",()=>fillPrefForm(sel.value)); if(types.length) fillPrefForm(sel.value);}
+  filterPrefs();
+}
+function filterPrefs(){
+  const q=state.prefSearch||"";
+  const rows=document.querySelectorAll("#pref-rows tr[data-search]");
+  let vis=0;
+  rows.forEach(tr=>{const ok=matchText(tr.getAttribute("data-search")||"",q); tr.style.display=ok?"":"none"; if(ok) vis++;});
+  const c=document.getElementById("pref-count"); if(c) c.textContent=rows.length?((q?vis+" de ":"")+rows.length+" preferência(s) — exibe até 5 linhas por vez."):"";
+}
+function fillPrefForm(task){
+  const p=(state.prefs.preferences||[]).find(x=>x.task_type===task);
+  if(!p) return;
+  const set=(id,v)=>{const e=document.getElementById(id); if(e) e.value=v;};
+  set("pr-primary", p.primary_model_id||""); set("pr-fallbacks", (p.fallback_model_ids||[]).join("\n")); set("pr-cred", p.credential_policy||"auto");
+  const fo=document.getElementById("pr-failover"); if(fo) fo.checked=!!p.automatic_failover;
+  const cr=document.getElementById("pr-cross"); if(cr) cr.checked=!!p.allow_cross_provider;
+}
+async function savePref(){
+  try{
+    const fallbacks=document.getElementById("pr-fallbacks").value.split(/[\s,]+/).map(s=>s.trim()).filter(Boolean);
+    const body={task_type:document.getElementById("pr-task").value, primary_model_id:document.getElementById("pr-primary").value||null, fallback_model_ids:fallbacks, credential_policy:document.getElementById("pr-cred").value, automatic_failover:document.getElementById("pr-failover").checked, allow_cross_provider:document.getElementById("pr-cross").checked};
+    await api("POST","/api/preferences",body); toast("Preferência salva","ok"); await loadPrefs(); await refreshAll();
+  }catch(e){}
+}
+async function testPref(){
+  const p=document.getElementById("pr-primary").value;
+  if(!p){toast("Escolha um modelo principal primeiro","err"); return;}
+  try{toast("Testando modelo preferido..."); const r=await api("POST","/api/models/"+encodeURIComponent(p)+"/test",{}); toast(r.ok?("OK em "+r.latency_ms+" ms"):("Falhou: "+r.status+" — "+(r.message||"")), r.ok?"ok":"err"); await refreshAll();}catch(e){}
+}
+
+// ---------------- NOTIFICATIONS
+async function loadNotifications(){
+  state.notifications=await api("GET","/api/notifications");
+  renderNotifications();
+}
+function renderNotifications(){
+  const el=document.getElementById("tab-notifications");
+  const items=state.notifications.map(n=>{
+    const st=[n.title,n.message_safe,n.severity||"",n.read?"lida":"não lida",n.action_required?"ação necessária":"",n.created_at||""].join(" ").toLowerCase();
+    return `<div class="notif ${n.read?"":"unread"} ${esc(n.severity||"info")}" data-search="${esc(st)}">
+    <div class="row between"><div class="t">${esc(n.title)}</div><div class="small">${fmtDate(n.created_at)}</div></div>
+    <div class="m">${esc(n.message_safe)}</div>
+    <div class="row">${n.action_required?'<span class="tag w">ação necessária</span>':''}${n.read?'<span class="tag">lida</span>':'<span class="tag b">não lida</span>'}${n.read?"":`<button class="btn sm sec" onclick="markNotifRead(${n.id})">Marcar como lida</button>`}</div>
+  </div>`;}).join("");
+  el.innerHTML=`<div class="row between" style="margin-bottom:10px"><h2 class="sec" style="margin:0">Central de notificações</h2><button class="btn sec" onclick="markAllRead()">Marcar todas como lidas</button></div>
+    <div class="toolbar"><input id="notif-search" class="searchbox" placeholder="Filtrar notificações (título, mensagem, gravidade, data...)" value="${esc(state.notifSearch)}" oninput="state.notifSearch=this.value; filterNotifications()"><span class="small" id="notif-count"></span></div>
+    <div class="list-scroll" id="notif-list">${items||'<div class="small">Nenhuma notificação.</div>'}</div>`;
+  filterNotifications();
+}
+function filterNotifications(){
+  const q=state.notifSearch||"";
+  const items=document.querySelectorAll("#notif-list .notif");
+  let vis=0;
+  items.forEach(el=>{const ok=matchText(el.getAttribute("data-search")||"",q); el.style.display=ok?"":"none"; if(ok) vis++;});
+  const c=document.getElementById("notif-count"); if(c) c.textContent=items.length?((q?vis+" de ":"")+items.length+" notificação(ões) — exibe até 5 por vez com rolagem."):"";
+}
+async function markNotifRead(id){try{await api("POST","/api/notifications/read",{id}); await loadNotifications(); await refreshAll();}catch(e){}}
+async function markAllRead(){try{await api("POST","/api/notifications/read",{all:true}); await loadNotifications(); await refreshAll();}catch(e){}}
+
+// ---------------- SETTINGS
+async function loadSettings(){
+  state.settings=await api("GET","/api/settings");
+  state.about=await api("GET","/api/about");
+  try{state.probe=await api("GET","/api/probe");}catch(e){state.probe=null;}
+  renderSettings();
+}
+function renderSettings(){
+  const s=state.status||{}, st=state.settings||{}, ab=state.about||{}, pr=state.probe||{};
+  const el=document.getElementById("tab-settings");
+  el.innerHTML=`
+    <h2 class="sec">Configurações gerais</h2>
+    <div class="card">
+      <h3>Porta de acesso do proxy/Antigravity</h3>
+      <div class="small">Padrão 50999. Aceita inteiros de 1024 a 65535, exceto portas reservadas (Ollama 11434) e a porta da UI. A porta é testada antes de salvar; em caso de falha o plugin reverte para a anterior.</div>
+      <div class="row" style="margin-top:8px">
+        <label class="f">Porta<input id="st-port" type="number" min="1024" max="65535" value="${esc(s.port||50999)}"></label>
+        <button class="btn" onclick="savePort()">Alterar porta</button>
+        <span class="small">Serviço: ${esc((s.service||{}).status||"—")}</span>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3>Windows e comportamento</h3>
+      <div class="row">
+        <label class="check"><input id="st-startup" type="checkbox" ${s.start_with_windows?"checked":""} onchange="saveStartup(this.checked)"> Iniciar com o Windows (systray minimizado)</label>
+        <label class="f">Intervalo de sincronização (min)<input id="st-sync" type="number" min="15" value="${esc(st.sync_interval||360)}"></label>
+        <button class="btn sec" onclick="saveSyncInterval()">Salvar intervalo</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn sec" onclick="svcAction('start')">Iniciar serviço</button>
+        <button class="btn sec" onclick="svcAction('stop')">Parar serviço</button>
+        <button class="btn sec" onclick="svcAction('restart')">Reiniciar serviço</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3>Sobre / Versão</h3>
+      <div class="small">Produto: <strong>${esc(ab.product||"Antigravity plugin canalqb")}</strong> · Versão <strong>v${esc(ab.version||"—")}</strong> · Publicador ${esc(ab.publisher||"CanalQb")} · <a href="https://canalqb.com.br" target="_blank" rel="noopener noreferrer">canalqb.com.br</a></div>
+      <div class="small" style="margin-top:6px">Instalação: <span class="mono">${esc(ab.install_dir||"")}</span><br>Dados: <span class="mono">${esc(ab.data_dir||"")}</span><br>Logs: <span class="mono">${esc(ab.logs_dir||"")}</span><br>Complemento: <span class="mono">${esc(ab.addon_path||"")}</span></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3>Instalar NVIDIA NIM neste computador</h3>
+      <div class="small">${esc(pr.hint||"Sondagem indisponível.")}</div>
+      ${pr && pr.os ? `<div class="small" style="margin-top:6px">Sistema: ${esc(pr.os)} ${esc(pr.arch)} · CPU: ${esc(pr.cpu||"—")} · RAM: ${esc(pr.ram_gb!=null?pr.ram_gb+" GB":"—")} · GPU: ${esc((pr.gpus||[]).join(", ")||"nenhuma")} · Docker: ${pr.docker?"sim":"não"} · WSL2: ${pr.wsl?"sim":"não"} · Disco livre: ${esc(pr.disk_free_gb!=null?pr.disk_free_gb+" GB":"—")}</div>` : ""}
+      ${(pr.reasons&&pr.reasons.length)?`<ul class="small">${pr.reasons.map(r=>"<li>"+esc(r)+"</li>").join("")}</ul>`:""}
+      <div class="small" style="margin-top:6px">NIM local de LLM exige GPU NVIDIA, Docker Desktop, WSL2 e memória compatível. Este assistente não baixa containers sem confirmação e não instala nada automaticamente.</div>
+    </div>`;
+}
+async function savePort(){
+  const v=parseInt(document.getElementById("st-port").value);
+  try{const r=await api("POST","/api/port",{port:v}); toast("Porta alterada para "+r.port, r.ide?"ok":"ok"); await refreshAll(renderSettings);}catch(e){}
+}
+async function saveStartup(enabled){
+  try{const r=await api("POST","/api/startup",{enabled}); if(r.ok) toast("Iniciar com o Windows: "+(enabled?"ativado":"desativado"),"ok"); else toast(r.message||"Falha ao alterar","err"); await refreshAll(renderSettings);}catch(e){}
+}
+async function saveSyncInterval(){
+  try{await api("POST","/api/settings",{key:"sync_interval", value:document.getElementById("st-sync").value}); toast("Intervalo salvo","ok");}catch(e){}
+}
+
+// ---------------- TABS
+function showTab(name){
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("active", b.dataset.tab===name));
+  document.querySelectorAll("section.tab").forEach(s=>s.classList.toggle("active", s.id==="tab-"+name));
+  if(name==="overview") refreshAll(renderOverview);
+  else if(name==="providers") refreshAll(loadProviders);
+  else if(name==="models") refreshAll(loadModels);
+  else if(name==="preferred") refreshAll(loadPrefs);
+  else if(name==="notifications") refreshAll(loadNotifications);
+  else if(name==="settings") refreshAll(loadSettings);
+}
+function copyText(txt, btn){
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(txt); }
+    else { const ta=document.createElement("textarea"); ta.value=txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+    if(btn){ const old=btn.textContent; btn.textContent="Copiado!"; setTimeout(()=>{btn.textContent=old;},1500); }
+  }catch(e){ toast("Não foi possível copiar; selecione o texto manualmente.","err"); }
+}
+async function checkBackend(){
+  try{
+    const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(), 2500);
+    const r=await fetch(API_BASE + "/api/status", {signal: ctrl.signal, cache:"no-store"});
+    clearTimeout(t);
+    return r.ok;
+  }catch(e){ return false; }
+}
+function showOnboarding(){
+  const cmd1 = 'irm https://raw.githubusercontent.com/canalqb/antigravity_plugin/main/install/INSTALADOR.ps1 -OutFile "$env:TEMP\\INSTALADOR.ps1"\npowershell -ExecutionPolicy Bypass -File "$env:TEMP\\INSTALADOR.ps1"';
+  const cmd2 = 'git clone https://github.com/canalqb/antigravity_plugin.git "$HOME\\antigravity_plugin"\ncd "$HOME\\antigravity_plugin"\npowershell -ExecutionPolicy Bypass -File .\\install\\INSTALADOR.ps1';
+  const raw = "https://raw.githubusercontent.com/canalqb/antigravity_plugin/main/install/INSTALADOR.ps1";
+  const el = document.getElementById("onboarding");
+  el.innerHTML = `<div class="ob"><div class="ob-card">
+    <h1>Antigravity plugin canalqb</h1>
+    <p class="small">v1.0.0 · CanalQb · <a href="https://canalqb.com.br" target="_blank" rel="noopener noreferrer">canalqb.com.br</a> · <em>Feito com Master Rules Claude v9.6</em></p>
+    <div class="hint" style="margin-top:12px"><strong>Você ainda não tem o plugin instalado (ou o aplicativo não está em execução neste computador).</strong><br>
+    Esta página é a interface na web. Para usar, instale o <strong>Antigravity plugin canalqb</strong> no seu Windows: ele cria o ícone na bandeja (systray), o proxy local em <span class="mono">http://127.0.0.1:50999</span> (porta editável) e conecta esta página ao seu computador. Tudo é instalado no seu usuário, sem precisar de administrador.</div>
+    <h2>O que você precisa ter</h2>
+    <ul>
+      <li>Windows 10 ou 11 (64 bits).</li>
+      <li>Antigravity IDE instalado — <a href="https://antigravity.google/download" target="_blank" rel="noopener noreferrer">antigravity.google/download</a>.</li>
+      <li>Node.js 22.13+, Git e Python 3.10+. O instalador valida e tenta instalar os que faltarem pelo <code>winget</code>; se não conseguir, mostra o link oficial de cada um.</li>
+      <li>Conexão com a internet. Opcional: Ollama local para modelos offline e chaves de API (NVIDIA, TokenRouter, OpenRouter, Hugging Face etc.).</li>
+    </ul>
+    <h2>Passo a passo no PowerShell</h2>
+    <ol class="ob-steps">
+      <li><strong>Feche o Antigravity IDE</strong> (o ajuste do endpoint precisa dele fechado).</li>
+      <li><strong>Abra o PowerShell:</strong> pressione <code>Win + X</code> e escolha <em>Terminal</em> ou <em>Windows PowerShell</em>. Não precisa abrir como administrador.</li>
+      <li><strong>Baixe e execute o instalador</strong> (copie e cole o bloco abaixo; uma linha por vez ou as duas juntas):
+        <pre>${esc(cmd1)}</pre>
+        <button class="btn sm" onclick="copyText(${JSON.stringify(cmd1).replace(/"/g,'&quot;')}, this)">Copiar comandos</button>
+        <div class="small">O comando baixa o <strong>INSTALADOR.ps1</strong> do GitHub e o executa. Ele prepara Node.js/Git/Python, o complemento do proxy, o ajuste do IDE, copia o plugin para <code>%LOCALAPPDATA%\\Programs\\antigravity-plugin-canalqb</code>, cria o atalho no Menu Iniciar, o ícone na systray e o início com o Windows.</div>
+      </li>
+      <li><strong>Aguarde terminar.</strong> No fim aparece a mensagem <em>"Antigravity plugin canalqb v1.0.0 instalado com sucesso"</em> e o ícone <strong>Antigravity plugin canalqb</strong> surge na área de notificação (bandeja), ao lado do relógio. Se estiver oculto, clique na seta <code>^</code> e arraste o ícone para a barra.</li>
+      <li><strong>Use o ícone:</strong> clique com o botão <strong>esquerdo</strong> para abrir a interface; clique com o botão <strong>direito</strong> para o menu (Configurações, Alterar porta de acesso — padrão <strong>50999</strong>, Serviço, Atualizar catálogos, Notificações, Sair etc.).</li>
+      <li><strong>Cadastre os tokens:</strong> na aba <em>Fornecedores</em>, clique em <em>Adicionar token</em> em cada fornecedor (o link <em>Obter token</em> leva direto à página da chave). O token alimenta automaticamente todos os modelos do fornecedor.</li>
+      <li><strong>Volte para esta página</strong> e clique em <em>Já instalei — conectar agora</em>. Esta página se comunicará com o plugin no seu computador (API local em <span class="mono">127.0.0.1:50998</span>).</li>
+    </ol>
+    <h2>Alternativa: clonar o repositório</h2>
+    <pre>${esc(cmd2)}</pre>
+    <button class="btn sm sec" onclick="copyText(${JSON.stringify(cmd2).replace(/"/g,'&quot;')}, this)">Copiar comandos</button>
+    <h2>Links úteis</h2>
+    <div class="ob-links">
+      <a href="${raw}" target="_blank" rel="noopener noreferrer">Baixar INSTALADOR.ps1</a>
+      <a href="https://github.com/canalqb/antigravity_plugin/blob/main/install/INSTALADOR.ps1" target="_blank" rel="noopener noreferrer">Ver INSTALADOR.ps1 no GitHub</a>
+      <a href="https://github.com/canalqb/antigravity_plugin/archive/refs/heads/main.zip" target="_blank" rel="noopener noreferrer">Baixar repositório (.zip)</a>
+      <a href="https://github.com/canalqb/antigravity_plugin/blob/main/LEIA-ME.txt" target="_blank" rel="noopener noreferrer">LEIA-ME (guia completo)</a>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <button class="btn" onclick="retryConnect()">Já instalei — conectar agora</button>
+      <span class="small" id="ob-status">Verificando o plugin local a cada 5 segundos...</span>
+    </div>
+    <div class="small" style="margin-top:10px">A página tenta conectar em <span class="mono">http://127.0.0.1:50998</span> (API local do plugin). Se você usa outra porta para a interface, defina em <code>localStorage.apc_api_base</code>.</div>
+  </div></div>`;
+  el.style.display = "block";
+  clearInterval(window.__obTimer);
+  window.__obTimer = setInterval(async ()=>{
+    if(await checkBackend()){ clearInterval(window.__obTimer); el.style.display="none"; el.innerHTML=""; await refreshAll(); showTab("overview"); }
+  }, 5000);
+}
+async function retryConnect(){
+  const st=document.getElementById("ob-status"); if(st) st.textContent="Conectando...";
+  if(await checkBackend()){ clearInterval(window.__obTimer); const el=document.getElementById("onboarding"); el.style.display="none"; el.innerHTML=""; await refreshAll(); showTab("overview"); }
+  else if(st){ st.textContent="Plugin local ainda não respondeu. Confira se o ícone está na systray e se o serviço está rodando (clique direito > Serviço > Iniciar). Tentando de novo..."; }
+}
+function closeModal(){document.getElementById("modal-bg").classList.remove("open");}
+document.getElementById("tabs").addEventListener("click", e=>{const b=e.target.closest("button[data-tab]"); if(b) showTab(b.dataset.tab);});
+document.getElementById("modal-bg").addEventListener("click", e=>{if(e.target.id==="modal-bg") closeModal();});
+document.addEventListener("keydown", e=>{if(e.key==="Escape") closeModal();});
+// init
+(async function(){
+  if(!LOCAL_HOST){
+    if(!(await checkBackend())){ showOnboarding(); return; }
+  }
+  try{
+    await refreshAll();
+    const h=(location.hash||"").toLowerCase();
+    const map={"#tab-notifications":"notifications","#tab-providers":"providers","#tab-models":"models","#tab-preferred":"preferred","#tab-settings":"settings"};
+    if(map[h]) showTab(map[h]); else showTab("overview");
+  }catch(e){}
+  setInterval(async()=>{try{state.status=await api("GET","/api/status"); renderHeader();}catch(e){}}, 15000);
+})();
+</script>
+</body>
+</html>

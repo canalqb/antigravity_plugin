@@ -31,6 +31,7 @@ addon/node_modules/
 addon/dist/
 
 # Runtime / dados
+.wrangler/
 runs/
 runs/**/
 *.log

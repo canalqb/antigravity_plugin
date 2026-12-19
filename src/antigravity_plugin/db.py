@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS providers (
     sync_status TEXT,
     builtin INTEGER NOT NULL DEFAULT 0,
     docs_url TEXT NOT NULL DEFAULT '',
+    token_url TEXT NOT NULL DEFAULT '',
     notes TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -259,6 +260,43 @@ BUILTIN_PROVIDERS = [
         "docs_url": "https://docs.ollama.com/",
         "notes": "Modelos instalados localmente; funciona offline.",
     },
+    {"id": "groq", "name": "GroqCloud", "provider_type": "cloud", "base_url": "https://api.groq.com/openai/v1", "models_url": "https://api.groq.com/openai/v1/models", "auth_type": "bearer", "docs_url": "https://console.groq.com/docs/models", "notes": "Inferencia rapida; cota gratuita sujeita a regras do provedor."},
+    {"id": "google", "name": "Google AI Studio (Gemini)", "provider_type": "cloud", "base_url": "https://generativelanguage.googleapis.com/v1beta/openai", "models_url": "https://generativelanguage.googleapis.com/v1beta/openai/models", "auth_type": "bearer", "docs_url": "https://ai.google.dev/gemini-api/docs/models", "notes": "API compativel com OpenAI do Google AI Studio."},
+    {"id": "cloudflare", "name": "Cloudflare Workers AI", "provider_type": "cloud", "base_url": "https://api.cloudflare.com/client/v4/accounts/SEU_ACCOUNT_ID/ai/v1", "models_url": "https://api.cloudflare.com/client/v4/accounts/SEU_ACCOUNT_ID/ai/v1/models", "auth_type": "bearer", "docs_url": "https://developers.cloudflare.com/workers-ai/models/", "notes": "Troque SEU_ACCOUNT_ID pelo ID da conta Cloudflare (Editar fornecedor)."},
+    {"id": "mistral", "name": "Mistral AI", "provider_type": "cloud", "base_url": "https://api.mistral.ai/v1", "models_url": "https://api.mistral.ai/v1/models", "auth_type": "bearer", "docs_url": "https://docs.mistral.ai/getting-started/models/", "notes": "Modelos proprios Mistral."},
+    {"id": "sambanova", "name": "SambaNova Cloud", "provider_type": "cloud", "base_url": "https://api.sambanova.ai/v1", "models_url": "https://api.sambanova.ai/v1/models", "auth_type": "bearer", "docs_url": "https://cloud.sambanova.ai/apis", "notes": "Modelos de grande porte."},
+    {"id": "cohere", "name": "Cohere", "provider_type": "cloud", "base_url": "https://api.cohere.ai/compatibility/v1", "models_url": "https://api.cohere.ai/compatibility/v1/models", "auth_type": "bearer", "docs_url": "https://docs.cohere.com/docs/models", "notes": "Endpoint de compatibilidade OpenAI."},
+    {"id": "cerebras", "name": "Cerebras", "provider_type": "cloud", "base_url": "https://api.cerebras.ai/v1", "models_url": "https://api.cerebras.ai/v1/models", "auth_type": "bearer", "docs_url": "https://cloud.cerebras.ai/", "notes": "Inferencia rapida; acesso de avaliacao."},
+    {"id": "github", "name": "GitHub Models", "provider_type": "cloud", "base_url": "https://models.github.ai/inference", "models_url": "https://models.github.ai/catalog/models", "auth_type": "bearer", "docs_url": "https://github.com/marketplace/models", "notes": "Listado como descontinuado em julho de 2026; endpoint sujeito a mudanca."},
+    {"id": "siliconflow", "name": "SiliconFlow", "provider_type": "cloud", "base_url": "https://api.siliconflow.com/v1", "models_url": "https://api.siliconflow.com/v1/models", "auth_type": "bearer", "docs_url": "https://cloud.siliconflow.com/models", "notes": "Diversidade de modelos open-weight."},
+    {"id": "together", "name": "Together AI", "provider_type": "cloud", "base_url": "https://api.together.xyz/v1", "models_url": "https://api.together.xyz/v1/models", "auth_type": "bearer", "docs_url": "https://www.together.ai/models", "notes": "Credito promocional quando existente; verifique a conta."},
+    {"id": "replicate", "name": "Replicate", "provider_type": "cloud", "base_url": "https://api.replicate.com/v1", "models_url": "https://api.replicate.com/v1/models", "auth_type": "bearer", "docs_url": "https://replicate.com/explore", "notes": "API de modelos e execucoes."},
+    {"id": "chutes", "name": "Chutes AI", "provider_type": "cloud", "base_url": "https://llm.chutes.ai/v1", "models_url": "https://llm.chutes.ai/v1/models", "auth_type": "bearer", "docs_url": "https://chutes.ai/app", "notes": "Acesso gratuito nao confirmado atualmente."},
+    {"id": "ai21", "name": "AI21 Labs", "provider_type": "cloud", "base_url": "https://api.ai21.com/studio/v1", "models_url": "https://api.ai21.com/studio/v1/models", "auth_type": "bearer", "docs_url": "https://docs.ai21.com/", "notes": "Modelos Jamba."},
+    {"id": "ovhcloud", "name": "OVHcloud AI Endpoints", "provider_type": "cloud", "base_url": "https://endpoints.ai.cloud.ovh.net/api/openai_compat/v1", "models_url": "https://endpoints.ai.cloud.ovh.net/api/openai_compat/v1/models", "auth_type": "bearer", "docs_url": "https://endpoints.ai.cloud.ovh.net/", "notes": "Endpoints de IA da OVHcloud."},
+    {"id": "vercel", "name": "Vercel AI Gateway", "provider_type": "gateway", "base_url": "https://ai-gateway.vercel.sh/v1", "models_url": "https://ai-gateway.vercel.sh/v1/models", "auth_type": "bearer", "docs_url": "https://vercel.com/ai-gateway/models", "notes": "Gateway; cotas dependem do plano."},
+    {"id": "zai", "name": "Z.AI / Zhipu", "provider_type": "cloud", "base_url": "https://api.z.ai/api/paas/v4", "models_url": "https://api.z.ai/api/paas/v4/models", "auth_type": "bearer", "docs_url": "https://docs.z.ai/", "notes": "Modelos GLM."},
+    {"id": "aionlabs", "name": "Aion Labs", "provider_type": "cloud", "base_url": "", "models_url": "", "auth_type": "bearer", "docs_url": "https://aionlabs.ai/", "notes": "Endpoint conforme documentacao; use Editar fornecedor para configurar."},
+    {"id": "llm7", "name": "LLM7", "provider_type": "cloud", "base_url": "https://api.llm7.io/v1", "models_url": "https://api.llm7.io/v1/models", "auth_type": "bearer", "docs_url": "https://llm7.io/", "notes": "Acesso gratuito sujeito a limites."},
+    {"id": "aimlapi", "name": "AI/ML API", "provider_type": "gateway", "base_url": "https://api.aimlapi.com/v1", "models_url": "https://api.aimlapi.com/v1/models", "auth_type": "bearer", "docs_url": "https://aimlapi.com/models", "notes": "Gateway com varios modelos."},
+    {"id": "deepinfra", "name": "DeepInfra", "provider_type": "cloud", "base_url": "https://api.deepinfra.com/v1/openai", "models_url": "https://api.deepinfra.com/v1/openai/models", "auth_type": "bearer", "docs_url": "https://deepinfra.com/models", "notes": "Modelos open-weight."},
+    {"id": "fireworks", "name": "Fireworks AI", "provider_type": "cloud", "base_url": "https://api.fireworks.ai/inference/v1", "models_url": "https://api.fireworks.ai/inference/v1/models", "auth_type": "bearer", "docs_url": "https://fireworks.ai/models", "notes": "Inferencia de modelos abertos."},
+    {"id": "novita", "name": "Novita AI", "provider_type": "cloud", "base_url": "https://api.novita.ai/v3/openai", "models_url": "https://api.novita.ai/v3/openai/models", "auth_type": "bearer", "docs_url": "https://novita.ai/models", "notes": "Catalogo de modelos variados."},
+    {"id": "lepton", "name": "Lepton AI", "provider_type": "cloud", "base_url": "https://api.lepton.ai/v1", "models_url": "https://api.lepton.ai/v1/models", "auth_type": "bearer", "docs_url": "https://www.lepton.ai/", "notes": "Confirme o endpoint na documentacao."},
+    {"id": "hyperbolic", "name": "Hyperbolic", "provider_type": "cloud", "base_url": "https://api.hyperbolic.xyz/v1", "models_url": "https://api.hyperbolic.xyz/v1/models", "auth_type": "bearer", "docs_url": "https://docs.hyperbolic.xyz/", "notes": "Inferencia e GPU."},
+    {"id": "friendli", "name": "FriendliAI", "provider_type": "cloud", "base_url": "https://api.friendli.ai/serverless/v1", "models_url": "https://api.friendli.ai/serverless/v1/models", "auth_type": "bearer", "docs_url": "https://friendli.ai/models", "notes": "Inferencia serverless."},
+    {"id": "nebius", "name": "Nebius AI Studio", "provider_type": "cloud", "base_url": "https://api.studio.nebius.com/v1", "models_url": "https://api.studio.nebius.com/v1/models", "auth_type": "bearer", "docs_url": "https://docs.nebius.com/", "notes": "Modelos abertos."},
+    {"id": "infermatic", "name": "Infermatic", "provider_type": "cloud", "base_url": "https://api.infermatic.ai/v1", "models_url": "https://api.infermatic.ai/v1/models", "auth_type": "bearer", "docs_url": "https://infermatic.ai/", "notes": "Confirme o endpoint na documentacao."},
+    {"id": "kilo", "name": "Kilo AI Gateway", "provider_type": "gateway", "base_url": "", "models_url": "", "auth_type": "bearer", "docs_url": "https://kilo.ai/docs", "notes": "Gateway; configure o endpoint em Editar fornecedor."},
+    {"id": "requesty", "name": "Requesty", "provider_type": "gateway", "base_url": "https://router.requesty.ai/v1", "models_url": "https://router.requesty.ai/v1/models", "auth_type": "bearer", "docs_url": "https://www.requesty.ai/", "notes": "Gateway multi-fornecedor."},
+    {"id": "portkey", "name": "Portkey", "provider_type": "gateway", "base_url": "", "models_url": "", "auth_type": "bearer", "docs_url": "https://portkey.ai/docs", "notes": "Gateway; configure o endpoint em Editar fornecedor."},
+    {"id": "litellm", "name": "LiteLLM", "provider_type": "gateway", "base_url": "", "models_url": "", "auth_type": "bearer", "docs_url": "https://docs.litellm.ai/", "notes": "Gateway open-source; configure a URL do seu servidor."},
+    {"id": "hetzner", "name": "Hetzner Inference API", "provider_type": "cloud", "base_url": "https://inference.hetzner.com/api/v1", "models_url": "https://inference.hetzner.com/api/v1/models", "auth_type": "bearer", "docs_url": "https://inference.hetzner.com/", "notes": "API experimental com cota gratuita sujeita a alteracoes."},
+    {"id": "anthropic", "name": "Anthropic", "provider_type": "cloud", "base_url": "https://api.anthropic.com/v1", "models_url": "https://api.anthropic.com/v1/models", "auth_type": "x-api-key", "auth_header": "x-api-key", "auth_prefix": "", "api_format": "anthropic", "docs_url": "https://docs.anthropic.com/en/docs/about-claude/models", "notes": "Formato Anthropic; credito inicial eventual, uso posterior pago."},
+    {"id": "openai", "name": "OpenAI", "provider_type": "cloud", "base_url": "https://api.openai.com/v1", "models_url": "https://api.openai.com/v1/models", "auth_type": "bearer", "docs_url": "https://platform.openai.com/docs/models", "notes": "API paga; sem cota gratuita recorrente garantida."},
+    {"id": "deepseek", "name": "DeepSeek API", "provider_type": "cloud", "base_url": "https://api.deepseek.com/v1", "models_url": "https://api.deepseek.com/v1/models", "auth_type": "bearer", "docs_url": "https://api-docs.deepseek.com/", "notes": "API paga; sem cota gratuita recorrente confirmada."},
+    {"id": "xai", "name": "xAI / Grok API", "provider_type": "cloud", "base_url": "https://api.x.ai/v1", "models_url": "https://api.x.ai/v1/models", "auth_type": "bearer", "docs_url": "https://docs.x.ai/", "notes": "API paga."},
+    {"id": "tryflama", "name": "AI by TryFlama", "provider_type": "custom", "base_url": "", "models_url": "", "auth_type": "bearer", "docs_url": "https://ai.tryflama.com/", "notes": "API gratuita declarada; configure o endpoint em Editar fornecedor."},
 ]
 
 DEFAULT_SETTINGS = {
@@ -276,12 +314,64 @@ DEFAULT_SETTINGS = {
     "installed_version": "",
     "last_sync_summary": "",
     "addon_conversion_done": "0",
+    "site_url": "https://antigravity.canalqb.com.br/",
+}
+
+
+# Link onde o usuario obtem o token/API key de cada fornecedor integrado.
+TOKEN_URLS = {
+    "nvidia": "https://build.nvidia.com/",
+    "tokenrouter": "https://www.tokenrouter.com/docs/authentication",
+    "openrouter": "https://openrouter.ai/settings/keys",
+    "huggingface": "https://huggingface.co/settings/tokens",
+    "ollama": "",
+    "groq": "https://console.groq.com/keys",
+    "google": "https://aistudio.google.com/apikey",
+    "cloudflare": "https://dash.cloudflare.com/",
+    "mistral": "https://console.mistral.ai/",
+    "sambanova": "https://cloud.sambanova.ai/",
+    "cohere": "https://dashboard.cohere.com/api-keys",
+    "cerebras": "https://cloud.cerebras.ai/",
+    "github": "https://github.com/marketplace/models",
+    "siliconflow": "https://cloud.siliconflow.com/",
+    "together": "https://api.together.ai/settings/api-keys",
+    "replicate": "https://replicate.com/account/api-tokens",
+    "chutes": "https://chutes.ai/",
+    "ai21": "https://studio.ai21.com/",
+    "ovhcloud": "https://www.ovhcloud.com/",
+    "vercel": "https://vercel.com/ai-gateway",
+    "zai": "https://open.bigmodel.cn/",
+    "aionlabs": "https://aionlabs.ai/",
+    "llm7": "https://llm7.io/",
+    "aimlapi": "https://aimlapi.com/",
+    "deepinfra": "https://deepinfra.com/",
+    "fireworks": "https://fireworks.ai/",
+    "novita": "https://novita.ai/",
+    "lepton": "https://www.lepton.ai/",
+    "hyperbolic": "https://app.hyperbolic.xyz/",
+    "friendli": "https://friendli.ai/",
+    "nebius": "https://studio.nebius.com/",
+    "infermatic": "https://infermatic.ai/",
+    "kilo": "https://kilo.ai/",
+    "requesty": "https://www.requesty.ai/",
+    "portkey": "https://portkey.ai/",
+    "litellm": "https://www.litellm.ai/",
+    "hetzner": "https://console.hetzner.com/",
+    "anthropic": "https://console.anthropic.com/",
+    "openai": "https://platform.openai.com/api-keys",
+    "deepseek": "https://platform.deepseek.com/api_keys",
+    "xai": "https://console.x.ai/",
+    "tryflama": "https://ai.tryflama.com/",
 }
 
 
 def _seed_defaults() -> None:
     conn = connect()
     try:
+        # migracao leve: adiciona coluna token_url em bancos antigos
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(providers)").fetchall()]
+        if "token_url" not in cols:
+            conn.execute("ALTER TABLE providers ADD COLUMN token_url TEXT NOT NULL DEFAULT ''")
         for key, val in DEFAULT_SETTINGS.items():
             conn.execute(
                 "INSERT OR IGNORE INTO app_settings(key, value) VALUES(?, ?)", (key, val)
@@ -294,18 +384,24 @@ def _seed_defaults() -> None:
             set_setting_conn(conn, "installed_version", paths.version(), "system", conn)
         ts = now_iso()
         for p in BUILTIN_PROVIDERS:
+            token_url = p.get("token_url") or TOKEN_URLS.get(p["id"], "")
             conn.execute(
                 """INSERT OR IGNORE INTO providers
                 (id, name, provider_type, base_url, models_url, auth_type, auth_header, auth_prefix,
-                 api_format, enabled, sync_enabled, builtin, docs_url, notes, created_at, updated_at)
-                VALUES (?,?,?,?,?,?,?,?,?,1,1,1,?,?,?,?)""",
+                 api_format, enabled, sync_enabled, builtin, docs_url, token_url, notes, created_at, updated_at)
+                VALUES (?,?,?,?,?,?,?,?,?,1,1,1,?,?,?,?,?)""",
                 (
                     p["id"], p["name"], p["provider_type"], p["base_url"], p["models_url"],
                     p.get("auth_type", "bearer"), p.get("auth_header", "Authorization"),
                     p.get("auth_prefix", "Bearer "), p.get("api_format", "openai"),
-                    p.get("docs_url", ""), p.get("notes", ""), ts, ts,
+                    p.get("docs_url", ""), token_url, p.get("notes", ""), ts, ts,
                 ),
             )
+            # completa links em registros antigos que ainda estao vazios
+            if token_url:
+                conn.execute("UPDATE providers SET token_url=? WHERE id=? AND (token_url IS NULL OR token_url='')", (token_url, p["id"]))
+            if p.get("docs_url"):
+                conn.execute("UPDATE providers SET docs_url=? WHERE id=? AND (docs_url IS NULL OR docs_url='')", (p["docs_url"], p["id"]))
         conn.commit()
     finally:
         conn.close()

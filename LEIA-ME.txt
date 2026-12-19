@@ -33,6 +33,16 @@ O Antigravity plugin canalqb e um aplicativo para Windows que:
 O instalador INSTALADOR.ps1 tenta instalar Node.js, Git e Python pelo
 winget quando faltarem e mostra o link oficial quando nao for possivel.
 
+Pagina na web: https://antigravity.canalqb.com.br/
+Repositorio: https://github.com/canalqb/antigravity_plugin
+Se abrir a pagina na web sem o plugin instalado, ela mostra o passo a passo
+no PowerShell e o link para baixar/executar o INSTALADOR.ps1.
+
+Pagina na web: https://antigravity.canalqb.com.br/
+Repositorio: https://github.com/canalqb/antigravity_plugin
+Se abrir a pagina na web sem o plugin instalado, ela mostra o passo a passo
+no PowerShell e o link para baixar/executar o INSTALADOR.ps1.
+
 3. INSTALACAO PASSO A PASSO
 ---------------------------
 Requisito: feche o Antigravity IDE antes de instalar.

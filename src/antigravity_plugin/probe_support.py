@@ -15,6 +15,7 @@ def _ps(cmd: str, timeout: int = 12) -> str:
         cp = subprocess.run(
             ["powershell", "-NoProfile", "-NonInteractive", "-Command", cmd],
             capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace",
+            creationflags=(0x08000000 if os.name == "nt" else 0),
         )
         return (cp.stdout or "").strip()
     except Exception:

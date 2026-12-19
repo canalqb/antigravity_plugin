@@ -32,6 +32,14 @@ Antigravity IDE  ──►  http://127.0.0.1:50999 (proxy local)
 
 ---
 
+## Página na web (Cloudflare Pages)
+
+- Site: **https://antigravity.canalqb.com.br/** (origem: pasta [`site/`](site/), publicada pelo Cloudflare Pages a partir do GitHub `canalqb/antigravity_plugin`).
+- A página é a mesma interface do plugin. Se o plugin **não estiver instalado/rodando** no computador, ela mostra a tela de instalação passo a passo no PowerShell, com o link do `INSTALADOR.ps1` e o comando de download/execução.
+- Com o plugin instalado, o systray abre esta página e a interface se comunica com a API local em `http://127.0.0.1:50998` (CORS restrito a `https://antigravity.canalqb.com.br` e `http://antigravity.canalqb.com.br`).
+- Para atualizar o site: edite `src/antigravity_plugin/ui.html`, rode `python scripts\build_site.py` e faça commit da pasta `site/`; o Cloudflare Pages publica automaticamente. O deploy manual pode ser feito com `scripts\deploy_cloudflare.ps1` (variáveis `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`).
+- O `INSTALADOR.ps1` é autossuficiente: se executado sozinho (baixado pelo link), ele baixa o repositório `.zip` no GitHub e continua a instalação.
+
 ## Requisitos
 
 | Requisito | Versão / observação |
@@ -134,7 +142,9 @@ A interface local fica em **http://127.0.0.1:50998/** (somente localhost) com as
 
 ## Provedores, tokens e modelos
 
-- **Fornecedores integrados:** NVIDIA NIM, TokenRouter, OpenRouter, Hugging Face e Ollama local. Também é possível criar fornecedores **Custom** (URL base, endpoint de modelos, autenticação, formato).
+- **Fornecedores integrados:** mais de 40 fornecedores já cadastrados (NVIDIA NIM, TokenRouter, OpenRouter, Hugging Face, Ollama local, GroqCloud, Google AI Studio, Cloudflare Workers AI, Mistral, SambaNova, Cohere, Cerebras, GitHub Models, SiliconFlow, Together AI, Replicate, Chutes, AI21, OVHcloud, Vercel AI Gateway, Z.AI, Aion Labs, LLM7, AI/ML API, DeepInfra, Fireworks AI, Novita AI, Lepton AI, Hyperbolic, FriendliAI, Nebius, Infermatic, Kilo, Requesty, Portkey, LiteLLM, Hetzner, Anthropic, OpenAI, DeepSeek, xAI, TryFlama). Cada fornecedor traz o link **Obter token** (onde criar a chave) e pode ser editado (URL base, endpoint de modelos, autenticação, link do token). Também é possível criar fornecedores **Custom**.
+- **Adicionar modelo customizado:** botão **+ Adicionar modelo customizado** nas abas Modelos e Visão geral, com dica passo a passo (escolher fornecedor, identificador exato, nome, contexto, saída e capacidades).
+- **Listas e tabelas:** exibem 5 linhas por vez com barra de rolagem e campo de pesquisa que filtra qualquer palavra de qualquer coluna conforme o usuário digita (Fornecedores, Modelos, Preferências e Notificações).
 - **Tokens por fornecedor:** o token cadastrado alimenta automaticamente todos os modelos daquele fornecedor. É possível ter vários tokens com prioridade; quando um atinge limite temporário/cota, o próximo é acionado e uma notificação é criada com provedor e máscara (`...A82F`).
 - **Segurança:** tokens protegidos com Windows **DPAPI** no `plugin.db`; nunca aparecem completos na interface, logs ou notificações. A exportação de diagnóstico omite credenciais.
 - **Edição de modelo:** modo Simples e Avançado com `invoke_url`, `stream`, `payload`, `model`, `state`, `headers`, `timeout`, `connect_timeout`, `read_timeout`, `token_limits`, `advanced_parameters`, QR e restauração do padrão (diff preserva o template do fornecedor).

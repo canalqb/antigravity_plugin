@@ -16,6 +16,8 @@ from . import db, notifications, providers, security
 
 NODE_HELPER = Path(__file__).resolve().parent / "addon_crypto.js"
 RESERVED_PORTS = {11434}
+# Evita qualquer janela de console piscando quando o servidor/CLI roda em segundo plano.
+CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
 
 def _addon_path() -> Path:
@@ -73,7 +75,7 @@ def _run_node(script: str, args: list[str], timeout: int = 90) -> tuple[int, str
     cmd = [node, str(addon / "scripts" / script)] + list(args)
     try:
         cp = subprocess.run(cmd, cwd=str(addon), capture_output=True, text=True, timeout=timeout,
-                            encoding="utf-8", errors="replace")
+                            encoding="utf-8", errors="replace", creationflags=CREATE_NO_WINDOW)
         return cp.returncode, cp.stdout or "", cp.stderr or ""
     except FileNotFoundError:
         return 127, "", "node nao encontrado"
@@ -171,7 +173,7 @@ def _addon_crypto(op: str, values: list[str]) -> list[str]:
         cp = subprocess.run(
             [node, str(NODE_HELPER), str(addon), str(data_dir), op],
             input=json.dumps({"values": values}), capture_output=True, text=True, timeout=60,
-            encoding="utf-8", errors="replace",
+            encoding="utf-8", errors="replace", creationflags=CREATE_NO_WINDOW,
         )
         if cp.returncode == 0:
             out = _parse_json(cp.stdout)
@@ -578,4 +580,5 @@ def status_snapshot() -> dict:
         "addon_path": str(_addon_path()),
         "addon_ready": addon_ready(),
         "data_dir": str(db.paths.data_dir()),
+        "site_url": db.get_setting("site_url", "https://antigravity.canalqb.com.br/"),
     }

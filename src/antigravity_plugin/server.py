@@ -30,6 +30,31 @@ class Handler(BaseHTTPRequestHandler):
         return
 
     # ------------------------------------------------------------------ helpers
+    ALLOWED_ORIGINS = {
+        "https://antigravity.canalqb.com.br",
+        "http://antigravity.canalqb.com.br",
+    }
+
+    def _cors_headers(self) -> dict:
+        origin = self.headers.get("Origin")
+        if origin and origin in self.ALLOWED_ORIGINS:
+            return {
+                "Access-Control-Allow-Origin": origin,
+                "Access-Control-Allow-Methods": "GET, POST, PATCH, PUT, DELETE, OPTIONS",
+                "Access-Control-Allow-Headers": "Content-Type",
+                "Access-Control-Allow-Private-Network": "true",
+                "Access-Control-Max-Age": "600",
+                "Vary": "Origin",
+            }
+        return {}
+
+    def do_OPTIONS(self) -> None:  # noqa: N802
+        self.send_response(204)
+        for k, v in self._cors_headers().items():
+            self.send_header(k, v)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def _send(self, status: int, body: bytes, content_type: str) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
@@ -38,6 +63,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
+        for k, v in self._cors_headers().items():
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
 
@@ -344,13 +371,20 @@ def ensure_server() -> str:
     log = paths.logs_dir() / "ui-server.log"
     creation = 0
     if os.name == "nt":
-        creation = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        creation = 0x08000000 | 0x00000200  # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
+    exe = sys.executable
+    try:
+        pw = Path(exe).with_name("pythonw.exe")
+        if pw.exists():
+            exe = str(pw)
+    except OSError:
+        pass
     try:
         env = os.environ.copy()
         src = str(paths.app_root() / "src")
         env["PYTHONPATH"] = src + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
         with open(log, "a", encoding="utf-8") as fh:
-            subprocess.Popen([sys.executable, "-m", "antigravity_plugin", "serve", "--port", str(port)],
+            subprocess.Popen([exe, "-m", "antigravity_plugin", "serve", "--port", str(port)],
                              cwd=str(paths.app_root()), env=env, stdout=fh, stderr=fh,
                              creationflags=creation, close_fds=True)
     except Exception:

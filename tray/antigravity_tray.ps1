@@ -125,6 +125,9 @@ $script:IconPath = Join-Path $AppRoot 'assets\tray.ico'
 
 function Get-UiUrl {
     $st = $script:Status
+    if ($st -and $st.site_url -and ([string]$st.site_url).Trim().Length -gt 0) {
+        return ([string]$st.site_url).Trim()
+    }
     $port = 50998
     if ($st -and $st.web_port) { $port = [int]$st.web_port }
     return "http://127.0.0.1:$port/"
@@ -132,9 +135,12 @@ function Get-UiUrl {
 
 function Open-Ui {
     param([string]$Page = '')
-    $r = Invoke-Cli -CliArgs @('ensure-server')
+    [void](Invoke-Cli -CliArgs @('ensure-server'))
     $url = Get-UiUrl
-    if ($Page) { $url = $url + '#tab-' + $Page }
+    if ($Page) {
+        if ($url.Contains('#')) { $url = $url.Substring(0, $url.IndexOf('#')) }
+        $url = $url.TrimEnd('/') + '/#tab-' + $Page
+    }
     try { Start-Process $url } catch { }
 }
 

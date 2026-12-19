@@ -6,6 +6,19 @@ Formato baseado em Keep a Changelog; versão em `VERSION` (fonte única).
 ## [1.0.0] — 19/12/2026
 
 ### Adicionado
+- Página na web em **https://antigravity.canalqb.com.br/** (Cloudflare Pages a partir de `site/`): mostra instalação passo a passo no PowerShell com o link do `INSTALADOR.ps1` quando o plugin local não está rodando; conecta-se à API local `127.0.0.1:50998` (CORS restrito aos domínios CanalQb).
+- 42 fornecedores integrados na aba Fornecedores, cada um com o link **Obter token** (onde criar a chave) e edição de URL base/endpoint/autenticação.
+- Botão **+ Adicionar modelo customizado** (abas Modelos e Visão geral) com dica de uso.
+- Listas/tabelas com 5 linhas visíveis + barra de rolagem e filtro de pesquisa instantâneo em qualquer coluna (Fornecedores, Modelos, Preferências, Notificações).
+- `scripts/build_site.py`, `scripts/deploy_cloudflare.ps1`, `wrangler.toml` para publicar o site.
+
+### Corrigido (ajustes pós-teste em 19/12/2026)
+- Sincronização de catálogos NVIDIA NIM e TokenRouter: corrigido `Erro interno (IntegrityError)` causado por modelos importados/salvos (manuais) e duplicatas retornadas pelo provedor; modelos manuais são atualizados e nunca marcados indisponíveis por ausência no catálogo.
+- Eliminados os prompts/console piscando durante o uso: subprocessos Node/PowerShell do servidor e do CLI agora usam `CREATE_NO_WINDOW`/`pythonw.exe` em segundo plano.
+- Ícone da systray promovido no Windows 11 (`IsPromoted=1`) para aparecer na área de notificação em vez de ficar oculto na seta `^`.
+- Removidos caminhos fixos de usuário (`C:\Users\Qb`) dos scripts e documentos; agora usa `%USERPROFILE%`, `%LOCALAPPDATA%`, `%APPDATA%` e `$HOME`.
+- `INSTALADOR.ps1` autossuficiente: se baixado sozinho pelo site, baixa o repositório `.zip` do GitHub e continua a instalação.
+
 - Produto **Antigravity plugin canalqb** (identificador `antigravity-plugin-canalqb`), com versão única em `VERSION`.
 - Núcleo Python `src/antigravity_plugin` (somente biblioteca padrão):
   - banco SQLite local com provedores, credenciais, modelos, configurações por modelo, preferências, uso, histórico de sincronização, notificações, configurações e histórico de configurações;

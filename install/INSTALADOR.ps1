@@ -77,6 +77,40 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 $VersionFile = Join-Path $RepoRoot 'VERSION'
 $Version = '1.0.0'
 if (Test-Path -LiteralPath $VersionFile) { $Version = (Get-Content -LiteralPath $VersionFile -Raw).Trim() }
+
+# --- Bootstrap: permite executar este PS1 baixado sozinho (ex.: link direto da pagina web) ---
+if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot 'src\antigravity_plugin\__main__.py'))) {
+    if ($Uninstall) {
+        Write-Host '[ERRO] Instalador completo nao encontrado. Use o atalho instalado em Aplicativos instalados.' -ForegroundColor Red
+        exit 1
+    }
+    Write-Host ''
+    Write-Host '== Bootstrap: baixando o repositorio Antigravity plugin canalqb do GitHub...' -ForegroundColor Cyan
+    $zipUrl = 'https://github.com/canalqb/antigravity_plugin/archive/refs/heads/main.zip'
+    $tmpRoot = Join-Path $env:TEMP ('antigravity-plugin-bootstrap-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+    try {
+        New-Item -ItemType Directory -Path $tmpRoot -Force | Out-Null
+        $zip = Join-Path $tmpRoot 'repo.zip'
+        try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
+        Invoke-WebRequest -Uri $zipUrl -OutFile $zip -UseBasicParsing
+        Expand-Archive -LiteralPath $zip -DestinationPath $tmpRoot -Force
+        $extracted = Get-ChildItem -Path $tmpRoot -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'install\INSTALADOR.ps1') } | Select-Object -First 1
+        if (-not $extracted) { throw 'Estrutura do repositorio nao reconhecida' }
+        $reArgs = @()
+        foreach ($kv in $PSBoundParameters.GetEnumerator()) {
+            if ($kv.Value -is [switch]) { if ($kv.Value.IsPresent) { $reArgs += ('-' + $kv.Key) } }
+            else { $reArgs += ('-' + $kv.Key); $reArgs += [string]$kv.Value }
+        }
+        foreach ($a in $args) { $reArgs += [string]$a }
+        Write-Host '  Repositorio baixado. Executando o instalador...' -ForegroundColor Green
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $extracted.FullName 'install\INSTALADOR.ps1') @reArgs
+        exit $LASTEXITCODE
+    } catch {
+        Write-Host "[ERRO] Falha no bootstrap: $($_.Exception.Message)" -ForegroundColor Red
+        Write-Host "Baixe manualmente $zipUrl e execute install\INSTALADOR.ps1." -ForegroundColor Yellow
+        exit 1
+    }
+}
 $LogsDir = Join-Path $DataDir 'logs'
 if (-not (Test-Path -LiteralPath $LogsDir)) { New-Item -ItemType Directory -Path $LogsDir -Force | Out-Null }
 $InstallLog = Join-Path $LogsDir 'install.log'
