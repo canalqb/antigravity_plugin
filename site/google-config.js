@@ -13,5 +13,13 @@ window.CQB_GOOGLE_CONFIG = {
     "CONSENT_DEFAULT_AD_PERSONALIZATION": "denied",
     "CONSENT_BANNER_TITLE": "Preferencias de cookies",
     "CONSENT_BANNER_TEXT": "Usamos cookies para analytics e publicidade. Voce pode aceitar todos, recusar os opcionais ou personalizar suas preferencias."
+  },
+  "ga4": {
+    "GA4_MEASUREMENT_ID": "G-RQZB74CGS3",
+    "GA4_TRACK_PAGES": true,
+    "GA4_TRACK_CLICKS": true,
+    "GA4_TRACK_FORMS": true,
+    "GA4_TRACK_CONVERSIONS": true,
+    "GA4_ADS_INTEGRATION": true
   }
 };
