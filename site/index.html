@@ -9,7 +9,7 @@
 :root{--verde:#28a745;--verde-esc:#1f8a37;--erro:#d32f2f;--aviso:#ffc107;--info:#2196f3;--texto:#333;--texto2:#555;--borda:#e2e6ea;--fundo:#f4f7f5;--card:#fff;--radius:10px}
 *{box-sizing:border-box}
 body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;background:var(--fundo);color:var(--texto);font-size:14px}
-header.top{background:#fff;border-bottom:3px solid var(--verde);padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;position:sticky;top:0;z-index:20}
+header.top{background:#fff;border-bottom:3px solid var(--verde);padding:12px max(20px, calc((100% - 1280px)/2 + 20px));display:flex;align-items:center;gap:14px;flex-wrap:wrap;position:sticky;top:0;z-index:20}
 header.top img{width:32px;height:32px;border-radius:6px}
 header.top h1{font-size:18px;margin:0;color:var(--texto)}
 header.top .ver{font-size:12px;background:#e9f7ee;color:var(--verde-esc);padding:2px 8px;border-radius:20px;font-weight:600}
@@ -18,7 +18,7 @@ header.top .spacer{flex:1}
 .pill.ok{background:#e9f7ee;color:var(--verde-esc)}
 .pill.err{background:#fdecea;color:var(--erro)}
 .pill.warn{background:#fff8e1;color:#8a6d00}
-nav.tabs{display:flex;gap:4px;padding:10px 20px 0;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--borda)}
+nav.tabs{display:flex;gap:4px;padding:10px max(20px, calc((100% - 1280px)/2 + 20px)) 0;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--borda)}
 nav.tabs button{border:1px solid transparent;border-bottom:none;background:transparent;padding:9px 14px;border-radius:8px 8px 0 0;cursor:pointer;font-weight:600;color:var(--texto2);font-size:13px}
 nav.tabs button.active{background:var(--fundo);border-color:var(--borda);color:var(--verde-esc)}
 main{padding:18px 20px 50px;max-width:1280px;margin:0 auto}
@@ -70,7 +70,14 @@ table.tbl tr:last-child td{border-bottom:none}
 #toast div{background:#222;color:#fff;padding:10px 14px;border-radius:8px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 #toast div.ok{background:var(--verde-esc)} #toast div.err{background:var(--erro)}
 .hidden{display:none!important}
-.tray-banner{background:#fff8e1;border-bottom:2px solid var(--aviso);padding:9px 20px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13px;color:#6b5300}
+.modal .page-content{line-height:1.65;color:var(--texto);font-size:14px}
+.modal .page-content h1{font-size:20px;color:var(--verde-esc);margin:0 0 6px}
+.modal .page-content h2{font-size:15px;margin:18px 0 6px;border-left:4px solid var(--verde);padding-left:9px}
+.modal .page-content p,.modal .page-content li{margin:6px 0}
+.modal .page-content small.meta{color:var(--texto2)}
+.modal .page-content a{color:var(--verde-esc)}
+.modal .page-content footer{display:none}
+.tray-banner{background:#fff8e1;border-bottom:2px solid var(--aviso);padding:9px max(20px, calc((100% - 1280px)/2 + 20px));display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13px;color:#6b5300}
 .tray-banner .row{gap:8px}
 a.btn{display:inline-block;text-decoration:none}
 .ob{position:fixed;inset:0;z-index:500;background:#f4f7f5;overflow:auto;padding:28px 14px}
@@ -133,7 +140,7 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
   <section class="tab" id="tab-preferred"></section>
   <section class="tab" id="tab-notifications"></section>
   <section class="tab" id="tab-settings"></section>
-  <footer class="foot">Antigravity plugin canalqb · CanalQb · <a href="https://canalqb.com.br" target="_blank" rel="noopener noreferrer">canalqb.com.br</a> · <a href="https://antigravity.canalqb.com.br/sobre.html" target="_blank" rel="noopener noreferrer">Sobre</a> · <a href="https://antigravity.canalqb.com.br/privacidade.html" target="_blank" rel="noopener noreferrer">Privacidade</a> · <a href="https://antigravity.canalqb.com.br/cookies.html" target="_blank" rel="noopener noreferrer">Cookies</a> · <a href="https://antigravity.canalqb.com.br/termos.html" target="_blank" rel="noopener noreferrer">Termos</a> · <a href="https://antigravity.canalqb.com.br/contato.html" target="_blank" rel="noopener noreferrer">Contato</a></footer>
+  <footer class="foot">Antigravity plugin canalqb · CanalQb · <a href="https://canalqb.com.br" target="_blank" rel="noopener noreferrer">canalqb.com.br</a> · <a href="sobre.html" onclick="openFooterPage('sobre');return false;">Sobre</a> · <a href="privacidade.html" onclick="openFooterPage('privacidade');return false;">Privacidade</a> · <a href="cookies.html" onclick="openFooterPage('cookies');return false;">Cookies</a> · <a href="termos.html" onclick="openFooterPage('termos');return false;">Termos</a> · <a href="contato.html" onclick="openFooterPage('contato');return false;">Contato</a></footer>
 </main>
 <div class="modal-bg" id="modal-bg"><div class="modal" id="modal"></div></div>
 <div id="onboarding"></div>
@@ -822,6 +829,28 @@ async function retryConnect(){
   const st=document.getElementById("ob-status"); if(st) st.textContent="Conectando...";
   if(await checkBackend()){ clearInterval(window.__obTimer); const el=document.getElementById("onboarding"); el.style.display="none"; el.innerHTML=""; await refreshAll(); showTab("overview"); }
   else if(st){ st.textContent="Plugin local ainda não respondeu. Confira se o ícone está na systray e se o serviço está rodando (clique direito > Serviço > Iniciar). Tentando de novo..."; }
+}
+const FOOTER_PAGE_TITLES = {sobre:"Sobre", privacidade:"Política de Privacidade", cookies:"Política de Cookies", termos:"Termos de Uso", contato:"Contato"};
+async function openFooterPage(name){
+  if(!FOOTER_PAGE_TITLES[name]) return;
+  try{
+    let html;
+    if(LOCAL_HOST){
+      const r=await fetch(API_BASE+"/api/site-page/"+encodeURIComponent(name),{cache:"no-store"});
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      html=await r.text();
+    } else {
+      const r=await fetch(name+".html",{cache:"no-store"});
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      html=await r.text();
+    }
+    const doc=new DOMParser().parseFromString(html,"text/html");
+    const art=doc.querySelector("article") || doc.body;
+    art.querySelectorAll("footer").forEach(f=>f.remove());
+    document.getElementById("modal").innerHTML=`<div class="page-modal"><div class="row between" style="margin-bottom:10px"><h2 class="sec" style="margin:0">${esc(FOOTER_PAGE_TITLES[name])}</h2><button class="btn sm sec" onclick="closeModal()">Fechar</button></div><div class="page-content">${art.innerHTML}</div></div>`;
+    document.getElementById("modal-bg").classList.add("open");
+    const mb=document.getElementById("modal-bg"); mb.scrollTop=0;
+  }catch(e){ toast("Não foi possível carregar a página "+name,"err"); }
 }
 function closeModal(){document.getElementById("modal-bg").classList.remove("open");}
 document.getElementById("tabs").addEventListener("click", e=>{const b=e.target.closest("button[data-tab]"); if(b) showTab(b.dataset.tab);});

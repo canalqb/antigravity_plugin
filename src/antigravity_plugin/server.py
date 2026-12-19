@@ -169,6 +169,26 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/probe":
                 self._json(probe_support.probe_hardware())
                 return
+            if path.startswith("/api/site-page/"):
+                import urllib.request as _urlreq
+                name = self._seg(path, 2)
+                allowed = {"sobre": "sobre.html", "privacidade": "privacidade.html",
+                           "cookies": "cookies.html", "termos": "termos.html", "contato": "contato.html"}
+                if name not in allowed:
+                    raise ApiError(404, "Pagina nao encontrada")
+                local = paths.app_root() / "site" / allowed[name]
+                if local.exists():
+                    self._send(200, local.read_bytes(), "text/html; charset=utf-8")
+                    return
+                try:
+                    req = _urlreq.Request("https://antigravity.canalqb.com.br/" + allowed[name],
+                                          headers={"User-Agent": "Antigravity-plugin-canalqb/%s" % paths.version()})
+                    with _urlreq.urlopen(req, timeout=10) as resp:
+                        body = resp.read()
+                    self._send(200, body, "text/html; charset=utf-8")
+                except Exception:
+                    raise ApiError(502, "Nao foi possivel carregar a pagina")
+                return
             if path == "/api/google/dashboard":
                 from . import google_manager
                 self._json(google_manager.dashboard())
