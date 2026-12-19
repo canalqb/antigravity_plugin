@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Antigravity plugin canalqb</title>
+<link rel="icon" href="assets/tray.ico" type="image/x-icon">
+<link rel="shortcut icon" href="assets/tray.ico" type="image/x-icon">
 <style>
 /* @CanalQb - Exclusive Design License 2026 */
 :root{--verde:#28a745;--verde-esc:#1f8a37;--erro:#d32f2f;--aviso:#ffc107;--info:#2196f3;--texto:#333;--texto2:#555;--borda:#e2e6ea;--fundo:#f4f7f5;--card:#fff;--radius:10px}
@@ -77,6 +79,18 @@ table.tbl tr:last-child td{border-bottom:none}
 .modal .page-content small.meta{color:var(--texto2)}
 .modal .page-content a{color:var(--verde-esc)}
 .modal .page-content footer{display:none}
+.ad-rail{display:none}
+.ad-horizontal{display:none}
+body.cqb-ads-enabled .ad-horizontal{display:block;padding:0 20px;margin:22px auto 0;max-width:1280px}
+body.cqb-ads-enabled .ad-horizontal .cqb-ad{min-height:100px}
+.cqb-ad{min-height:100px;border:1px dashed var(--borda);border-radius:10px;display:flex;align-items:center;justify-content:center;background:#fafcfb;color:#8a9490;font-size:12px;text-align:center;padding:8px}
+.cqb-ad .ad-label{font-weight:600;letter-spacing:.4px;text-transform:uppercase;font-size:11px}
+@media(min-width:1700px){
+  body.cqb-ads-enabled .ad-rail{display:block;position:fixed;top:112px;width:160px;z-index:10}
+  body.cqb-ads-enabled .ad-rail-left{left:max(10px, calc((100% - 1280px)/2 - 180px))}
+  body.cqb-ads-enabled .ad-rail-right{right:max(10px, calc((100% - 1280px)/2 - 180px))}
+  body.cqb-ads-enabled .ad-rail .cqb-ad{min-height:600px}
+}
 .tray-banner{background:#fff8e1;border-bottom:2px solid var(--aviso);padding:9px max(20px, calc((100% - 1280px)/2 + 20px));display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13px;color:#6b5300}
 .tray-banner .row{gap:8px}
 a.btn{display:inline-block;text-decoration:none}
@@ -130,6 +144,8 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
   <button data-tab="notifications">Notificações</button>
   <button data-tab="settings">Configurações</button>
 </nav>
+<aside class="ad-rail ad-rail-left" aria-label="Publicidade lateral esquerda"><div class="cqb-ad" data-ad-position="left"><span class="ad-label">Publicidade</span></div></aside>
+<aside class="ad-rail ad-rail-right" aria-label="Publicidade lateral direita"><div class="cqb-ad" data-ad-position="right"><span class="ad-label">Publicidade</span></div></aside>
 <main>
   <section class="tab active" id="tab-overview"></section>
   <section class="tab" id="tab-providers"></section>
@@ -137,6 +153,7 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
   <section class="tab" id="tab-preferred"></section>
   <section class="tab" id="tab-notifications"></section>
   <section class="tab" id="tab-settings"></section>
+  <div class="ad-horizontal" aria-label="Publicidade horizontal antes do rodapé"><div class="cqb-ad" data-ad-position="footer"><span class="ad-label">Publicidade</span></div></div>
   <footer class="foot">Antigravity plugin canalqb · CanalQb · <a href="https://canalqb.com.br" target="_blank" rel="noopener noreferrer">canalqb.com.br</a> · <a href="sobre.html" onclick="openFooterPage('sobre');return false;">Sobre</a> · <a href="privacidade.html" onclick="openFooterPage('privacidade');return false;">Privacidade</a> · <a href="cookies.html" onclick="openFooterPage('cookies');return false;">Cookies</a> · <a href="termos.html" onclick="openFooterPage('termos');return false;">Termos</a> · <a href="contato.html" onclick="openFooterPage('contato');return false;">Contato</a></footer>
 </main>
 <div class="modal-bg" id="modal-bg"><div class="modal" id="modal"></div></div>

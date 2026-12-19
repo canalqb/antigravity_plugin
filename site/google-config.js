@@ -3,7 +3,7 @@ window.CQB_GOOGLE_CONFIG = {
     "ADSENSE_PUBLISHER_ID": "ca-pub-3614622181047762",
     "ADSENSE_SCRIPT_ENABLED": true,
     "ADSENSE_AUTO_ADS": false,
-    "ADSENSE_AD_BLOCKS": "[]",
+    "ADSENSE_AD_BLOCKS": "[{\"id\": \"lateral-esquerdo\", \"position\": \"left\", \"slot\": \"\", \"format\": \"vertical\", \"layout\": \"\"}, {\"id\": \"lateral-direito\", \"position\": \"right\", \"slot\": \"\", \"format\": \"vertical\", \"layout\": \"\"}, {\"id\": \"footer-horizontal\", \"position\": \"footer\", \"slot\": \"\", \"format\": \"horizontal\", \"layout\": \"\"}]",
     "ADSENSE_ADS_TXT": "google.com, pub-3614622181047762, DIRECT, f08c47fec0942fa0"
   },
   "consent_mode": {

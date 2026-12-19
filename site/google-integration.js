@@ -94,6 +94,42 @@
     loaded.adsense = true;
     loadScript("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" + encodeURIComponent(pubId), "cqb-adsense", { crossOrigin: "anonymous" });
   }
+  // Espaços de anúncio: laterais (esquerdo/direito) e horizontal antes do rodapé
+  function renderAdSlots() {
+    if (!pubId || /^ca-pub-0+$/.test(pubId)) return;
+    document.body.classList.add("cqb-ads-enabled");
+    var blocks = adsense.ADSENSE_AD_BLOCKS || [];
+    if (typeof blocks === "string") { try { blocks = JSON.parse(blocks); } catch (e) { blocks = []; } }
+    if (!Array.isArray(blocks)) blocks = [];
+    document.querySelectorAll(".cqb-ad[data-ad-position]").forEach(function (el) {
+      var pos = el.getAttribute("data-ad-position");
+      var block = null;
+      for (var i = 0; i < blocks.length; i++) {
+        var b = blocks[i] || {};
+        if ((b.position || "") === pos || (b.id || "").indexOf(pos) >= 0) { block = b; break; }
+      }
+      var slot = block && block.slot ? String(block.slot).trim() : "";
+      if (!slot || !/^\d+$/.test(slot)) {
+        el.innerHTML = '<span class="ad-label">Publicidade</span>';
+        el.title = "Espaço reservado para anúncio AdSense (slot pendente de aprovação/criação no AdSense)";
+        return;
+      }
+      el.innerHTML = "";
+      var ins = document.createElement("ins");
+      ins.className = "adsbygoogle";
+      ins.style.display = "block";
+      ins.setAttribute("data-ad-client", pubId);
+      ins.setAttribute("data-ad-slot", slot);
+      ins.setAttribute("data-ad-format", (block && block.format) || "auto");
+      ins.setAttribute("data-full-width-responsive", "true");
+      if (pos === "left" || pos === "right") { ins.style.minHeight = "600px"; ins.style.width = "160px"; }
+      else { ins.style.minHeight = "90px"; ins.style.width = "100%"; }
+      el.appendChild(ins);
+      try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) { }
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", renderAdSlots);
+  else renderAdSlots();
 
   // ---------- Search Console (meta de verificacao) ----------
   var sc = cfg.search_console || {};
