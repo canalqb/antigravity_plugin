@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sobre — Antigravity plugin canalqb | CanalQb</title>
+<meta name="description" content="Saiba o que é o Antigravity plugin canalqb, o que ele faz e quem o mantém.">
+<link rel="icon" href="assets/tray.ico">
+<link rel="stylesheet" href="pages.css">
+</head>
+<body>
+<header class="top">
+  <img src="assets/tray.ico" alt="Antigravity plugin canalqb">
+  <a class="brand" href="./">Antigravity plugin canalqb</a>
+  <nav><a href="./">Início</a><a href="sobre.html">Sobre</a><a href="privacidade.html">Privacidade</a><a href="cookies.html">Cookies</a><a href="termos.html">Termos</a><a href="contato.html">Contato</a></nav>
+</header>
+<main><article>
+<h1>Sobre o Antigravity plugin canalqb</h1>
+<small class="meta">Publicado por CanalQb · https://canalqb.com.br</small>
+
+<h2>O que é</h2>
+<p>O <strong>Antigravity plugin canalqb</strong> é um aplicativo para Windows que ajuda o usuário a conectar o <strong>Antigravity IDE</strong> a modelos de IA de diferentes provedores (NVIDIA NIM, TokenRouter, OpenRouter, Hugging Face, Ollama local e provedores Custom). Ele oferece um ícone na área de notificação (systray), um painel local de gerenciamento de provedores, modelos e tokens, além desta página na web.</p>
+
+<h2>Como funciona</h2>
+<p>O plugin mantém um proxy local em <code>http://127.0.0.1:50999</code> (porta editável) que recebe as solicitações do Antigravity IDE no próprio computador do usuário e as encaminha ao provedor de modelo escolhido. As chaves de API ficam protegidas localmente com a criptografia do Windows (DPAPI) e não são enviadas para os servidores do CanalQb.</p>
+<p>Esta página em <code>https://antigravity.canalqb.com.br/</code> é publicada a partir do repositório GitHub do projeto via Cloudflare Pages. Ela serve como interface e central de atualizações; quando o plugin local está em execução, a página se comunica apenas com a API local em <code>127.0.0.1:50998</code>.</p>
+
+<h2>O que esta página faz</h2>
+<ul>
+  <li>Explica como instalar o plugin pelo PowerShell, com link direto para o instalador.</li>
+  <li>Exibe o status do plugin local e permite abrir a interface de Provedores e Modelos.</li>
+  <li>Apresenta informações sobre recursos, segurança e privacidade.</li>
+  <li>Pode exibir anúncios do Google AdSense e usar ferramentas de análise e consentimento, conforme descrito nas páginas <a href="privacidade.html">Privacidade</a> e <a href="cookies.html">Cookies</a>.</li>
+</ul>
+
+<h2>Publicador e projeto</h2>
+<p>O projeto é mantido pelo <strong>CanalQb</strong>, canal de conteúdo sobre tecnologia, automação, scripts e ferramentas práticas. O código-fonte está publicado em <a href="https://github.com/canalqb/antigravity_plugin" target="_blank" rel="noopener noreferrer">github.com/canalqb/antigravity_plugin</a>.</p>
+<p>O plugin integra o complemento de código aberto <a href="https://github.com/vahapogut/antigravity-add-model" target="_blank" rel="noopener noreferrer">antigravity-add-model</a>. O uso do Antigravity IDE e dos provedores de modelos está sujeito aos termos de cada serviço.</p>
+
+<h2>Isenção de responsabilidade</h2>
+<p>O conteúdo e o software são fornecidos no estado em que se encontram, sem garantias de disponibilidade contínua ou adequação a uma finalidade específica. O usuário é responsável por manter suas próprias chaves de API, respeitar os termos dos provedores e utilizar o plugin em conformidade com a legislação aplicável.</p>
+
+<footer class="foot">
+  <span>© CanalQb · <a href="https://canalqb.com.br" target="_blank" rel="noopener noreferrer">canalqb.com.br</a></span>
+  <span class="foot-links"><a href="./">Início</a><a href="sobre.html">Sobre</a><a href="privacidade.html">Privacidade</a><a href="cookies.html">Cookies</a><a href="termos.html">Termos</a><a href="contato.html">Contato</a></span>
+</footer>
+</article></main>
+</body>
+</html>
