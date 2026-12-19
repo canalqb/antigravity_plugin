@@ -37,7 +37,7 @@ winget quando faltarem e mostra o link oficial quando nao for possivel.
 ---------------------------
 Requisito: feche o Antigravity IDE antes de instalar.
 
-1) Abra a pasta do projeto (ex.: C:\Users\Qb\Desktop\abc).
+1) Abra a pasta do projeto (ex.: %USERPROFILE%\Desktop\abc).
 2) Clique com o botao direito em um espaco vazio da pasta, escolha
    "Abrir janela do PowerShell aqui" (ou abra o PowerShell e use cd).
 3) Execute:

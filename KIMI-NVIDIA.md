@@ -52,7 +52,7 @@ kimi.exe ──> http://127.0.0.1:8878/v1   (shim local, Python)
 Arquivo do shim nesta máquina:
 
 ```text
-C:\Users\Qb\.kimi-code\proxy\nvidia_shim.py   (4.672 bytes)
+%USERPROFILE%\.kimi-code\proxy\nvidia_shim.py   (4.672 bytes)
 constantes: LISTEN_PORT = 8878 | UP_HOST = integrate.api.nvidia.com
             STRIP_PARAMS = {"prompt_cache_key"}
 ```
@@ -99,7 +99,7 @@ Confira com `where.exe pythonw`.
 
 ## 6. Instalação automática (kit em `Desktop\kimi-nvidia`)
 
-O kit original está em `C:\Users\Qb\Desktop\kimi-nvidia`. Com o PowerShell
+O kit original está em `%USERPROFILE%\Desktop\kimi-nvidia`. Com o PowerShell
 aberto nessa pasta:
 
 ```powershell

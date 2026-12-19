@@ -36,7 +36,7 @@ externo **`antigravity-add-model`** resolve isso:
 Antigravity IDE (Electron)
   |  settings.json:  jetski.cloudCodeUrl = http://127.0.0.1:50999
   v
-Proxy local (Node.js) — C:\Users\Qb\antigravity-add-model
+Proxy local (Node.js) — %USERPROFILE%\antigravity-add-model
   |  lê  %USERPROFILE%\.gemini\antigravity\custom_models.json
   |  lê  %USERPROFILE%\.gemini\antigravity\custom_model_identities.json
   |  usa %USERPROFILE%\.gemini\antigravity\.model-credentials-key
@@ -76,7 +76,7 @@ O que o guia instala, na ordem:
 
 - Baixe em https://antigravity.google/download e instale.
 - Versão verificada nesta máquina: **2.10.0** (Electron 1.107.0), instalada em
-  `C:\Users\Qb\AppData\Local\Programs\Antigravity IDE\Antigravity IDE.exe`.
+  `%LOCALAPPDATA%\Programs\Antigravity IDE\Antigravity IDE.exe`.
 - Abra uma vez para concluir a instalação e depois **feche** antes de aplicar o
   ajuste do complemento.
 - O login Google do IDE pode ser feito depois, ao abrir pela primeira vez para
@@ -115,7 +115,7 @@ git --version
 ### 2.5 Python — qual usar e para quê (opcional)
 
 > **Importante:** o Antigravity + proxy **não usam Python**. Python só é
-> necessário para o projeto da fábrica de posts (`C:\Users\Qb\Desktop\postagens`)
+> necessário para o projeto da fábrica de posts (`%USERPROFILE%\Desktop\postagens`)
 > e seus scripts auxiliares (`Scripts\*.py`). Se você só quer o Antigravity,
 > pule para o item 2.6.
 
@@ -123,12 +123,12 @@ Nesta máquina existem três instalações:
 
 | Versão | Caminho | Para quê |
 | --- | --- | --- |
-| **3.15.2** (padrão do `PATH`) | `C:\Users\Qb\AppData\Local\Python\pythoncore-3.15-64\python.exe` (atalho em `...\Python\bin\python.exe`) | **Usar esta** para `python -X utf8 Scripts\gerar_post.py`, `validar_post_v96.py`, `gerar_spec.py`, `fabrica_posts.py` e `iniciar_fabrica.bat` (via `pythonw`). Esses scripts usam **somente a biblioteca padrão**. |
-| 3.11.9 | `C:\Users\Qb\AppData\Local\Python\pythoncore-3.11-64\python.exe` | Usar para scripts de extração/OCR: possui `fitz` (PyMuPDF), `pypdf`, `pytesseract`, `PIL`, `requests`, `bs4`, `dotenv`. |
+| **3.15.2** (padrão do `PATH`) | `%LOCALAPPDATA%\Python\pythoncore-3.15-64\python.exe` (atalho em `...\Python\bin\python.exe`) | **Usar esta** para `python -X utf8 Scripts\gerar_post.py`, `validar_post_v96.py`, `gerar_spec.py`, `fabrica_posts.py` e `iniciar_fabrica.bat` (via `pythonw`). Esses scripts usam **somente a biblioteca padrão**. |
+| 3.11.9 | `%LOCALAPPDATA%\Python\pythoncore-3.11-64\python.exe` | Usar para scripts de extração/OCR: possui `fitz` (PyMuPDF), `pypdf`, `pytesseract`, `PIL`, `requests`, `bs4`, `dotenv`. |
 | 3.8.10 (legado) | `C:\Program Files\Python38\python.exe` | Não usar. |
 
 - O comando `python` no `PATH` resolve para o shim
-  `C:\Users\Qb\AppData\Local\Python\bin\python.exe`, que aponta para a 3.15.2.
+  `%LOCALAPPDATA%\Python\bin\python.exe`, que aponta para a 3.15.2.
   O `iniciar_fabrica.bat` chama `pythonw -X utf8 "Scripts\fabrica_posts.py"`,
   que usa o shim equivalente (`...\Python\bin\pythonw.exe` → 3.15.2).
 - Verificação:
@@ -199,7 +199,7 @@ Você precisa de chaves nos provedores que vai usar:
 
 ## 3. Mapa de pastas — onde salvar cada coisa
 
-Use `%USERPROFILE%` = `C:\Users\Qb` nesta máquina.
+Use `%USERPROFILE%` = `%USERPROFILE%` nesta máquina.
 
 | O quê | Caminho | Observação |
 | --- | --- | --- |
@@ -303,7 +303,7 @@ npm ci --ignore-scripts
 npm run build
 ```
 
-- `git clone` cria a pasta `C:\Users\Qb\antigravity-add-model`.
+- `git clone` cria a pasta `%USERPROFILE%\antigravity-add-model`.
 - `npm ci --ignore-scripts` instala as dependências travadas no
   `package-lock.json` sem executar scripts de instalação.
 - `npm run build` gera a pasta `dist\` usada pelo proxy.
@@ -313,13 +313,13 @@ npm run build
 Confira:
 
 ```powershell
-Test-Path "C:\Users\Qb\antigravity-add-model\dist\standaloneService.js"   # True
+Test-Path "$HOME\antigravity-add-model\dist\standaloneService.js"   # True
 ```
 
 ### Passo 4.4 — Aplicar o ajuste no Antigravity (IDE fechado)
 
 ```powershell
-cd C:\Users\Qb\antigravity-add-model
+cd $HOME\antigravity-add-model
 node scripts\ide.mjs check
 node scripts\ide.mjs apply
 node scripts\ide.mjs status
@@ -334,8 +334,8 @@ node scripts\ide.mjs status
 
 ```json
 {
-  "resources": "C:\\Users\\Qb\\AppData\\Local\\Programs\\Antigravity IDE\\resources",
-  "settings": "C:\\Users\\Qb\\AppData\\Roaming\\Antigravity IDE\\User\\settings.json",
+  "resources": "%LOCALAPPDATA%\\Programs\\Antigravity IDE\\resources",
+  "settings": "%APPDATA%\\Antigravity IDE\\User\\settings.json",
   "version": "1.107.0",
   "ideVersion": "2.10.0",
   "endpoint": "http://127.0.0.1:50999",
@@ -352,7 +352,7 @@ Se `applied` for `false`, rode `apply` de novo com o IDE fechado.
 O arquivo fica em:
 
 ```
-C:\Users\Qb\.gemini\antigravity\custom_models.json
+%USERPROFILE%\.gemini\antigravity\custom_models.json
 ```
 
 **Regras do arquivo** (validadas pelo complemento):
@@ -443,7 +443,7 @@ C:\Users\Qb\.gemini\antigravity\custom_models.json
 #### 4.5.2 Como inserir as chaves pelo gerenciador (alternativa recomendada)
 
 ```powershell
-cd C:\Users\Qb\antigravity-add-model
+cd $HOME\antigravity-add-model
 node scripts\desktop-service.mjs start --open
 ```
 
@@ -459,7 +459,7 @@ node scripts\desktop-service.mjs start --open
 ### Passo 4.6 — Subir o proxy e validar
 
 ```powershell
-cd C:\Users\Qb\antigravity-add-model
+cd $HOME\antigravity-add-model
 node scripts\desktop-service.mjs start
 node scripts\desktop-service.mjs status
 node scripts\doctor.mjs --json
@@ -514,20 +514,27 @@ com o conteúdo:
 ```vbscript
 ' Antigravity local proxy (127.0.0.1:50999) - inicia oculto junto com o Windows
 Option Explicit
-Dim sh
+Dim sh, perfil
 Set sh = CreateObject("WScript.Shell")
-sh.Run """C:\Program Files\nodejs\node.exe"" ""C:\Users\Qb\antigravity-add-model\scripts\desktop-service.mjs"" start", 0, False
+perfil = sh.ExpandEnvironmentStrings("%USERPROFILE%")
+sh.Run """C:\Program Files\nodejs\node.exe"" """ & perfil & "\antigravity-add-model\scripts\desktop-service.mjs"" start", 0, False
 ```
+
+> Nos exemplos deste guia, `%USERPROFILE%` representa a pasta do usuário atual
+> (ex.: `C:\Users\SeuUsuario`) e `%LOCALAPPDATA%`/`%APPDATA%` as pastas do
+> perfil. Em scripts PowerShell use `$HOME`; nunca fixe o nome do usuário.
+> O instalador `install\INSTALADOR.ps1` (recomendado) já gera o systray e a
+> inicialização automática sem depender de caminhos fixos.
 
 - Ajuste o caminho do `node.exe` e da pasta do complemento se forem outros.
 - O `0` esconde a janela do console.
 - Teste sem reiniciar o Windows:
 
 ```powershell
-node C:\Users\Qb\antigravity-add-model\scripts\desktop-service.mjs stop
+node $HOME\antigravity-add-model\scripts\desktop-service.mjs stop
 wscript.exe //B //Nologo "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\Antigravity_Proxy.vbs"
 Start-Sleep 4
-node C:\Users\Qb\antigravity-add-model\scripts\desktop-service.mjs status
+node $HOME\antigravity-add-model\scripts\desktop-service.mjs status
 # deve voltar a "running"
 ```
 
@@ -536,8 +543,8 @@ node C:\Users\Qb\antigravity-add-model\scripts\desktop-service.mjs status
   o IDE verificado:
 
 ```powershell
-cd C:\Users\Qb\antigravity-add-model
-npm run ide:launch -- --resources "C:\Users\Qb\AppData\Local\Programs\Antigravity IDE\resources"
+cd $HOME\antigravity-add-model
+npm run ide:launch -- --resources "%LOCALAPPDATA%\Programs\Antigravity IDE\resources"
 ```
 
 ### Passo 4.8 — Abrir o Antigravity e testar
@@ -553,10 +560,10 @@ npm run ide:launch -- --resources "C:\Users\Qb\AppData\Local\Programs\Antigravit
 
 Somente se você for usar o projeto `postagens` (gerador de posts):
 
-1. Copie a pasta `C:\Users\Qb\Desktop\postagens` (inclui `Scripts\`,
+1. Copie a pasta `%USERPROFILE%\Desktop\postagens` (inclui `Scripts\`,
    `controle\`, `Rascunho\`, `receitas_finais\`, etc.).
 2. Instale o Python como no item 2.5 e confirme `python --version`.
-3. No PowerShell, dentro de `C:\Users\Qb\Desktop\postagens`:
+3. No PowerShell, dentro de `%USERPROFILE%\Desktop\postagens`:
 
 ```powershell
 python -X utf8 Scripts\gerar_post.py --ids <id>
@@ -573,7 +580,7 @@ python -X utf8 Scripts\validar_post_v96.py --ids <id>
 5. Auto-inicialização opcional da fábrica com o Windows (Registro):
 
 ```powershell
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "FabricaPosts" /t REG_SZ /d "C:\Users\Qb\Desktop\postagens\iniciar_fabrica.bat" /f
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "FabricaPosts" /t REG_SZ /d "%USERPROFILE%\Desktop\postagens\iniciar_fabrica.bat" /f
 # remover:
 reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "FabricaPosts" /f
 ```
@@ -632,7 +639,7 @@ Gerado automaticamente pelo proxy; **não edite se puder evitar**.
 | # | O que verificar | Comando | Esperado |
 | --- | --- | --- | --- |
 | 1 | Node e Git | `node -v`, `git --version` | v22.13+ / qualquer |
-| 2 | Complemento compilado | `Test-Path C:\Users\Qb\antigravity-add-model\dist\standaloneService.js` | `True` |
+| 2 | Complemento compilado | `Test-Path %USERPROFILE%\antigravity-add-model\dist\standaloneService.js` | `True` |
 | 3 | Ajuste do IDE | `node scripts\ide.mjs status` | `applied: true`, `status: configured` |
 | 4 | Proxy rodando | `node scripts\desktop-service.mjs status` | `running` em `127.0.0.1:50999` |
 | 5 | Saúde | `node scripts\doctor.mjs --json` | `healthy: true`, modelos habilitados, 0 inválidos |
@@ -647,7 +654,7 @@ Gerado automaticamente pelo proxy; **não edite se puder evitar**.
 ## 7. Rotina depois de reiniciar o Windows
 
 1. Faça login; aguarde alguns segundos (o VBS sobe o proxy oculto).
-2. Se quiser, confirme: `node C:\Users\Qb\antigravity-add-model\scripts\desktop-service.mjs status`.
+2. Se quiser, confirme: `node $HOME\antigravity-add-model\scripts\desktop-service.mjs status`.
 3. Abra o Antigravity IDE e use normalmente.
 4. Se o IDE já estava aberto antes do proxy subir, feche e reabra.
 
@@ -660,7 +667,7 @@ rode `desktop-service.mjs start` e reabra o IDE.
 
 | Sintoma | Causa | Correção |
 | --- | --- | --- |
-| `failed to get load code assist response: Post "http://127.0.0.1:50999/v1internal:loadCodeAssist": dial tcp 127.0.0.1:50999: connectex: ... recusou ativamente` | proxy parado | `cd C:\Users\Qb\antigravity-add-model; node scripts\desktop-service.mjs start`; verifique o VBS da pasta Startup (passo 4.7); reabra o IDE |
+| `failed to get load code assist response: Post "http://127.0.0.1:50999/v1internal:loadCodeAssist": dial tcp 127.0.0.1:50999: connectex: ... recusou ativamente` | proxy parado | `cd $HOME\antigravity-add-model; node scripts\desktop-service.mjs start`; verifique o VBS da pasta Startup (passo 4.7); reabra o IDE |
 | `GET http://127.0.0.1:50999/v1internal` → 404 | rota não existe para GET | é esperado; teste com POST em `/v1internal:fetchAvailableModels` |
 | Modelos somem do seletor; log: `Invalid native model identity allocation` | `custom_model_identities.json` com índice fora de 0–650 ou duplicado | pare proxy, faça backup, corrija o índice (ou remova a linha do modelo) e salve em UTF-8 **sem BOM**; valide com o módulo `dist/modelIdentity.js`; veja 8.1 |
 | `Native model identity lock remains...` | processo encerrado no meio da alocação | feche IDE/proxy; apague só `custom_model_identities.lock`; preserve o `.json`; reinicie |
@@ -678,19 +685,19 @@ rode `desktop-service.mjs start` e reabra o IDE.
 ### 8.1 Corrigir identidades nativas (procedimento seguro)
 
 ```powershell
-cd C:\Users\Qb\antigravity-add-model
+cd $HOME\antigravity-add-model
 node scripts\desktop-service.mjs stop
 Copy-Item "$HOME\.gemini\antigravity\custom_model_identities.json" "$HOME\.gemini\antigravity\custom_model_identities.json.bak-$(Get-Date -Format yyyyMMdd-HHmmss)"
 ```
 
-1. Edite `C:\Users\Qb\.gemini\antigravity\custom_model_identities.json`:
+1. Edite `%USERPROFILE%\.gemini\antigravity\custom_model_identities.json`:
    corrija o índice inválido (0–650, sem duplicar com `reserved` ou com outro
    modelo) **ou** remova a linha do modelo — o proxy realoca no próximo pedido.
 2. Salve em UTF-8 sem BOM.
 3. Valide:
 
 ```powershell
-node -e "const {allocateModelIdentities}=require('./dist/modelIdentity.js'); const fs=require('fs'); const models=JSON.parse(fs.readFileSync('C:/Users/Qb/.gemini/antigravity/custom_models.json','utf8')).models; console.log(JSON.stringify(allocateModelIdentities('C:/Users/Qb/.gemini/antigravity', models, []), null, 2))"
+node -e "const {allocateModelIdentities}=require('./dist/modelIdentity.js'); const fs=require('fs'); const models=JSON.parse(fs.readFileSync('%USERPROFILE%/.gemini/antigravity/custom_models.json','utf8')).models; console.log(JSON.stringify(allocateModelIdentities('%USERPROFILE%/.gemini/antigravity', models, []), null, 2))"
 ```
 
 Se não der erro e listar `placeholderId` para todos, está ok.
@@ -700,7 +707,7 @@ Se não der erro e listar `placeholderId` para todos, está ok.
 ### 8.2 Reaplicar/atualizar o complemento
 
 ```powershell
-cd C:\Users\Qb\antigravity-add-model
+cd $HOME\antigravity-add-model
 git pull
 npm ci --ignore-scripts
 npm run build
@@ -711,7 +718,7 @@ node scripts\desktop-service.mjs start
 ```
 
 Antes de atualizar o IDE: `node scripts\update-preflight.mjs check --resources
-"C:\Users\Qb\AppData\Local\Programs\Antigravity IDE\resources"` e `prepare`;
+"%LOCALAPPDATA%\Programs\Antigravity IDE\resources"` e `prepare`;
 depois, reaplique com `ide.mjs apply`.
 
 ---
@@ -723,7 +730,7 @@ depois, reaplique com `ide.mjs apply`.
 - O proxy escuta **só em loopback** (`127.0.0.1:50999`). Não exponha a porta em
   firewall/roteador.
 - Nunca compartilhe `custom_models.json`, `.model-credentials-key` ou a pasta
-  `C:\Users\Qb\Desktop\abc` (o `INSTALAR.ps1` tem chaves embutidas).
+  `%USERPROFILE%\Desktop\abc` (o `INSTALAR.ps1` tem chaves embutidas).
 - Se uma chave aparecer em arquivo público/script, **rotacione no provedor**
   (apagar o arquivo não invalida a chave).
 - Guarde `.model-credentials-key` em backup privado: sem ela os valores
@@ -736,7 +743,7 @@ depois, reaplique com `ide.mjs apply`.
 
 ```powershell
 # 1) IDE fechado: devolve settings.json original
-cd C:\Users\Qb\antigravity-add-model
+cd $HOME\antigravity-add-model
 node scripts\ide.mjs restore
 node scripts\ide.mjs status
 
@@ -745,7 +752,7 @@ node scripts\desktop-service.mjs stop
 Remove-Item "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\Antigravity_Proxy.vbs" -Force
 
 # 3) (opcional) remove as entradas gerenciadas de modelos
-powershell -ExecutionPolicy Bypass -File "C:\Users\Qb\Desktop\abc\INSTALAR.ps1" -Remover -SkipService
+powershell -ExecutionPolicy Bypass -File "%USERPROFILE%\Desktop\abc\INSTALAR.ps1" -Remover -SkipService
 ```
 
 Para restaurar um backup de modelos: pare o proxy, copie o `.bak` sobre
@@ -779,7 +786,7 @@ Para restaurar um backup de modelos: pare o proxy, copie o `.bak` sobre
    `custom_models.json` tem 7 modelos habilitados.
 5. **Registro `FabricaPosts`** criado em
    `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` apontando para
-   `C:\Users\Qb\Desktop\postagens\iniciar_fabrica.bat` (opcional; remover com
+   `%USERPROFILE%\Desktop\postagens\iniciar_fabrica.bat` (opcional; remover com
    `reg delete ... /v FabricaPosts /f`).
 
 ### 10.2 Estado verificado
@@ -802,12 +809,12 @@ Para restaurar um backup de modelos: pare o proxy, copie o `.bak` sobre
 
 ### 10.3 Ambiente desta máquina
 
-- Python padrão do PATH: **3.15.2** (`C:\Users\Qb\AppData\Local\Python\pythoncore-3.15-64\python.exe`);
+- Python padrão do PATH: **3.15.2** (`%LOCALAPPDATA%\Python\pythoncore-3.15-64\python.exe`);
   também 3.11.9 (com `fitz`, `pypdf`, `pytesseract`) e 3.8.10 (legado).
 - Node **24.11.0**, npm **11.6.1**, Git **2.55.0**.
 - Tesseract-OCR em `C:\Program Files\Tesseract-OCR\tesseract.exe`.
 - Antigravity IDE **2.10.0** em
-  `C:\Users\Qb\AppData\Local\Programs\Antigravity IDE\Antigravity IDE.exe`.
+  `%LOCALAPPDATA%\Programs\Antigravity IDE\Antigravity IDE.exe`.
 
 ---
 
@@ -819,5 +826,5 @@ Para restaurar um backup de modelos: pare o proxy, copie o `.bak` sobre
 - Artigo: https://www.canalqb.com.br/2026/12/antigravity-com-nvidia-veja-antes-de.html
 - Complemento: https://github.com/vahapogut/antigravity-add-model
 - Documentação interna do complemento:
-  `C:\Users\Qb\antigravity-add-model\docs\ide.md`,
+  `%USERPROFILE%\antigravity-add-model\docs\ide.md`,
   `docs\configuration.md`, `docs\compatibility.md`.

@@ -99,8 +99,8 @@ node scripts\ide.mjs apply --port 50999
 node scripts\ide.mjs status
 
 # 3) Inicializar o plugin (migra custom_models.json e tokens de ambiente)
-cd C:\Users\Qb\Desktop\abc
-$env:PYTHONPATH = "C:\Users\Qb\Desktop\abc\src"
+cd $HOME\Desktop\abc
+$env:PYTHONPATH = "$PWD\src"
 python -m antigravity_plugin init --port 50999 --json
 
 # 4) Subir o proxy e a interface local
@@ -150,8 +150,7 @@ A interface local fica em **http://127.0.0.1:50998/** (somente localhost) com as
 | Configurações do IDE | `%APPDATA%\Antigravity IDE\User\settings.json` |
 | Modelos do proxy | `%USERPROFILE%\.gemini\antigravity\custom_models.json` |
 | Complemento | `%USERPROFILE%\antigravity-add-model` ou `<install>\addon` |
-| Documentação de instalação do complemento | [`docs/README_INSTALACAO_ANTIGRAVITY.md`](docs/README_INSTALACAO_ANTIGRAVITY.md) |
-| Guia detalhado do zero | [`DOCUMENTACAO_COMPLETA.md`](DOCUMENTACAO_COMPLETA.md) |
+| Guia detalhado do zero (genérico para qualquer usuário) | [`DOCUMENTACAO_COMPLETA.md`](DOCUMENTACAO_COMPLETA.md) |
 | Guia do usuário final | [`LEIA-ME.txt`](LEIA-ME.txt) |
 | Especificação do produto | `implementacao.txt` (local, não versionado — contém token) |
 
@@ -160,7 +159,7 @@ A interface local fica em **http://127.0.0.1:50998/** (somente localhost) com as
 ## CLI
 
 ```powershell
-$env:PYTHONPATH = "C:\Users\Qb\Desktop\abc\src"
+$env:PYTHONPATH = "$HOME\Desktop\abc\src"
 python -m antigravity_plugin status --json
 python -m antigravity_plugin service start
 python -m antigravity_plugin service stop
@@ -197,8 +196,8 @@ python -m antigravity_plugin validate <credential_id>
 ## Testes
 
 ```powershell
-cd C:\Users\Qb\Desktop\abc
-$env:PYTHONPATH = "C:\Users\Qb\Desktop\abc\src"
+cd $HOME\Desktop\abc
+$env:PYTHONPATH = "$PWD\src"
 python -m unittest discover -s tests -v
 ```
 

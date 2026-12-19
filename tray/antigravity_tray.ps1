@@ -138,10 +138,29 @@ function Open-Ui {
     try { Start-Process $url } catch { }
 }
 
+function Promote-TrayIcon {
+    # Windows 11 esconde icones novos na seta "^". Marca a entrada como promovida (IsPromoted=1).
+    try {
+        $root = 'HKCU:\Control Panel\NotifyIconSettings'
+        if (-not (Test-Path $root)) { return }
+        Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object {
+            $p = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
+            if ($p -and $p.InitialTooltip -and ([string]$p.InitialTooltip).StartsWith($ProductName)) {
+                $cur = $null
+                try { $cur = $p.IsPromoted } catch { }
+                if ($cur -ne 1) {
+                    try { New-ItemProperty -Path $_.PSPath -Name 'IsPromoted' -Value 1 -PropertyType DWord -Force | Out-Null } catch { }
+                }
+            }
+        }
+    } catch { }
+}
+
 function Update-TrayState {
     $st = Invoke-CliJson -CliArgs @('status', '--json')
     if (-not $st) { return }
     $script:Status = $st
+    Promote-TrayIcon
     $port = $st.port
     $svcStatus = 'parado'
     if ($st.service -and $st.service.status) { $svcStatus = [string]$st.service.status }
