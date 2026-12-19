@@ -110,6 +110,7 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
   <span class="spacer"></span>
   <span class="pill" id="hdr-service">serviço: —</span>
   <span class="pill" id="hdr-port">porta: —</span>
+  <span class="pill" id="hdr-origin">origem: —</span>
   <span class="pill" id="hdr-unread">0 notificações</span>
   <span class="pill" id="hdr-tray">systray: —</span>
 </header>
@@ -184,6 +185,11 @@ function renderHeader(){
   u.className="pill "+(s.counts.notifications_unread?"warn":"");
   const tr=document.getElementById("hdr-tray");
   if(tr){ tr.textContent="systray: "+(s.tray_running?"ativo":"não carregado"); tr.className="pill "+(s.tray_running?"ok":"warn"); }
+  const og=document.getElementById("hdr-origin");
+  if(og){
+    if(LOCAL_HOST){ og.textContent="origem: UI local (127.0.0.1)"; og.className="pill"; og.title="Esta página foi aberta pelo servidor local do plugin."; }
+    else { og.textContent="origem: "+location.hostname+" (web)"; og.className="pill ok"; og.title="HTML/JS vindos do GitHub via Cloudflare Pages; os dados são lidos da API local 127.0.0.1:50998."; }
+  }
   renderTrayBanner();
 }
 function renderTrayBanner(){
@@ -221,8 +227,9 @@ async function renderOverview(){
   </div>
   <div class="card">
     <div class="row between">
-      <div><h3>Serviço local (proxy do Antigravity)</h3>
+      <div><h3>Proxy local do Antigravity IDE (obrigatório neste computador)</h3>
       <div class="small">Estado: <strong>${esc(svc.status||"desconhecido")}</strong> · PID ${esc(svc.pid||"—")} · Endpoint ${esc(svc.endpoint||("http://127.0.0.1:"+s.port))}</div>
+      <div class="small">O Antigravity IDE instalado neste PC conecta em <span class="mono">http://127.0.0.1:${esc(s.port)}</span>; os tokens ficam protegidos localmente (DPAPI) e nunca vão para a internet. A página e as atualizações do plugin vêm de <span class="mono">${esc(s.site_url||"https://antigravity.canalqb.com.br/")}</span> (GitHub + Cloudflare Pages); esta interface lê os dados da API local <span class="mono">127.0.0.1:${esc(s.web_port)}</span>.</div>
       <div class="small">Última sincronização: ${fmtDate(s.last_sync)}</div></div>
       <div class="row">
         <button class="btn sec" onclick="svcAction('start')">Iniciar</button>

@@ -10,6 +10,7 @@ Uso: python scripts/build_site.py
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -44,10 +45,24 @@ def main() -> int:
               '<script src="google-integration.js"></script>\n')
     if "google-integration.js" not in ui:
         ui = ui.replace('<script>\n"use strict";', inject + '<script>\n"use strict";', 1)
+    pub_cfg = _load_public_config()
+    # injeta assinaturas/meta tags dos servicos Google publicos no <head>
+    ads_meta = ""
+    ads = pub_cfg.get("adsense") or {}
+    if ads.get("ADSENSE_PUBLISHER_ID") and not re.search(r'ca-pub-0{16}', str(ads["ADSENSE_PUBLISHER_ID"])):
+        ads_meta += '  <meta name="google-adsense-account" content="%s">\n' % str(ads["ADSENSE_PUBLISHER_ID"])
+    sc = pub_cfg.get("search_console") or {}
+    if sc.get("GOOGLE_SEARCH_CONSOLE_VERIFICATION"):
+        ads_meta += '  <meta name="google-site-verification" content="%s">\n' % sc["GOOGLE_SEARCH_CONSOLE_VERIFICATION"]
+    if ads_meta:
+        ui = ui.replace("</head>", ads_meta + "</head>", 1)
+
     (SITE / "index.html").write_text(ui, encoding="utf-8")
     shutil.copyfile(icon, SITE / "assets" / "tray.ico")
+    vf = ROOT / "VERSION"
+    if vf.exists():
+        shutil.copyfile(vf, SITE / "VERSION")
 
-    pub_cfg = _load_public_config()
     (SITE / "google-config.js").write_text(
         "window.CQB_GOOGLE_CONFIG = %s;\n" % json.dumps(pub_cfg, ensure_ascii=False, indent=2),
         encoding="utf-8",

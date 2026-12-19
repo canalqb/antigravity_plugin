@@ -161,9 +161,12 @@ SERVICES: list[dict] = [
         "description": "Client ID/Secret OAuth (web e desktop), redirect URIs e Google Identity Services.",
         "docs_url": "https://developers.google.com/identity/protocols/oauth2",
         "fields": [
-            _f("GOOGLE_OAUTH_CLIENT_ID", "Client ID", "public", True, r"^[0-9A-Za-z_-]+\.apps\.googleusercontent\.com$", "000000000000-xxxx.apps.googleusercontent.com"),
-            _f("GOOGLE_OAUTH_CLIENT_SECRET", "Client Secret (privado)", "private", True, help_text="Cifrado por DPAPI; nunca vai para o site publico."),
-            _f("GOOGLE_OAUTH_REDIRECT_URI", "Redirect URI", "public", False, pattern=r"^https?://", example="https://www.canalqb.com.br/p/google-callback.html"),
+            _f("GOOGLE_OAUTH_CLIENT_ID", "Client ID (Web)", "public", True, r"^[0-9A-Za-z_-]+\.apps\.googleusercontent\.com$", "000000000000-xxxx.apps.googleusercontent.com"),
+            _f("GOOGLE_OAUTH_CLIENT_SECRET", "Client Secret Web (privado)", "private", True, help_text="Cifrado por DPAPI; nunca vai para o site publico."),
+            _f("GOOGLE_OAUTH_REDIRECT_URI", "Redirect URI (Web)", "public", False, pattern=r"^https?://", example="https://www.canalqb.com.br/p/google-callback.html"),
+            _f("GOOGLE_OAUTH_DESKTOP_CLIENT_ID", "Client ID (Desktop)", "public", False, r"^[0-9A-Za-z_-]+\.apps\.googleusercontent\.com$", "000000000000-xxxx.apps.googleusercontent.com"),
+            _f("GOOGLE_OAUTH_DESKTOP_CLIENT_SECRET", "Client Secret Desktop (privado)", "private", False, help_text="Cifrado por DPAPI; nunca vai para o site publico."),
+            _f("GOOGLE_OAUTH_DESKTOP_REDIRECT_URI", "Redirect URI (Desktop)", "public", False, pattern=r"^https?://", example="http://localhost"),
         ],
     },
     {

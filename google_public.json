@@ -1,0 +1,17 @@
+{
+  "adsense": {
+    "ADSENSE_PUBLISHER_ID": "ca-pub-3614622181047762",
+    "ADSENSE_SCRIPT_ENABLED": true,
+    "ADSENSE_AUTO_ADS": false,
+    "ADSENSE_AD_BLOCKS": "[]",
+    "ADSENSE_ADS_TXT": "google.com, pub-3614622181047762, DIRECT, f08c47fec0942fa0"
+  },
+  "consent_mode": {
+    "CONSENT_DEFAULT_AD_STORAGE": "denied",
+    "CONSENT_DEFAULT_ANALYTICS_STORAGE": "denied",
+    "CONSENT_DEFAULT_AD_USER_DATA": "denied",
+    "CONSENT_DEFAULT_AD_PERSONALIZATION": "denied",
+    "CONSENT_BANNER_TITLE": "Preferencias de cookies",
+    "CONSENT_BANNER_TEXT": "Usamos cookies para analytics e publicidade. Voce pode aceitar todos, recusar os opcionais ou personalizar suas preferencias."
+  }
+}
