@@ -32,33 +32,20 @@ Antigravity IDE  ──►  http://127.0.0.1:50999 (proxy local)
 
 ---
 
-## Configurações Google (Google Integration Manager)
+## Integração Google na página pública (somente site)
 
-A aba **Configurações Google** (e a API `/api/google/...`) implementa o painel central de integrações Google:
+A página **https://antigravity.canalqb.com.br/** é preparada para os serviços Google diretamente nos arquivos estáticos do site — **o plugin local não pede OAuth, não exibe painel Google e não armazena credenciais Google**:
 
-| Serviço | Campos principais |
-| --- | --- |
-| Google AdSense | `ADSENSE_PUBLISHER_ID` (ca-pub-...), script, anúncios automáticos, blocos JSON, ads.txt |
-| GA4 | `GA4_MEASUREMENT_ID` (G-...), property ID, páginas/cliques/formulários/conversões, integração Ads |
-| Google Tag / GTM | `GOOGLE_TAG_ID` (GT-...), `GTM_CONTAINER_ID` (GTM-...), ambiente |
-| Search Console | `GOOGLE_SEARCH_CONSOLE_VERIFICATION`, propriedade, sitemap, arquivo HTML |
-| Google Ads | Customer ID, Conversion ID (AW-...), Conversion Label, Enhanced Conversions, remarketing |
-| Consent Mode V2 | padrões de `ad_storage`, `analytics_storage`, `ad_user_data`, `ad_personalization` e banner de cookies |
-| Merchant Center | Merchant ID, domínio, feed de produtos |
-| Business Profile | conta, localização, telefone, horários, site |
-| Maps Platform | `GOOGLE_MAPS_API_KEY` (AIza...), JS/Places/Geocoding, referrers permitidos |
-| reCAPTCHA | Site Key, Secret Key (privada), v2/v3, score mínimo |
-| Google OAuth / Identity | Client ID, Client Secret (privado), Redirect URI |
-| Conta de serviço | e-mail, projeto, JSON da chave privada (privado) |
-| Outras APIs Google | API key, APIs habilitadas, refresh token (privado) |
+- **Google AdSense**: `<meta name="google-adsense-account">`, script `adsbygoogle.js` (uma única vez), `site/ads.txt` e configuração em `site/google-config.js`.
+- **Google Analytics 4 / Google Tag**: Measurement ID em `site/google-config.js`; o script `site/google-integration.js` carrega `gtag.js` e rastreia páginas, cliques e formulários.
+- **Google Tag Manager**: suporte a `GTM_CONTAINER_ID` em `site/google-config.js` (quando publicado).
+- **Consent Mode V2**: banner de cookies com aceitar todos, recusar opcionais e personalizar; padrão `denied`; preferência gravada no navegador.
+- **Search Console / SEO**: `site/sitemap.xml`, `site/robots.txt`, URLs canônicas, Open Graph e estrutura semântica; meta de verificação suportada em `site/google-integration.js`.
+- **Maps e reCAPTCHA**: carregamento opcional via chaves públicas em `site/google-config.js`.
+- **Páginas de compliance no rodapé**: Sobre, Privacidade, Cookies, Termos e Contato (abrem em modal; apenas `canalqb.com.br` abre em nova aba).
+- **Segurança**: `site/google-config.js` contém somente identificadores públicos; nenhum secret/token/refresh token é publicado no site ou no repositório. Credenciais privadas usadas para configurar os serviços ficam apenas no cofre local do mantenedor.
 
-- **Status:** `PENDENTE`, `NAO_VALIDADO`, `CONFIGURADO`, `ATIVO`, `ERRO`, `CREDENCIAL_EXPIRADA`. `ATIVO` só após salvar/validar os campos obrigatórios e ativar o serviço.
-- **Segurança:** campos privados (secret keys, chave da conta de serviço, refresh token) são cifrados com **DPAPI** em `private_credential_reference`; a API nunca devolve o valor completo (apenas `private_present`); exportação pública omite credenciais; o histórico registra alterações, validações, ativação/desativação e revogação.
-- **Validação:** formatos de identificadores (ex.: `ca-pub-\d{16}`, `G-...`, `GTM-...`, `AIza...`), JSON obrigatório, presença de campos privados e validação estrutural do JSON de conta de serviço.
-- **Exportar/Importar:** a aba permite exportar a configuração pública (JSON sem segredos) e importar configuração previamente salva.
-- **Integração com o site:** para publicar os IDs públicos no site, salve a configuração pública exportada como `google_public.json` na raiz e rode `python scripts\build_site.py`; isso gera `site/google-config.js`, `site/ads.txt` (quando houver AdSense), `site/sitemap.xml` e `site/robots.txt`. O script `site/google-integration.js` carrega Consent Mode V2 + banner de cookies, GTM, Google Tag/GA4, AdSense, verificação do Search Console, Maps JS e reCAPTCHA sem duplicar scripts.
-
-> A configuração de credenciais reais (linhas com chaves/segredos do `implementacao.txt`) não é versionada nem enviada ao site público. Configure cada serviço pelo painel; valide tecnicamente e confirme na conta Google antes de considerar uma integração concluída.
+Para alterar a configuração pública, edite `site/google-config.js` (ou `google_public.json` na raiz, opcional) e rode `python scripts\build_site.py`; publique a pasta `site/` no Cloudflare Pages (ou use `scripts\deploy_cloudflare.ps1`).
 
 ## Página na web (Cloudflare Pages)
 

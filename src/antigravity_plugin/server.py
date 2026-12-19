@@ -189,32 +189,6 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     raise ApiError(502, "Nao foi possivel carregar a pagina")
                 return
-            if path == "/api/google/dashboard":
-                from . import google_manager
-                self._json(google_manager.dashboard())
-                return
-            if path == "/api/google/services":
-                from . import google_manager
-                self._json(google_manager.list_services())
-                return
-            if path == "/api/google/logs":
-                from . import google_manager
-                service = (qs.get("service") or [""])[0] or None
-                self._json(google_manager.list_logs(service))
-                return
-            if path == "/api/google/export":
-                from . import google_manager
-                self._json(google_manager.export_public())
-                return
-            if path == "/api/google/export.js":
-                from . import google_manager
-                js = google_manager.build_public_js().encode("utf-8")
-                self._send(200, js, "application/javascript; charset=utf-8")
-                return
-            if path.startswith("/api/google/service/"):
-                from . import google_manager
-                self._json(google_manager.get_service(self._seg(path, 3)))
-                return
             raise ApiError(404, "Rota nao encontrada")
         except ApiError as exc:
             self._json({"error": exc.message}, exc.status)
@@ -361,28 +335,6 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/tray/start" and method == "POST":
                 res = proxy_manager.start_tray()
                 self._json(res, 200 if res.get("ok") else 500)
-                return
-            # ---- Google Integration Manager ----
-            if path == "/api/google/import" and method == "POST":
-                from . import google_manager
-                self._json(google_manager.import_config(data))
-                return
-            if len(seg) >= 5 and seg[:4] == ["api", "google", "service", seg[3]] and len(seg) == 5:
-                from . import google_manager
-                name = seg[3]
-                action = seg[4]
-                if action in ("validate",) and method == "POST":
-                    self._json(google_manager.validate_service(name))
-                    return
-                if action == "toggle" and method == "POST":
-                    self._json(google_manager.set_enabled(name, bool(data.get("enabled"))))
-                    return
-                if action == "revoke" and method == "POST":
-                    self._json(google_manager.revoke_credentials(name))
-                    return
-            if len(seg) == 4 and seg[:3] == ["api", "google", "service"] and method in ("PUT", "PATCH", "POST"):
-                from . import google_manager
-                self._json(google_manager.save_service(seg[3], data, origin="ui"))
                 return
             if path == "/api/settings" and method == "POST":
                 allowed = {"notification_policy", "sync_interval", "tray_click_action", "start_minimized"}

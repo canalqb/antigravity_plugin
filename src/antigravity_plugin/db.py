@@ -173,30 +173,6 @@ CREATE TABLE IF NOT EXISTS settings_history (
     origin TEXT NOT NULL DEFAULT 'ui'
 );
 
-CREATE TABLE IF NOT EXISTS google_integrations (
-    id TEXT PRIMARY KEY,
-    service_name TEXT NOT NULL UNIQUE,
-    integration_name TEXT NOT NULL DEFAULT '',
-    public_identifier TEXT NOT NULL DEFAULT '',
-    private_credential_reference TEXT NOT NULL DEFAULT '',
-    configuration_json TEXT NOT NULL DEFAULT '{}',
-    enabled INTEGER NOT NULL DEFAULT 0,
-    validation_status TEXT NOT NULL DEFAULT 'NAO_VALIDADO',
-    last_validation TEXT,
-    last_sync TEXT,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS google_integration_logs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    integration_id TEXT,
-    service_name TEXT,
-    event_type TEXT NOT NULL,
-    message TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'info',
-    created_at TEXT NOT NULL
-);
 """
 
 
