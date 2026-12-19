@@ -1,0 +1,48 @@
+# Arquivos locais com segredos / anotacoes pessoais (nunca versionar)
+/implementacao.txt
+/plano_implementacao_gerenciador_modelos_hermes.txt
+/INSTALAR.ps1
+/Gemini_Generated_Image_22ca723c4212b623.png
+/Gemini_Generated_Image_22ca723c4212b623.ico
+
+# Segredos e dados locais
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx
+secrets/
+*.token
+*.bak
+*.tmp
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+
+# Node
+node_modules/
+addon/node_modules/
+addon/dist/
+
+# Runtime / dados
+runs/
+runs/**/
+*.log
+.token_state.json
+.heartbeat
+
+# Build / instalador
+dist_installer/
+*.spec
+build/
+_output/
+
+# Windows
+Thumbs.db
+desktop.ini

@@ -1,0 +1,224 @@
+========================================================================
+ Antigravity plugin canalqb
+ Gerenciador de provedores, modelos, tokens e systray para o Antigravity IDE
+ Versao 1.0.0 - CanalQb - https://canalqb.com.br
+ Feito com Master Rules Claude v9.6
+========================================================================
+
+1. O QUE E
+----------
+O Antigravity plugin canalqb e um aplicativo para Windows que:
+- gerencia os provedores de modelos (NVIDIA NIM, TokenRouter, OpenRouter,
+  Hugging Face, Ollama local e fornecedores Custom);
+- guarda tokens/API keys com protecao do Windows (DPAPI), permitindo varios
+  tokens por fornecedor e failover automatico;
+- cadastra, pesquisa, filtra e edita modelos (campos simples e avancados);
+- define o "Meu modelo preferido" por finalidade, com alternativos;
+- mantem o proxy local do Antigravity em http://127.0.0.1:50999 (porta
+  editavel) e o ajuste do IDE;
+- mostra um icone na area de notificacao (systray) com menu de contexto;
+- atualiza catalogos na inicializacao e notifica quando um token precisa
+  de acao.
+
+2. REQUISITOS
+-------------
+- Windows 10 ou 11 (64 bits), PowerShell 5.1+.
+- Node.js 22.13 ou superior (o proxy local e Node.js).
+- Git (se o complemento antigravity-add-model precisar ser clonado).
+- Python 3.10 ou superior (nucleo do plugin; sem bibliotecas externas).
+- Antigravity IDE instalado (https://antigravity.google/download).
+- Internet para acessar os provedores. Opcional: Ollama local para uso
+  offline; Docker/WSL2/GPU NVIDIA somente para NVIDIA NIM local.
+
+O instalador INSTALADOR.ps1 tenta instalar Node.js, Git e Python pelo
+winget quando faltarem e mostra o link oficial quando nao for possivel.
+
+3. INSTALACAO PASSO A PASSO
+---------------------------
+Requisito: feche o Antigravity IDE antes de instalar.
+
+1) Abra a pasta do projeto (ex.: C:\Users\Qb\Desktop\abc).
+2) Clique com o botao direito em um espaco vazio da pasta, escolha
+   "Abrir janela do PowerShell aqui" (ou abra o PowerShell e use cd).
+3) Execute:
+
+   powershell -ExecutionPolicy Bypass -File .\install\INSTALADOR.ps1
+
+   Para instalar sem interacao e ja definir a porta:
+
+   powershell -ExecutionPolicy Bypass -File .\install\INSTALADOR.ps1 -Silent -Port 50999
+
+   O script pede permissao apenas para o que for necessario (nao exige
+   administrador). Ele:
+   - valida/instala Node.js, Git e Python;
+   - prepara o complemento antigravity-add-model;
+   - aplica o ajuste do Antigravity IDE (jetski.cloudCodeUrl);
+   - copia o plugin para %LOCALAPPDATA%\Programs\antigravity-plugin-canalqb;
+   - cria o icone da systray, o atalho no Menu Iniciar, o registro em
+     "Aplicativos instalados" e o "Iniciar com o Windows";
+   - inicia o proxy local e abre o LEIA-ME.
+
+4) Depois de instalar, procure o icone "Antigravity plugin canalqb" na
+   area de notificacao (ao lado do relogio). Se estiver oculto, clique na
+   seta "^" da bandeja e arraste o icone para a barra para fixa-lo.
+
+4. COMO USAR A SYSTRAY
+----------------------
+- Clique ESQUERDO no icone: abre a interface "Provedores e Modelos"
+  (http://127.0.0.1:50998/).
+- Clique DIREITO no icone: abre o menu de contexto com:
+  * nome e versao do plugin;
+  * estado do servico e porta atual;
+  * Abrir Provedores e Modelos;
+  * Configuracoes... / Alterar porta de acesso...;
+  * Atualizar catalogos agora;
+  * Central de notificacoes;
+  * Servico: Iniciar / Parar / Reiniciar;
+  * Iniciar com o Windows (liga/desliga);
+  * Abrir pasta de logs;
+  * Sobre / Versao;
+  * Sair.
+- Fechar a janela da interface nao encerra o plugin: ele continua na
+  systray. Para encerrar, use "Sair" no menu.
+- O tooltip mostra "Antigravity plugin canalqb v1.0.0 - porta 50999 - estado".
+
+5. ALTERAR A PORTA DE ACESSO (PADRAO 50999)
+-------------------------------------------
+1) Clique com o botao direito no icone da systray.
+2) Escolha "Alterar porta de acesso..." (ou "Configuracoes...").
+3) Informe um numero inteiro entre 1024 e 65535 (a porta 11434 e reservada
+   ao Ollama; a porta 50998 e usada pela interface do plugin).
+4) Clique em "Salvar e aplicar".
+O plugin testa se a porta esta livre antes de salvar, reinicia o servico e
+atualiza o ajuste do IDE. Se a nova porta falhar, ele volta automaticamente
+para a porta anterior e avisa. A alteracao fica salva para os proximos
+reinicios do Windows. A ordem de precedencia e:
+linha de comando (-Port/--port) > configuracao salva > 50999.
+
+6. CADASTRAR TOKENS E MODELOS
+-----------------------------
+1) Abra a interface (clique esquerdo no icone).
+2) Aba "Fornecedores":
+   - NVIDIA NIM, TokenRouter, OpenRouter, Hugging Face e Ollama local ja
+     vem cadastrados; use "+ Novo fornecedor Custom" para outros.
+   - Em cada fornecedor, clique em "Adicionar token", informe apelido,
+     cole o token (campo mascarado) e clique em "Validar e salvar".
+   - O token cadastrado alimenta automaticamente todos os modelos do
+     fornecedor. Voce pode adicionar varios tokens; a prioridade menor e
+     usada primeiro e o failover troca de token quando um atinge limite.
+   - Depois de salvo, o token nunca mais aparece completo: somente a
+     mascara (ex.: ...A82F).
+3) Aba "Modelos":
+   - pesquisa por nome/identificador/fornecedor/capacidade;
+   - filtros por fornecedor, capacidade, estado, locais e ativos;
+   - "Editar" abre o editor Simples/Avancado (invoke_url, stream, payload,
+     model, state, headers, timeout, limites de tokens e JSON avancado);
+   - "Testar" faz uma chamada real de inferencia e mostra o resultado.
+4) Aba "Meu modelo preferido":
+   - escolha a finalidade, o modelo principal e os alternativos de
+     contingencia (sem limite de quantidade);
+   - habilite failover automatico e, se quiser, fallback entre fornecedores;
+   - clique em "Salvar preferencia" ou "Testar este modelo agora".
+5) Aba "Atualizar catalogos agora" (ou menu da systray) consulta os
+   catalogos: inclui modelos novos, atualiza metadados e marca ausentes
+   como indisponiveis apos 2 sincronizacoes consecutivas sem o modelo.
+   Falha de rede nunca apaga modelos. Configuracoes e historico sao
+   preservados.
+
+7. ONDE FICAM DADOS, LOGS E CONFIGURACOES
+-----------------------------------------
+- Instalacao: %LOCALAPPDATA%\Programs\antigravity-plugin-canalqb
+- Dados do usuario: %LOCALAPPDATA%\antigravity-plugin-canalqb
+  * plugin.db (banco SQLite; credenciais protegidas por DPAPI)
+  * logs\plugin.log (eventos do plugin; sem tokens)
+  * logs\ui-server.log, logs\install.log, logs\tray.log
+  * backup\ (copias antes de atualizacoes/migracoes)
+- Modelos do proxy Antigravity: %USERPROFILE%\.gemini\antigravity\custom_models.json
+- Ajuste do IDE: %APPDATA%\Antigravity IDE\User\settings.json
+- Log do proxy: %USERPROFILE%\.gemini\antigravity\.ide-proxy\service.log
+
+8. SEGURANCA
+------------
+- Os tokens ficam protegidos com DPAPI (escopo do usuario atual) no
+  plugin.db. Nunca sao gravados em logs, notificacoes ou exportacoes.
+- A interface local escuta somente em 127.0.0.1 e nunca devolve tokens
+  completos nas respostas.
+- Nunca compartilhe a pasta de dados nem o arquivo .model-credentials-key
+  do complemento. Se uma chave vazar, rotacione-a no provedor.
+- O proxy atende apenas localhost; nao exponha a porta 50999 na rede.
+
+9. ATUALIZAR
+------------
+1) Feche o Antigravity IDE e o systray (menu > Sair).
+2) Execute novamente o instalador da versao nova (ou use -Repair). Seus
+   dados, credenciais e configuracoes sao preservados.
+3) O instalador cria backup da configuracao antes da atualizacao.
+
+10. DESINSTALAR
+---------------
+Opcao A: Configuracoes do Windows > Aplicativos instalados >
+         "Antigravity plugin canalqb" > Desinstalar.
+Opcao B: powershell -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\Programs\antigravity-plugin-canalqb\install\INSTALADOR.ps1" -Uninstall
+Por padrao os dados do usuario sao MANTIDOS. Para remover tambem os dados:
+   ... -Uninstall -RemoveData
+O desinstalador restaura o settings.json do IDE, para o servico, remove o
+icone, os atalhos, o registro de inicializacao e a pasta de instalacao.
+
+11. LIMITACOES E NIM LOCAL
+--------------------------
+- NVIDIA NIM local de LLM exige GPU NVIDIA, Docker Desktop, WSL2, RAM e
+  espaco em disco compativeis. Este computador de referencia (Intel Core
+  i5-13420H, 16 GB de RAM, sem GPU dedicada) NAO e compativel com NIM
+  local; use os modelos NVIDIA hospedados via API. A aba Configuracoes >
+  "Instalar NVIDIA NIM neste computador" mostra a sondagem do hardware;
+  nada e baixado sem confirmacao.
+- Cadastrar varios tokens nao aumenta cota quando o provedor limita por
+  conta/IP/modelo. O plugin registra limites apenas quando a API informa.
+
+12. MODELOS TESTADOS (evidencias)
+---------------------------------
+(a) Nuvem (via API):
+- Na instalacao de referencia, o proxy respondeu com 7 modelos (6 NVIDIA
+  e 1 TokenRouter) apos migracao. Considere "disponivel no catalogo" como
+  nao testado ate clicar em "Testar" na aba Modelos (o teste faz uma
+  chamada real de inferencia).
+
+(b) Execucao local no PC:
+- Ollama 0.40.17 instalado em http://localhost:11434; modelos locais
+  dependem do que estiver baixado no computador. Use a aba Modelos >
+  filtro "locais". Nenhum modelo local foi marcado como testado sem
+  chamada real de inferencia.
+
+13. SOLUCAO DE PROBLEMAS
+------------------------
+- Erro "failed to get load code assist response ... 127.0.0.1:50999 ...
+  recusou ativamente": o proxy esta parado. Clique direito no icone >
+  Servico > Iniciar, ou execute a CLI. Se o erro persistir, verifique a
+  porta em Configuracoes e o log do proxy.
+- "GET http://127.0.0.1:50999/v1internal" no navegador da 404: normal;
+  o proxy so responde a POST nos endpoints RPC.
+- Token invalido/expirado/sem cota: a Central de notificacoes avisa e
+  mostra o provedor e a mascara do token; troque o token em Fornecedores.
+- Modelo nao aparece no seletor do Antigravity IDE: atualize a aba
+  Modelos, confirme que o modelo esta ativo e que o provedor tem token
+  valido; feche e reabra o IDE.
+- Porta ocupada: o plugin avisa e nao salva; escolha outra porta livre.
+- Icone sumiu apos reiniciar o Explorer: o systray recria o icone; se
+  necessario, abra o atalho "Antigravity plugin canalqb" no Menu Iniciar.
+- Falha de sincronizacao: o catalogo anterior e mantido; veja o historico
+  em Configuracoes/CLI e tente novamente.
+
+14. LINKS E SUPORTE
+-------------------
+- Site: https://canalqb.com.br
+- Repositorio: https://github.com/canalqb/antigravity_plugin
+- Complemento: https://github.com/vahapogut/antigravity-add-model
+- NVIDIA Build: https://build.nvidia.com/models?filters=nimType%3Anim_type_preview
+- TokenRouter: https://www.tokenrouter.com/models
+- OpenRouter: https://openrouter.ai/models
+- Hugging Face: https://huggingface.co/
+- Ollama: https://ollama.com/
+
+========================================================================
+ Feito com Master Rules Claude v9.6
+========================================================================

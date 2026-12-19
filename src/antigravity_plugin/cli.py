@@ -1,0 +1,275 @@
+"""Interface de linha de comando do Antigravity plugin canalqb."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import webbrowser
+
+from . import db, notifications, paths, probe_support, providers, proxy_manager, routing, server, startup
+
+
+def _out(obj, as_json: bool) -> None:
+    if as_json:
+        print(json.dumps(obj, ensure_ascii=False, indent=2, default=str))
+    else:
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                if isinstance(v, (dict, list)):
+                    print("%s: %s" % (k, json.dumps(v, ensure_ascii=False)))
+                else:
+                    print("%s: %s" % (k, v))
+        else:
+            print(obj)
+
+
+def cmd_init(args) -> int:
+    db.init_db()
+    if args.addon_path:
+        db.set_setting("addon_path", os.path.abspath(args.addon_path), "init")
+    if args.addon_data_dir:
+        db.set_setting("addon_data_dir", os.path.abspath(args.addon_data_dir), "init")
+    if args.web_port:
+        db.set_setting("web_port", str(int(args.web_port)), "init")
+    if args.port:
+        ok, msg = proxy_manager.validate_port(args.port, allow_same=True)
+        if not ok:
+            print(msg, file=sys.stderr)
+            return 2
+        db.set_setting("access_port", str(int(args.port)), "init")
+    if args.startup in ("on", "off"):
+        startup.set_startup(args.startup == "on", origin="init")
+    result = {"ok": True, "port": proxy_manager.get_port(), "addon_path": str(proxy_manager._addon_path()),
+              "data_dir": str(paths.data_dir())}
+    if not args.no_migrate:
+        result["migration"] = proxy_manager.initialize("init")
+    if not args.skip_addon_write:
+        result["addon_write"] = proxy_manager.write_addon_models()
+    _out(result, args.json)
+    return 0
+
+
+def cmd_status(args) -> int:
+    snap = proxy_manager.status_snapshot()
+    if args.json:
+        print(json.dumps(snap, ensure_ascii=False, default=str))
+    else:
+        print("%s v%s" % (snap["product"], snap["version"]))
+        print("Porta: %s | Servico: %s" % (snap["port"], snap["service"].get("status", "?")))
+        print("Modelos: %s (ativos %s) | Provedores: %s | Credenciais: %s" % (
+            snap["counts"]["models"], snap["counts"]["models_active"],
+            snap["counts"]["providers"], snap["counts"]["credentials"]))
+        print("Nao lidas: %s | Modelo preferido: %s" % (snap["counts"]["notifications_unread"], snap["preferred_model"] or "-"))
+    return 0
+
+
+def cmd_service(args) -> int:
+    action = args.action
+    if action == "start":
+        res = proxy_manager.start_service()
+    elif action == "stop":
+        res = proxy_manager.stop_service()
+    elif action == "restart":
+        res = proxy_manager.restart_service()
+    else:
+        res = proxy_manager.service_status()
+    _out(res, args.json)
+    if action in ("start", "stop", "restart"):
+        return 0 if res.get("ok") else 1
+    return 0
+
+
+def cmd_set_port(args) -> int:
+    res = proxy_manager.set_port(int(args.port), origin="cli")
+    _out(res, args.json)
+    return 0 if res.get("ok") else 1
+
+
+def cmd_sync(args) -> int:
+    if args.provider:
+        res = providers.sync_provider(args.provider, origin="cli")
+        res["addon_write"] = proxy_manager.write_addon_models()
+    else:
+        res = providers.sync_all(origin="cli")
+    _out(res, args.json)
+    return 0
+
+
+def cmd_notifications(args) -> int:
+    if args.mark_shown is not None:
+        notifications.mark_shown(int(args.mark_shown))
+    if args.read_all:
+        notifications.mark_read(None, True)
+    elif args.read is not None:
+        notifications.mark_read(int(args.read), False)
+    items = notifications.list_notifications(unread_only=args.unread, limit=int(args.limit))
+    if args.json:
+        print(json.dumps(items, ensure_ascii=False, default=str))
+    else:
+        for n in items:
+            print("[%s] #%s %s — %s" % (n.get("severity"), n.get("id"), n.get("title"), n.get("message_safe")))
+    return 0
+
+
+def cmd_startup(args) -> int:
+    action = args.action or "status"
+    if action == "on":
+        res = startup.set_startup(True, origin="cli")
+    elif action == "off":
+        res = startup.set_startup(False, origin="cli")
+    else:
+        res = {"enabled": startup.is_startup_enabled(), "command": startup.startup_command()}
+    _out(res, args.json)
+    return 0
+
+
+def cmd_about(args) -> int:
+    info = {
+        "product": paths.PRODUCT_NAME, "version": paths.version(), "publisher": paths.PUBLISHER,
+        "domain": paths.DOMAIN, "app_root": str(paths.app_root()),
+        "install_dir": str(paths.default_install_dir()), "data_dir": str(paths.data_dir()),
+        "logs_dir": str(paths.logs_dir()), "addon_path": str(proxy_manager._addon_path()),
+        "addon_data_dir": str(proxy_manager._addon_data_dir()),
+    }
+    _out(info, args.json)
+    return 0
+
+
+def cmd_serve(args) -> int:
+    server.serve_forever(port=args.port or proxy_manager.get_web_port())
+    return 0
+
+
+def cmd_ensure_server(args) -> int:
+    url = server.ensure_server()
+    print(url)
+    if args.open:
+        webbrowser.open(url)
+    return 0
+
+
+def cmd_probe(args) -> int:
+    _out(probe_support.probe_hardware(), args.json if hasattr(args, "json") else False)
+    return 0
+
+
+def cmd_validate(args) -> int:
+    _out(providers.validate_credential(args.credential_id), args.json)
+    return 0
+
+
+def cmd_write_addon(args) -> int:
+    _out(proxy_manager.write_addon_models(), args.json)
+    return 0
+
+
+def cmd_sync_models_daemon(args) -> int:
+    """Executa uma sincronizacao periodica em segundo plano (opcional)."""
+    import time
+
+    interval_min = max(15, int(db.get_setting("sync_interval", "360") or "360"))
+    while True:
+        try:
+            providers.sync_all(origin="agendada")
+            proxy_manager.write_addon_models()
+        except Exception:
+            pass
+        time.sleep(interval_min * 60)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="antigravity_plugin", description=paths.PRODUCT_NAME)
+    p.add_argument("--json", action="store_true", default=False)
+    sub = p.add_subparsers(dest="cmd")
+
+    s = sub.add_parser("init")
+    s.add_argument("--port", type=int)
+    s.add_argument("--web-port", type=int)
+    s.add_argument("--addon-path")
+    s.add_argument("--addon-data-dir")
+    s.add_argument("--startup", choices=["on", "off"])
+    s.add_argument("--no-migrate", action="store_true")
+    s.add_argument("--skip-addon-write", action="store_true")
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_init)
+
+    s = sub.add_parser("status")
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_status)
+
+    s = sub.add_parser("service")
+    s.add_argument("action", choices=["start", "stop", "restart", "status"])
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_service)
+
+    s = sub.add_parser("set-port")
+    s.add_argument("port", type=int)
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_set_port)
+
+    s = sub.add_parser("sync")
+    s.add_argument("--provider")
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_sync)
+
+    s = sub.add_parser("notifications")
+    s.add_argument("--unread", action="store_true")
+    s.add_argument("--limit", type=int, default=100)
+    s.add_argument("--read", type=int)
+    s.add_argument("--read-all", action="store_true")
+    s.add_argument("--mark-shown", type=int)
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_notifications)
+
+    s = sub.add_parser("startup")
+    s.add_argument("action", nargs="?", choices=["on", "off", "status"], default="status")
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_startup)
+
+    s = sub.add_parser("about")
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_about)
+
+    s = sub.add_parser("serve")
+    s.add_argument("--port", type=int)
+    s.set_defaults(func=cmd_serve)
+
+    s = sub.add_parser("ensure-server")
+    s.add_argument("--open", action="store_true")
+    s.set_defaults(func=cmd_ensure_server)
+
+    s = sub.add_parser("probe")
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_probe)
+
+    s = sub.add_parser("validate")
+    s.add_argument("credential_id")
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_validate)
+
+    s = sub.add_parser("write-addon")
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_write_addon)
+
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if not getattr(args, "cmd", None):
+        parser.print_help()
+        return 0
+    try:
+        db.init_db()
+        return int(args.func(args) or 0)
+    except KeyboardInterrupt:
+        return 130
+    except Exception as exc:
+        if getattr(args, "json", False):
+            print(json.dumps({"error": str(exc), "type": type(exc).__name__}, ensure_ascii=False))
+        else:
+            print("Erro: %s" % exc, file=sys.stderr)
+        return 1

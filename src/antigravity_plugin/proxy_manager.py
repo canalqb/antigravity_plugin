@@ -1,0 +1,581 @@
+"""Integracao com o Antigravity IDE e o complemento Node antigravity-add-model."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import time
+import unicodedata
+from pathlib import Path
+from typing import Any
+
+from . import db, notifications, providers, security
+
+NODE_HELPER = Path(__file__).resolve().parent / "addon_crypto.js"
+RESERVED_PORTS = {11434}
+
+
+def _addon_path() -> Path:
+    val = db.get_setting("addon_path", "")
+    return Path(val) if val else db.paths.default_addon_dir()
+
+
+def _addon_data_dir() -> Path:
+    val = db.get_setting("addon_data_dir", "")
+    p = Path(val) if val else db.paths.default_addon_data_dir()
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def get_port() -> int:
+    try:
+        return int(db.get_setting("access_port", "50999"))
+    except ValueError:
+        return 50999
+
+
+def get_web_port() -> int:
+    try:
+        return int(db.get_setting("web_port", "50998"))
+    except ValueError:
+        return 50998
+
+
+def port_in_use(port: int, host: str = "127.0.0.1") -> bool:
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.settimeout(0.5)
+    try:
+        return s.connect_ex((host, int(port))) == 0
+    except OSError:
+        return False
+    finally:
+        s.close()
+
+
+def port_is_free(port: int, host: str = "127.0.0.1") -> bool:
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind((host, int(port)))
+        return True
+    except OSError:
+        return False
+    finally:
+        s.close()
+
+
+def _run_node(script: str, args: list[str], timeout: int = 90) -> tuple[int, str, str]:
+    addon = _addon_path()
+    node = shutil.which("node") or "node"
+    cmd = [node, str(addon / "scripts" / script)] + list(args)
+    try:
+        cp = subprocess.run(cmd, cwd=str(addon), capture_output=True, text=True, timeout=timeout,
+                            encoding="utf-8", errors="replace")
+        return cp.returncode, cp.stdout or "", cp.stderr or ""
+    except FileNotFoundError:
+        return 127, "", "node nao encontrado"
+    except subprocess.TimeoutExpired:
+        return 124, "", "tempo esgotado ao executar %s" % script
+    except OSError as exc:
+        return 1, "", str(exc)
+
+
+def _parse_json(text: str) -> Any:
+    try:
+        return json.loads(text)
+    except Exception:
+        # alguns scripts imprimem texto antes do JSON
+        m = re.search(r"\{[\s\S]*\}\s*$", text or "")
+        if m:
+            try:
+                return json.loads(m.group(0))
+            except Exception:
+                return None
+        return None
+
+
+def addon_ready() -> bool:
+    addon = _addon_path()
+    return (addon / "scripts" / "desktop-service.mjs").exists() and (addon / "dist" / "standaloneService.js").exists()
+
+
+def service_status() -> dict:
+    if not addon_ready():
+        return {"status": "unavailable", "message": "complemento antigravity-add-model nao encontrado", "port": get_port()}
+    code, out, err = _run_node("desktop-service.mjs", ["status"], timeout=30)
+    data = _parse_json(out)
+    if isinstance(data, dict):
+        return data
+    return {"status": "stopped" if code == 0 else "error", "raw": (out + err).strip()[:400], "port": get_port()}
+
+
+def _status_running(data: dict | None = None) -> bool:
+    d = data if isinstance(data, dict) else service_status()
+    return (d.get("status") or "").lower() == "running"
+
+
+def start_service(port: int | None = None) -> dict:
+    if not addon_ready():
+        return {"ok": False, "message": "complemento antigravity-add-model nao encontrado em %s" % _addon_path()}
+    port = int(port or get_port())
+    code, out, err = _run_node("desktop-service.mjs", ["start", "--port", str(port)], timeout=90)
+    data = _parse_json(out) or {}
+    ok = code == 0 and (data.get("status") or "").lower() == "running" and int(data.get("port") or port) == port
+    return {"ok": ok, "message": (err or out or "").strip()[:400], "service": data, "port": port}
+
+
+def stop_service() -> dict:
+    if not addon_ready():
+        return {"ok": True, "message": "complemento ausente", "service": {"status": "stopped"}}
+    code, out, err = _run_node("desktop-service.mjs", ["stop"], timeout=60)
+    data = _parse_json(out) or {}
+    return {"ok": code == 0, "message": (err or out or "").strip()[:400], "service": data}
+
+
+def restart_service() -> dict:
+    stop_service()
+    return start_service()
+
+
+def ide_status() -> dict:
+    if not addon_ready():
+        return {"applied": False, "message": "complemento ausente"}
+    code, out, err = _run_node("ide.mjs", ["status"], timeout=30)
+    data = _parse_json(out)
+    return data if isinstance(data, dict) else {"applied": False, "raw": (out + err)[:400]}
+
+
+def apply_ide_port(port: int) -> dict:
+    if not addon_ready():
+        return {"ok": False, "message": "complemento ausente"}
+    code, out, err = _run_node("ide.mjs", ["apply", "--port", str(port)], timeout=60)
+    data = _parse_json(out) or {}
+    return {"ok": code == 0, "message": (err or out or "").strip()[:400], "result": data}
+
+
+# ---------------------------------------------------------------------------
+# Criptografia via helper Node do complemento
+# ---------------------------------------------------------------------------
+def _addon_crypto(op: str, values: list[str]) -> list[str]:
+    if not values:
+        return []
+    addon = _addon_path()
+    data_dir = _addon_data_dir()
+    node = shutil.which("node") or "node"
+    if not (addon / "dist" / "cryptoStore.js").exists():
+        return list(values)
+    try:
+        cp = subprocess.run(
+            [node, str(NODE_HELPER), str(addon), str(data_dir), op],
+            input=json.dumps({"values": values}), capture_output=True, text=True, timeout=60,
+            encoding="utf-8", errors="replace",
+        )
+        if cp.returncode == 0:
+            out = _parse_json(cp.stdout)
+            if isinstance(out, dict) and isinstance(out.get("values"), list) and len(out["values"]) == len(values):
+                return [str(x) if x is not None else "" for x in out["values"]]
+    except Exception:
+        pass
+    return list(values)
+
+
+# ---------------------------------------------------------------------------
+# Geracao do custom_models.json do complemento a partir do banco
+# ---------------------------------------------------------------------------
+def _slug(text: str) -> str:
+    base = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode()
+    s = re.sub(r"[^a-zA-Z0-9._-]+", "-", base).strip("-").lower()
+    return s[:70] or "model"
+
+
+_ADDON_PROVIDER_IDS = ("nvidia", "tokenrouter", "openrouter", "huggingface")
+
+
+def _build_addon_model_list() -> tuple[list[dict], list[str]]:
+    """Monta a lista de modelos para o custom_models.json e as chaves em texto puro (a cifrar)."""
+    conn = db.connect()
+    try:
+        prov_rows = conn.execute(
+            "SELECT * FROM providers WHERE enabled=1 AND provider_type IN ('cloud','gateway','custom')"
+        ).fetchall()
+        entries: list[dict] = []
+        plaintext_keys: list[str] = []
+        used_names: set[str] = set()
+        for prov_row in prov_rows:
+            prov = db.row_to_dict(prov_row)
+            if prov["id"] == "ollama":
+                continue
+            base_url = (prov.get("base_url") or "").strip().rstrip("/")
+            if not base_url:
+                continue
+            cred = providers.pick_credential(prov["id"])
+            secret = ""
+            if cred:
+                try:
+                    secret = security.unprotect(cred["secret"])
+                except Exception:
+                    secret = ""
+            if not secret and (prov.get("auth_type") or "bearer").lower() != "none":
+                continue
+            models = conn.execute(
+                """SELECT m.* FROM models m LEFT JOIN model_configurations c ON c.model_id = m.id
+                   WHERE m.provider_id=? AND m.enabled=1 AND m.availability_status != 'unavailable'
+                     AND COALESCE(c.enabled, 1)=1
+                   ORDER BY m.display_name COLLATE NOCASE""",
+                (prov["id"],),
+            ).fetchall()
+            for mrow in models:
+                m = db.row_to_dict(mrow)
+                cfg_row = conn.execute("SELECT * FROM model_configurations WHERE model_id=?", (m["id"],)).fetchone()
+                cfg = db.row_to_dict(cfg_row) if cfg_row else {}
+                caps = db.json_load(m.get("capabilities"), [])
+                ext = m["external_model_id"]
+                name = "models/%s-%s" % (_slug(prov["id"]), _slug(ext))
+                suffix = 1
+                while name in used_names:
+                    suffix += 1
+                    name = "models/%s-%s-%d" % (_slug(prov["id"]), _slug(ext), suffix)
+                used_names.add(name)
+                invoke_url = (cfg.get("invoke_url") or "").strip() if cfg else ""
+                api_url = base_url
+                if invoke_url:
+                    u = invoke_url.rstrip("/")
+                    for suf in ("/chat/completions", "/completions"):
+                        if u.endswith(suf):
+                            u = u[: -len(suf)]
+                    if u:
+                        api_url = u
+                ctx = m.get("context_window") or 1048576
+                try:
+                    ctx = int(ctx)
+                except (TypeError, ValueError):
+                    ctx = 1048576
+                out_lim = m.get("output_limit") or 32768
+                try:
+                    out_lim = int(out_lim)
+                except (TypeError, ValueError):
+                    out_lim = 32768
+                if out_lim >= ctx:
+                    out_lim = max(1, ctx - 1)
+                entry = {
+                    "name": name,
+                    "displayName": m.get("display_name") or ext,
+                    "description": (m.get("description") or "")[:240],
+                    "provider": "nvidia" if prov["id"] == "nvidia" else "custom",
+                    "apiFormat": prov.get("api_format") or "openai",
+                    "apiUrl": api_url,
+                    "apiKey": "",
+                    "externalModelName": ext,
+                    "enabled": True,
+                    "timeout": int(cfg.get("timeout") or 1800000) if cfg else 1800000,
+                    "contextWindow": ctx,
+                    "maxOutputTokens": out_lim,
+                    "supportsVision": bool("vision" in [c.lower() for c in caps] or "image" in [c.lower() for c in caps]),
+                    "supportsThinking": bool("reasoning" in [c.lower() for c in caps] or "thinking" in [c.lower() for c in caps]),
+                    "encrypted": False,
+                }
+                entries.append(entry)
+                plaintext_keys.append(secret)
+        return entries, plaintext_keys
+    finally:
+        conn.close()
+
+
+def write_addon_models() -> dict:
+    """Escreve custom_models.json (chaves cifradas em local-gcm) para o complemento."""
+    if not addon_ready():
+        return {"ok": False, "message": "complemento antigravity-add-model nao encontrado", "count": 0}
+    entries, keys = _build_addon_model_list()
+    encrypted = _addon_crypto("encrypt", keys)
+    addon = _addon_path()
+    for entry, enc in zip(entries, encrypted):
+        if enc and not enc.startswith("local-gcm:") and not enc.startswith("enc:"):
+            # nao deixa chave em texto puro se o complemento nao conseguiu cifrar
+            entry["enabled"] = False
+        entry["apiKey"] = enc
+        entry["encrypted"] = bool(enc and (enc.startswith("local-gcm:") or enc.startswith("enc:")))
+    dest = _addon_data_dir() / "custom_models.json"
+    try:
+        if dest.exists():
+            shutil.copyfile(dest, str(dest) + ".bak-plugin")
+        tmp = dest.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps({"models": entries}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, dest)
+        return {"ok": True, "count": len(entries), "path": str(dest)}
+    except OSError as exc:
+        return {"ok": False, "message": str(exc), "count": 0}
+
+
+# ---------------------------------------------------------------------------
+# Porta de acesso
+# ---------------------------------------------------------------------------
+def validate_port(port: Any, allow_same: bool = False) -> tuple[bool, str]:
+    try:
+        p = int(port)
+    except (TypeError, ValueError):
+        return False, "Porta deve ser um numero inteiro"
+    if not isinstance(port, (int, str)) or (isinstance(port, str) and not re.match(r"^\d+$", port.strip())):
+        return False, "Porta deve ser um numero inteiro"
+    if p < 1024 or p > 65535:
+        return False, "Porta deve estar entre 1024 e 65535"
+    current = get_port()
+    if p == current and not allow_same:
+        return False, "Essa ja e a porta atual (%d)" % current
+    if p in RESERVED_PORTS:
+        return False, "Porta %d e reservada pelo Ollama local; escolha outra" % p
+    if p == get_web_port():
+        return False, "Porta %d e usada pela interface do plugin; escolha outra" % p
+    return True, ""
+
+
+def set_port(new_port: int, origin: str = "tray") -> dict:
+    ok, msg = validate_port(new_port)
+    if not ok:
+        return {"ok": False, "message": msg}
+    new_port = int(new_port)
+    old_port = get_port()
+    if not port_is_free(new_port):
+        return {"ok": False, "message": "Porta %d ocupada por outro processo; escolha outra" % new_port}
+    was_running = _status_running()
+    if was_running:
+        stop_service()
+    # atualiza a configuracao e o ajuste do IDE
+    db.set_setting("access_port", str(new_port), origin)
+    ide_res = apply_ide_port(new_port)
+    start_res = start_service(new_port)
+    if not start_res.get("ok"):
+        # reverte
+        db.set_setting("access_port", str(old_port), origin)
+        apply_ide_port(old_port)
+        if was_running:
+            start_service(old_port)
+        notifications.notify(
+            title="Porta %d em conflito" % new_port,
+            message_safe="Nao foi possivel abrir a porta %d; o plugin voltou para a porta %d." % (new_port, old_port),
+            severity="error", action_required=True,
+        )
+        return {"ok": False, "message": "Falha ao abrir a porta %d; revertido para %d. %s" % (
+            new_port, old_port, start_res.get("message", ""))}
+    notifications.notify(
+        title="Porta de acesso alterada",
+        message_safe="Porta alterada de %d para %d." % (old_port, new_port),
+        severity="info",
+    )
+    return {"ok": True, "port": new_port, "old_port": old_port,
+            "ide": ide_res.get("ok", False), "service": start_res.get("service")}
+
+
+# ---------------------------------------------------------------------------
+# Migracao do custom_models.json existente (complemento) para o banco
+# ---------------------------------------------------------------------------
+def _provider_for_url(api_url: str) -> str:
+    u = (api_url or "").lower()
+    if "integrate.api.nvidia.com" in u:
+        return "nvidia"
+    if "api.tokenrouter.com" in u:
+        return "tokenrouter"
+    if "openrouter.ai" in u:
+        return "openrouter"
+    if "huggingface.co" in u:
+        return "huggingface"
+    if "11434" in u or "localhost" in u or "127.0.0.1" in u:
+        return "ollama"
+    return ""
+
+
+def import_existing_addon() -> dict:
+    """Migra modelos/chaves do custom_models.json existente para o banco do plugin."""
+    src = _addon_data_dir() / "custom_models.json"
+    if not src.exists():
+        return {"ok": True, "imported": 0, "message": "custom_models.json inexistente"}
+    try:
+        raw = src.read_text(encoding="utf-8-sig", errors="replace")
+        data = json.loads(raw)
+    except Exception as exc:
+        return {"ok": False, "imported": 0, "message": "JSON invalido: %s" % type(exc).__name__}
+    models = data.get("models") if isinstance(data, dict) else None
+    if not isinstance(models, list):
+        return {"ok": True, "imported": 0, "message": "sem lista de modelos"}
+    keys = [str(m.get("apiKey") or "") for m in models if isinstance(m, dict)]
+    decrypted = _addon_crypto("decrypt", keys)
+    imported = 0
+    creds_added = 0
+    seen_keys: dict[str, set[str]] = {}
+    conn = db.connect()
+    try:
+        for m, key_plain in zip(models, decrypted):
+            if not isinstance(m, dict):
+                continue
+            api_url = str(m.get("apiUrl") or "")
+            pid = _provider_for_url(api_url)
+            ts = db.now_iso()
+            if not pid:
+                base = _slug(api_url.replace("https://", "").replace("http://", "").split("/")[0] or "custom")
+                cid = "custom-" + base
+                if not conn.execute("SELECT 1 FROM providers WHERE id=?", (cid,)).fetchone():
+                    nm = str(m.get("displayName") or "Custom %s" % base)
+                    conn.execute(
+                        """INSERT INTO providers (id, name, provider_type, base_url, models_url, auth_type,
+                           auth_header, auth_prefix, api_format, enabled, sync_enabled, builtin, notes, created_at, updated_at)
+                           VALUES (?,?,?,?,?,?,?,?,?,1,0,0,?,?,?)""",
+                        (cid, nm, "custom", api_url.rstrip("/"), api_url.rstrip("/").rstrip("/") + "/models"
+                         if api_url.rstrip("/").endswith("/v1") else api_url.rstrip("/") + "/models",
+                         "bearer", "Authorization", "Bearer ", "openai", "Importado do complemento", ts, ts),
+                    )
+                pid = cid
+            ext = str(m.get("externalModelName") or str(m.get("name") or "").replace("models/", "", 1))
+            if not ext:
+                continue
+            found = conn.execute("SELECT id FROM models WHERE provider_id=? AND external_model_id=?", (pid, ext)).fetchone()
+            caps = ["text"]
+            if m.get("supportsVision"):
+                caps.append("vision")
+            if m.get("supportsThinking"):
+                caps.append("reasoning")
+            if found:
+                mid = found["id"]
+            else:
+                mid = db.new_id("mdl")
+                conn.execute(
+                    """INSERT INTO models (id, provider_id, external_model_id, display_name, description, capabilities,
+                       context_window, output_limit, availability_status, source_metadata, first_seen_at, last_seen_at,
+                       enabled, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,'available',?,?,?,?,?,?)""",
+                    (mid, pid, ext, str(m.get("displayName") or ext), str(m.get("description") or ""),
+                     json.dumps(sorted(set(caps))), m.get("contextWindow"), m.get("maxOutputTokens"),
+                     json.dumps({"manual": True, "imported_from": "addon"}), ts, ts,
+                     1 if m.get("enabled", True) else 0, ts, ts),
+                )
+                imported += 1
+            if not conn.execute("SELECT 1 FROM model_configurations WHERE model_id=?", (mid,)).fetchone():
+                conn.execute(
+                    """INSERT INTO model_configurations (id, model_id, invoke_url, model_parameter, timeout,
+                       updated_at) VALUES (?,?,?,?,?,?)""",
+                    (db.new_id("cfg"), mid, "", ext, int(m.get("timeout") or 1800000), ts),
+                )
+            if key_plain and key_plain not in ("DECRYPTION_FAILED", "none"):
+                seen_keys.setdefault(pid, set())
+                if key_plain not in seen_keys[pid]:
+                    seen_keys[pid].add(key_plain)
+                    mask = security.mask_secret(key_plain)
+                    dup = conn.execute(
+                        "SELECT 1 FROM credentials WHERE provider_id=? AND secret_mask=?", (pid, mask)
+                    ).fetchone()
+                    if not dup:
+                        conn.execute(
+                            """INSERT INTO credentials (id, provider_id, label, secret, secret_mask, priority, status,
+                               enabled, created_at, updated_at) VALUES (?,?,?,?,?,?,?,1,?,?)""",
+                            (db.new_id("cred"), pid, "Migrado do complemento", security.protect(key_plain),
+                             mask, 10 + creds_added, providers.STATE_UNTESTED, ts, ts),
+                        )
+                        creds_added += 1
+        conn.commit()
+    finally:
+        conn.close()
+    db.set_setting("addon_conversion_done", "1", "migration")
+    return {"ok": True, "imported": imported, "credentials_added": creds_added}
+
+
+def import_env_tokens() -> dict:
+    """Importa tokens das variaveis de ambiente conhecidas para o banco (DPAPI)."""
+    mapping = {
+        "nvidia": ["NVIDIA_API_KEY"] + ["NVIDIA_API_KEY_%d" % i for i in range(2, 10)],
+        "tokenrouter": ["TOKENROUTER_API_KEY"],
+        "openrouter": ["OPENROUTER_API_KEY"],
+        "huggingface": ["HF_TOKEN", "HUGGINGFACE_API_KEY"],
+    }
+    added = 0
+    conn = db.connect()
+    try:
+        ts = db.now_iso()
+        for pid, names in mapping.items():
+            seen_masks = {r["secret_mask"] for r in conn.execute("SELECT secret_mask FROM credentials WHERE provider_id=?", (pid,))}
+            for name in names:
+                val = (os.environ.get(name) or "").strip()
+                if not val:
+                    continue
+                mask = security.mask_secret(val)
+                if mask in seen_masks:
+                    continue
+                seen_masks.add(mask)
+                conn.execute(
+                    """INSERT INTO credentials (id, provider_id, label, secret, secret_mask, priority, status,
+                       enabled, created_at, updated_at) VALUES (?,?,?,?,?,?,?,1,?,?)""",
+                    (db.new_id("cred"), pid, "Ambiente %s" % name, security.protect(val), mask, 20 + added,
+                     providers.STATE_UNTESTED, ts, ts),
+                )
+                added += 1
+        conn.commit()
+    finally:
+        conn.close()
+    return {"added": added}
+
+
+def initialize(origin: str = "init") -> dict:
+    """Inicializa o banco: migra configuracao existente e tokens de ambiente."""
+    db.init_db()
+    out: dict[str, Any] = {}
+    if db.get_setting("addon_conversion_done", "0") != "1":
+        try:
+            out["addon_migration"] = import_existing_addon()
+        except Exception as exc:
+            out["addon_migration"] = {"ok": False, "message": "falha na migracao (%s)" % type(exc).__name__}
+        try:
+            out["env_tokens"] = import_env_tokens()
+        except Exception as exc:
+            out["env_tokens"] = {"added": 0, "message": type(exc).__name__}
+        try:
+            out["addon_write"] = write_addon_models()
+        except Exception as exc:
+            out["addon_write"] = {"ok": False, "message": type(exc).__name__}
+    return out
+
+
+def status_snapshot() -> dict:
+    """Resumo completo para CLI/systray/UI."""
+    conn = db.connect()
+    try:
+        counts = {
+            "providers": conn.execute("SELECT COUNT(*) n FROM providers").fetchone()["n"],
+            "credentials": conn.execute("SELECT COUNT(*) n FROM credentials").fetchone()["n"],
+            "models": conn.execute("SELECT COUNT(*) n FROM models").fetchone()["n"],
+            "models_active": conn.execute("SELECT COUNT(*) n FROM models WHERE enabled=1").fetchone()["n"],
+            "models_available": conn.execute("SELECT COUNT(*) n FROM models WHERE availability_status='available'").fetchone()["n"],
+            "models_local": conn.execute(
+                "SELECT COUNT(*) n FROM models m JOIN providers p ON p.id=m.provider_id WHERE p.provider_type='local'"
+            ).fetchone()["n"],
+            "models_preferred": conn.execute(
+                "SELECT COUNT(*) n FROM model_preferences WHERE primary_model_id IS NOT NULL"
+            ).fetchone()["n"],
+            "notifications_unread": conn.execute("SELECT COUNT(*) n FROM notifications WHERE read=0").fetchone()["n"],
+        }
+        last_sync = conn.execute("SELECT finished_at FROM sync_history ORDER BY id DESC LIMIT 1").fetchone()
+    finally:
+        conn.close()
+    svc = service_status()
+    from . import routing
+    prefs = routing.list_preferences()
+    pref_general = next((p for p in prefs if p.get("task_type") == "general"), None)
+    preferred_model = None
+    if pref_general and pref_general.get("primary_model_id"):
+        m = providers.get_model(pref_general["primary_model_id"])
+        if m:
+            preferred_model = m.get("display_name") or m.get("external_model_id")
+    return {
+        "product": db.paths.PRODUCT_NAME,
+        "version": db.paths.version(),
+        "port": get_port(),
+        "web_port": get_web_port(),
+        "bind_address": db.get_setting("bind_address", "127.0.0.1"),
+        "service": svc,
+        "service_running": (svc.get("status") or "").lower() == "running",
+        "counts": counts,
+        "preferred_model": preferred_model,
+        "last_sync": last_sync["finished_at"] if last_sync else None,
+        "start_with_windows": db.get_setting("start_with_windows", "1") == "1",
+        "addon_path": str(_addon_path()),
+        "addon_ready": addon_ready(),
+        "data_dir": str(db.paths.data_dir()),
+    }
