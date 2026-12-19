@@ -273,5 +273,53 @@ class HttpApiTests(PluginTestBase):
             httpd.server_close()
 
 
+class GoogleIntegrationTests(PluginTestBase):
+    def test_adsense_save_validate_activate_export(self):
+        from antigravity_plugin import google_manager
+        res = google_manager.save_service("adsense", {"ADSENSE_PUBLISHER_ID": "ca-pub-1234567890123456", "ADSENSE_SCRIPT_ENABLED": "1"})
+        self.assertEqual(res["status"], "CONFIGURADO")
+        res = google_manager.validate_service("adsense")
+        self.assertEqual(res["status"], "CONFIGURADO")
+        self.assertEqual(res["errors"], [])
+        res = google_manager.set_enabled("adsense", True)
+        self.assertEqual(res["status"], "ATIVO")
+        pub = google_manager.export_public()
+        self.assertIn("adsense", pub)
+        self.assertEqual(pub["adsense"]["ADSENSE_PUBLISHER_ID"], "ca-pub-1234567890123456")
+        logs = google_manager.list_logs("adsense")
+        self.assertGreaterEqual(len(logs), 3)
+
+    def test_invalid_identifier_returns_error(self):
+        from antigravity_plugin import google_manager
+        res = google_manager.save_service("ga4", {"GA4_MEASUREMENT_ID": "invalido"})
+        self.assertEqual(res["status"], "ERRO")
+        self.assertTrue(res["errors"])
+        self.assertEqual(google_manager.set_enabled("ga4", True)["status"], "ERRO")
+
+    def test_private_credential_masked_and_revoked(self):
+        from antigravity_plugin import google_manager
+        google_manager.save_service("recaptcha", {
+            "GOOGLE_RECAPTCHA_SITE_KEY": "6L" + "a" * 38,
+            "GOOGLE_RECAPTCHA_SECRET_KEY": "segredo-super-privado-123",
+        })
+        svc = google_manager.get_service("recaptcha")
+        self.assertEqual(svc["values"]["GOOGLE_RECAPTCHA_SECRET_KEY"], "")
+        self.assertTrue(svc["private_present"]["GOOGLE_RECAPTCHA_SECRET_KEY"])
+        pub = google_manager.export_public()
+        self.assertNotIn("GOOGLE_RECAPTCHA_SECRET_KEY", json.dumps(pub))
+        google_manager.set_enabled("recaptcha", True)
+        pub = google_manager.export_public()
+        self.assertIn("recaptcha", pub)
+        self.assertNotIn("segredo-super-privado", json.dumps(pub))
+        after = google_manager.revoke_credentials("recaptcha")
+        self.assertFalse(after["private_present"]["GOOGLE_RECAPTCHA_SECRET_KEY"])
+
+    def test_import_config(self):
+        from antigravity_plugin import google_manager
+        r = google_manager.import_config({"services": {"google_tag": {"GOOGLE_TAG_ID": "GT-ABC1234"}}})
+        self.assertTrue(r["ok"])
+        self.assertEqual(google_manager.get_service("google_tag")["values"]["GOOGLE_TAG_ID"], "GT-ABC1234")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,2 +1,3 @@
 User-agent: *
 Allow: /
+Sitemap: https://antigravity.canalqb.com.br/sitemap.xml

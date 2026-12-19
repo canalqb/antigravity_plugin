@@ -6,6 +6,8 @@ Formato baseado em Keep a Changelog; versão em `VERSION` (fonte única).
 ## [1.0.0] — 19/12/2026
 
 ### Adicionado
+- **Google Integration Manager** (`src/antigravity_plugin/google_manager.py` + aba **Configurações Google**): painel central com 13 serviços Google (AdSense, GA4, Google Tag/GTM, Search Console, Google Ads, Consent Mode V2, Merchant Center, Business Profile, Maps Platform, reCAPTCHA, OAuth/Identity, conta de serviço e outras APIs), validação de formatos, ativação/desativação, revogação de credenciais, histórico/logs, exportação/importação pública sem segredos e dashboard de status. Credenciais privadas cifradas por DPAPI.
+- Integração do site com Google: `site/google-integration.js` (Consent Mode V2 + banner de cookies, GTM, Google Tag/GA4, AdSense, verificação do Search Console, Maps e reCAPTCHA), `site/google-config.js`, `site/ads.txt`, `site/sitemap.xml` e `site/robots.txt` gerados por `scripts/build_site.py`.
 - Página na web em **https://antigravity.canalqb.com.br/** (Cloudflare Pages a partir de `site/`): mostra instalação passo a passo no PowerShell com o link do `INSTALADOR.ps1` quando o plugin local não está rodando; conecta-se à API local `127.0.0.1:50998` (CORS restrito aos domínios CanalQb).
 - 42 fornecedores integrados na aba Fornecedores, cada um com o link **Obter token** (onde criar a chave) e edição de URL base/endpoint/autenticação.
 - Botão **+ Adicionar modelo customizado** (abas Modelos e Visão geral) com dica de uso.

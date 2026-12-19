@@ -1,18 +1,34 @@
 """Gera a pasta site/ (pagina estatica para Cloudflare Pages) a partir da UI do plugin.
 
 Uso: python scripts/build_site.py
-- site/index.html: copia de src/antigravity_plugin/ui.html (a mesma UI, com tela de
-  instalacao passo a passo quando aberta pela web sem o plugin local).
+- site/index.html: copia de src/antigravity_plugin/ui.html com os scripts de integracao Google.
 - site/assets/tray.ico: icone da marca.
-- site/_headers, site/robots.txt: cabecalhos e indexacao.
+- site/google-config.js: configuracao publica Google (de google_public.json na raiz, se existir;
+  nunca contem credenciais privadas).
+- site/ads.txt, site/sitemap.xml, site/robots.txt: gerados conforme a configuracao publica.
 """
 from __future__ import annotations
 
+import json
 import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
+SITE_URL = "https://antigravity.canalqb.com.br/"
+
+
+def _load_public_config() -> dict:
+    for nome in ("google_public.json",):
+        p = ROOT / nome
+        if p.exists():
+            try:
+                data = json.loads(p.read_text(encoding="utf-8-sig"))
+                if isinstance(data, dict):
+                    return data
+            except ValueError:
+                print("aviso: google_public.json invalido; usando configuracao vazia")
+    return {}
 
 
 def main() -> int:
@@ -23,8 +39,39 @@ def main() -> int:
     if not icon.exists():
         raise SystemExit("assets/tray.ico nao encontrado")
     (SITE / "assets").mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(src_ui, SITE / "index.html")
+    ui = src_ui.read_text(encoding="utf-8")
+    inject = ('<script src="google-config.js"></script>\n'
+              '<script src="google-integration.js"></script>\n')
+    if "google-integration.js" not in ui:
+        ui = ui.replace('<script>\n"use strict";', inject + '<script>\n"use strict";', 1)
+    (SITE / "index.html").write_text(ui, encoding="utf-8")
     shutil.copyfile(icon, SITE / "assets" / "tray.ico")
+
+    pub_cfg = _load_public_config()
+    (SITE / "google-config.js").write_text(
+        "window.CQB_GOOGLE_CONFIG = %s;\n" % json.dumps(pub_cfg, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+    # ads.txt quando houver AdSense configurado publicamente
+    ads = pub_cfg.get("adsense") or {}
+    ads_line = ads.get("ADSENSE_ADS_TXT") or ""
+    if not ads_line and ads.get("ADSENSE_PUBLISHER_ID"):
+        line_parts = str(ads["ADSENSE_PUBLISHER_ID"]).replace("ca-", "")
+        ads_line = "google.com, %s, DIRECT, f08c47fec0942fa0" % line_parts
+    if ads_line:
+        (SITE / "ads.txt").write_text(str(ads_line).strip() + "\n", encoding="utf-8")
+
+    # robots.txt + sitemap.xml
+    (SITE / "robots.txt").write_text("User-agent: *\nAllow: /\nSitemap: %ssitemap.xml\n" % SITE_URL, encoding="utf-8")
+    (SITE / "sitemap.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        '  <url><loc>%s</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>\n'
+        '</urlset>\n' % SITE_URL,
+        encoding="utf-8",
+    )
+
     (SITE / "_headers").write_text(
         "/*\n"
         "  X-Content-Type-Options: nosniff\n"
@@ -37,8 +84,7 @@ def main() -> int:
         "  Cache-Control: public, max-age=86400\n",
         encoding="utf-8",
     )
-    (SITE / "robots.txt").write_text("User-agent: *\nAllow: /\n", encoding="utf-8")
-    print("site/ gerado: index.html, assets/tray.ico, _headers, robots.txt")
+    print("site/ gerado: index.html, google-config.js, google-integration.js, assets/tray.ico, robots.txt, sitemap.xml%s" % (" , ads.txt" if ads_line else ""))
     return 0
 
 
