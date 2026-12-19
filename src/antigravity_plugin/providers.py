@@ -802,15 +802,19 @@ def sync_provider(provider_id: str, origin: str = "sync") -> dict:
                         src_meta = dict(m.get("source_metadata") or {})
                         if manual:
                             src_meta["manual"] = True
+                        # teste reprovado continua indisponivel ate um novo teste passar
+                        failed_test = (int(cur.get("tested") or 0) == 0 and
+                                       (cur.get("test_status") or "") not in ("", "ok"))
+                        new_avail = "unavailable" if failed_test else "available"
                         conn.execute(
                             """UPDATE models SET display_name=?, description=?, capabilities=?, context_window=?,
                                input_limit=?, output_limit=?, pricing_metadata=?, source_metadata=?,
-                               availability_status='available', last_seen_at=?, missing_sync_count=0, updated_at=?
+                               availability_status=?, last_seen_at=?, missing_sync_count=0, updated_at=?
                                WHERE id=?""",
                             (m["display_name"], m["description"], json.dumps(m["capabilities"]),
                              m["context_window"], m["input_limit"], m["output_limit"],
                              json.dumps(m.get("pricing_metadata") or {}),
-                             json.dumps(src_meta), ts, ts, cur["id"]),
+                             json.dumps(src_meta), new_avail, ts, ts, cur["id"]),
                         )
                         updated += 1
                     else:

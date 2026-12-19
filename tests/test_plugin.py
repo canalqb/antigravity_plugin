@@ -150,6 +150,28 @@ class ProviderCredentialTests(PluginTestBase):
         self.assertEqual(mocked.call_count, 0)
         self.assertEqual(providers.get_model(m["id"])["test_status"], providers.STATE_UNSUPPORTED_API)
 
+    def test_model_test_marks_availability_and_sync_preserves_failure(self):
+        from antigravity_plugin import providers, routing
+        providers.add_credential("nvidia", "c1", "nvapi-AAAA1111", priority=1)
+        m = providers.create_custom_model("nvidia", {"external_model_id": "nvidia/modelo-teste",
+                                                    "display_name": "Modelo Teste"})
+        ok_resp = (200, {"choices": [{"message": {"content": "pong"}}]}, {})
+        with mock.patch.object(providers, "http_request", return_value=ok_resp):
+            r = routing.test_model(m["id"])
+        self.assertTrue(r["ok"])
+        self.assertEqual(providers.get_model(m["id"])["availability_status"], "available")
+        with mock.patch.object(providers, "http_request",
+                               side_effect=providers.HttpError(400, '{"error":{"message":"Function id x: DEGRADED function cannot be invoked"}}')):
+            r = routing.test_model(m["id"])
+        self.assertFalse(r["ok"])
+        self.assertEqual(providers.get_model(m["id"])["availability_status"], "unavailable")
+        fetched = [{"external_model_id": "nvidia/modelo-teste", "display_name": "Modelo Teste",
+                    "description": "", "capabilities": ["text"], "context_window": None, "input_limit": None,
+                    "output_limit": None, "pricing_metadata": {}, "source_metadata": {}}]
+        with mock.patch.object(providers, "fetch_provider_models", return_value=fetched):
+            providers.sync_provider("nvidia", origin="test")
+        self.assertEqual(providers.get_model(m["id"])["availability_status"], "unavailable")
+
 
 class ModelSyncPreferenceTests(PluginTestBase):
     def test_custom_model_and_config_validation(self):

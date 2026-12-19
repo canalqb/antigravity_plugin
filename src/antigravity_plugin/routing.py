@@ -309,11 +309,12 @@ def test_model(model_id: str) -> dict:
     """Testa um modelo e persiste o resultado em models.tested/test_status."""
     res = invoke(model_id, messages=[{"role": "user", "content": "ping"}], max_tokens=8, origin="test")
     status = "ok" if res.get("ok") else (res.get("status") or "error")
+    availability = "available" if res.get("ok") else "unavailable"
     conn = db.connect()
     try:
         conn.execute(
-            "UPDATE models SET tested=?, test_status=?, last_verified_at=?, updated_at=? WHERE id=?",
-            (1 if res.get("ok") else 0, status[:80], db.now_iso(), db.now_iso(), model_id),
+            "UPDATE models SET tested=?, test_status=?, availability_status=?, last_verified_at=?, updated_at=? WHERE id=?",
+            (1 if res.get("ok") else 0, status[:80], availability, db.now_iso(), db.now_iso(), model_id),
         )
         conn.commit()
     finally:
