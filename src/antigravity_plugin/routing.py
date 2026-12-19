@@ -155,6 +155,9 @@ def _try_model_once(model: dict, messages: list[dict], max_tokens: int = 8,
     provider = providers.get_provider(model["provider_id"])
     if not provider:
         return {"ok": False, "status": "configuration_error", "message": "Fornecedor nao encontrado", "attempts": []}
+    incompat = providers.chat_incompatibility_reason(model)
+    if incompat:
+        return {"ok": False, "status": providers.STATE_UNSUPPORTED_API, "message": incompat, "attempts": []}
     config = model.get("config") or {}
     ext = model.get("external_model_id") or ""
     invoke_url = (config.get("invoke_url") or "").strip()

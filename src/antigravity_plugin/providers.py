@@ -27,6 +27,7 @@ STATE_RATE_LIMITED = "rate_limited"
 STATE_BUDGET = "budget_limit"
 STATE_MODEL_UNAVAILABLE = "model_unavailable"
 STATE_MODEL_NO_ACCESS = "model_no_access"
+STATE_UNSUPPORTED_API = "unsupported_api"
 STATE_CONFIG_ERROR = "configuration_error"
 STATE_NETWORK = "network_error"
 STATE_TIMEOUT = "timeout"
@@ -99,6 +100,22 @@ def http_request(
     except ValueError:
         payload = text
     return status, payload, resp_headers
+
+
+# Modelos do catalogo NVIDIA que nao sao de chat/completions: usam gRPC/NVCF
+# (ex.: detector de video sintetico, que recebe arquivo MP4 pelo cliente gRPC).
+NON_CHAT_MODEL_HINTS = (
+    "ai-synthetic-video-detector",
+    "synthetic-video-detector",
+)
+
+
+def chat_incompatibility_reason(model: dict) -> str:
+    ext = (model.get("external_model_id") or "").lower()
+    if any(h in ext for h in NON_CHAT_MODEL_HINTS):
+        return ("Este modelo e um detector de video da NVIDIA (API gRPC/NVCF, entrada MP4), "
+                "nao um modelo de chat; nao funciona via chat/completions neste proxy.")
+    return ""
 
 
 def classify_error(status: int | None, body_text: str = "") -> tuple[str, str]:

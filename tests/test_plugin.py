@@ -122,8 +122,8 @@ class ProviderCredentialTests(PluginTestBase):
         from antigravity_plugin import providers, routing
         c1 = providers.add_credential("nvidia", "c1", "nvapi-AAAA1111", priority=1)
         c2 = providers.add_credential("nvidia", "c2", "nvapi-BBBB2222", priority=2)
-        m = providers.create_custom_model("nvidia", {"external_model_id": "nvidia/ai-synthetic-video-detector",
-                                                    "display_name": "Detector"})
+        m = providers.create_custom_model("nvidia", {"external_model_id": "nvidia/mock-chat-model",
+                                                    "display_name": "Mock"})
         body = '{"error":{"message":"Function id \'x\': DEGRADED function cannot be invoked"}}'
         def boom(*args, **kwargs):
             raise providers.HttpError(400, body)
@@ -135,6 +135,20 @@ class ProviderCredentialTests(PluginTestBase):
         self.assertNotEqual(providers.get_credential_row(c1["id"])["status"], providers.STATE_MODEL_UNAVAILABLE)
         self.assertNotEqual(providers.get_credential_row(c2["id"])["status"], providers.STATE_MODEL_UNAVAILABLE)
         self.assertEqual(providers.get_model(m["id"])["test_status"], providers.STATE_MODEL_UNAVAILABLE)
+
+    def test_video_detector_reports_incompatible_api_without_calling_provider(self):
+        from antigravity_plugin import providers, routing
+        providers.add_credential("nvidia", "c1", "nvapi-AAAA1111", priority=1)
+        m = providers.create_custom_model("nvidia", {"external_model_id": "nvidia/ai-synthetic-video-detector",
+                                                    "display_name": "Detector"})
+        with mock.patch.object(providers, "http_request") as mocked:
+            res = routing.test_model(m["id"])
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["status"], providers.STATE_UNSUPPORTED_API)
+        self.assertIn("video", res["message"].lower())
+        self.assertIn("gRPC".lower(), res["message"].lower())
+        self.assertEqual(mocked.call_count, 0)
+        self.assertEqual(providers.get_model(m["id"])["test_status"], providers.STATE_UNSUPPORTED_API)
 
 
 class ModelSyncPreferenceTests(PluginTestBase):
