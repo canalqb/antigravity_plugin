@@ -1,2 +1,254 @@
-# antigravity_plugin
-Configura o Antigravity para ter acesso a mais modelos definidos pelo usuario
+# Antigravity plugin canalqb
+
+**Gerenciador de provedores, modelos, tokens e systray para o Antigravity IDE — CanalQb.**
+
+> Versão **1.0.0** (fonte única: [`VERSION`](VERSION)) · Windows 10/11 · Publicado por **CanalQb** · https://canalqb.com.br
+>
+> *Feito com Master Rules Claude v9.6*
+
+---
+
+## Visão geral
+
+O **Antigravity plugin canalqb** instala, configura e mantém o caminho entre o **Antigravity IDE** e os provedores de modelos (NVIDIA NIM, TokenRouter, OpenRouter, Hugging Face, Ollama local e fornecedores Custom). Ele reúne, em um único aplicativo com ícone na área de notificação (systray):
+
+- proxy local em `http://127.0.0.1:50999` (porta editável) fornecido pelo complemento `antigravity-add-model`;
+- cadastro seguro de tokens por fornecedor (DPAPI), com vários tokens e prioridade;
+- catálogo pesquisável de modelos, com filtros, editor simples/avançado e teste real de inferência;
+- **Meu modelo preferido** por finalidade, com alternativos de contingência e failover;
+- atualização automática de catálogos na inicialização, com carência de 2 sincronizações antes de retirar um modelo;
+- notificações do Windows e central de notificações quando um token exige ação;
+- assistente de sondagem para NVIDIA NIM local (sem downloads sem confirmação);
+- autoinstalador por usuário, sem administrador, com atalhos, desinstalador e início com o Windows.
+
+```text
+Antigravity IDE  ──►  http://127.0.0.1:50999 (proxy local)
+                           │
+         Antigravity plugin canalqb (systray + UI 127.0.0.1:50998)
+           ├─ provedores, modelos, tokens (DPAPI), preferências
+           ├─ gera custom_models.json (chaves local-gcm) para o complemento
+           └─ NVIDIA NIM · TokenRouter · OpenRouter · Hugging Face · Ollama · Custom
+```
+
+---
+
+## Requisitos
+
+| Requisito | Versão / observação |
+| --- | --- |
+| Windows | 10 ou 11, 64 bits, PowerShell 5.1+ |
+| Node.js | **22.13+** (testado: v24.11.0) — o proxy é Node.js |
+| Git | Para clonar o complemento quando necessário (testado: 2.55.0) |
+| Python | **3.10+** (testado: 3.15.2) — núcleo do plugin usa somente a biblioteca padrão |
+| Antigravity IDE | Versão testada: 2.10.0 — https://antigravity.google/download |
+| Ollama (opcional) | `http://localhost:11434` para modelos locais/offline |
+| NVIDIA NIM local (opcional) | Exige GPU NVIDIA, Docker Desktop, WSL2 e RAM — o assistente verifica antes |
+
+O instalador tenta instalar Node.js, Git e Python via `winget` quando faltarem e mostra o link oficial caso não seja possível.
+
+---
+
+## Instalação
+
+### Autoinstalador (recomendado)
+
+Feche o Antigravity IDE e execute no PowerShell, a partir da pasta do projeto:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install\INSTALADOR.ps1
+```
+
+Instalação silenciosa com porta personalizada (aceita também `/SILENT` e `/PORT=NNNNN`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install\INSTALADOR.ps1 -Silent -Port 50999
+```
+
+Opções úteis do instalador:
+
+| Parâmetro | Efeito |
+| --- | --- |
+| `-Port 50999` | porta de acesso do proxy (padrão 50999) |
+| `-Silent` | sem interação; também aceita `/SILENT` |
+| `-DesktopShortcut` | cria atalho na Área de Trabalho |
+| `-NoDeps` | não instala pre-requisitos via winget (apenas valida) |
+| `-NoLaunch` | não inicia systray/serviço ao final |
+| `-InstallDir <pasta>` | pasta de instalação (padrão `%LOCALAPPDATA%\Programs\antigravity-plugin-canalqb`) |
+| `-DataDir <pasta>` | pasta de dados (padrão `%LOCALAPPDATA%\antigravity-plugin-canalqb`) |
+| `-AddonPath <pasta>` | caminho do complemento `antigravity-add-model` |
+| `-AddonDataDir <pasta>` | dados do complemento (padrão `%USERPROFILE%\.gemini\antigravity`) |
+| `-Repair` | reinstala arquivos preservando dados |
+| `-Uninstall` | desinstala (mantém dados por padrão) |
+| `-Uninstall -RemoveData` | desinstala e apaga os dados do usuário |
+
+O instalador executa 9 etapas: pré-requisitos → complemento → parada de instâncias → ajuste do IDE → cópia dos arquivos → inicialização/migração → início com Windows/atalhos/desinstalador → início do plugin → validação final.
+
+### Instalação manual (para entender ou reparar)
+
+```powershell
+# 1) Complemento (se ainda não existir em %USERPROFILE%\antigravity-add-model)
+cd $HOME
+git clone https://github.com/vahapogut/antigravity-add-model.git
+cd antigravity-add-model
+npm ci --ignore-scripts
+npm run build
+
+# 2) Ajuste do IDE (IDE FECHADO)
+node scripts\ide.mjs check
+node scripts\ide.mjs apply --port 50999
+node scripts\ide.mjs status
+
+# 3) Inicializar o plugin (migra custom_models.json e tokens de ambiente)
+cd C:\Users\Qb\Desktop\abc
+$env:PYTHONPATH = "C:\Users\Qb\Desktop\abc\src"
+python -m antigravity_plugin init --port 50999 --json
+
+# 4) Subir o proxy e a interface local
+python -m antigravity_plugin service start
+python -m antigravity_plugin ensure-server --open
+```
+
+---
+
+## Systray e interface
+
+O ícone **Antigravity plugin canalqb** usa `assets/tray.ico` (16, 20, 24, 32, 48, 64 e 256 px). O tooltip mostra produto, versão, porta e estado. Clique **esquerdo** abre a interface; clique **direito** abre o menu:
+
+1. `Antigravity plugin canalqb v1.0.0` (cabeçalho)
+2. `Estado: Em execução na porta 50999` (atualizado ao vivo)
+3. `Abrir Provedores e Modelos`
+4. `Configurações…` / `Alterar porta de acesso…` (diálogo com validação e reversão)
+5. `Atualizar catálogos agora`
+6. `Central de notificações`
+7. `Serviço` → Iniciar / Parar / Reiniciar
+8. `Iniciar com o Windows` (marca de seleção)
+9. `Abrir pasta de logs`
+10. `Sobre / Versão`
+11. `Sair`
+
+A interface local fica em **http://127.0.0.1:50998/** (somente localhost) com as abas **Visão geral**, **Fornecedores**, **Modelos**, **Meu modelo preferido**, **Notificações** e **Configurações**.
+
+> **Porta de acesso:** padrão **50999**, editável em Configurações ou no menu da systray. Aceita inteiros de 1024 a 65535, exceto 11434 (Ollama) e 50998 (interface). A porta é testada antes de salvar; se a abertura falhar, o plugin reverte para a anterior. Precedência: linha de comando > variável de ambiente > configuração salva > 50999.
+
+---
+
+## Provedores, tokens e modelos
+
+- **Fornecedores integrados:** NVIDIA NIM, TokenRouter, OpenRouter, Hugging Face e Ollama local. Também é possível criar fornecedores **Custom** (URL base, endpoint de modelos, autenticação, formato).
+- **Tokens por fornecedor:** o token cadastrado alimenta automaticamente todos os modelos daquele fornecedor. É possível ter vários tokens com prioridade; quando um atinge limite temporário/cota, o próximo é acionado e uma notificação é criada com provedor e máscara (`...A82F`).
+- **Segurança:** tokens protegidos com Windows **DPAPI** no `plugin.db`; nunca aparecem completos na interface, logs ou notificações. A exportação de diagnóstico omite credenciais.
+- **Edição de modelo:** modo Simples e Avançado com `invoke_url`, `stream`, `payload`, `model`, `state`, `headers`, `timeout`, `connect_timeout`, `read_timeout`, `token_limits`, `advanced_parameters`, QR e restauração do padrão (diff preserva o template do fornecedor).
+- **Sincronização de catálogos:** na inicialização, ao abrir a interface e pelo botão "Atualizar agora". Modelos novos entram; metadados são atualizados; ausentes só saem do catálogo ativo após **2 sincronizações consecutivas bem-sucedidas** (carência) e nunca por falha de rede/timeout. Queda brusca (>50%) é tratada como suspeita e não remove modelos. Histórico e configurações são preservados.
+- **Meu modelo preferido:** por finalidade (`general`, `programming`, `research`, `analysis`, `image`, `video`, `writing`, `reasoning`), com modelo principal, alternativos sem limite, política de credencial, failover automático e permissão de fallback entre fornecedores.
+
+### Onde ficam
+
+| Item | Caminho |
+| --- | --- |
+| Instalação | `%LOCALAPPDATA%\Programs\antigravity-plugin-canalqb` |
+| Dados (banco, logs, backup) | `%LOCALAPPDATA%\antigravity-plugin-canalqb` |
+| Configurações do IDE | `%APPDATA%\Antigravity IDE\User\settings.json` |
+| Modelos do proxy | `%USERPROFILE%\.gemini\antigravity\custom_models.json` |
+| Complemento | `%USERPROFILE%\antigravity-add-model` ou `<install>\addon` |
+| Documentação de instalação do complemento | [`docs/README_INSTALACAO_ANTIGRAVITY.md`](docs/README_INSTALACAO_ANTIGRAVITY.md) |
+| Guia detalhado do zero | [`DOCUMENTACAO_COMPLETA.md`](DOCUMENTACAO_COMPLETA.md) |
+| Guia do usuário final | [`LEIA-ME.txt`](LEIA-ME.txt) |
+| Especificação do produto | `implementacao.txt` (local, não versionado — contém token) |
+
+---
+
+## CLI
+
+```powershell
+$env:PYTHONPATH = "C:\Users\Qb\Desktop\abc\src"
+python -m antigravity_plugin status --json
+python -m antigravity_plugin service start
+python -m antigravity_plugin service stop
+python -m antigravity_plugin service restart
+python -m antigravity_plugin set-port 51001 --json
+python -m antigravity_plugin sync --json
+python -m antigravity_plugin notifications --unread --json
+python -m antigravity_plugin startup on
+python -m antigravity_plugin probe --json
+python -m antigravity_plugin ensure-server --open
+python -m antigravity_plugin validate <credential_id>
+```
+
+---
+
+## Modelos testados (evidência real)
+
+### Nuvem
+
+| Item | Resultado | Observação |
+| --- | --- | --- |
+| Proxy local `POST /v1internal:fetchAvailableModels` | HTTP 200 com 7 modelos (6 NVIDIA + 1 TokenRouter) | verificado em 19/12/2026 na máquina de referência |
+| Teste de inferência por modelo | **não testado** até clicar em "Testar" na aba Modelos | "listado no catálogo" ≠ "testado" |
+
+### PC local (execução local)
+
+| Item | Resultado | Observação |
+| --- | --- | --- |
+| Hardware de referência | Intel Core i5-13420H, 16 GB RAM, sem GPU dedicada | NVIDIA NIM local **incompatível** (assistente mostra o motivo) |
+| Ollama | instalado em `http://localhost:11434`; modelos dependem do que estiver baixado | marcar como testado somente após chamada real |
+
+---
+
+## Testes
+
+```powershell
+cd C:\Users\Qb\Desktop\abc
+$env:PYTHONPATH = "C:\Users\Qb\Desktop\abc\src"
+python -m unittest discover -s tests -v
+```
+
+Cobertura desta versão: banco e seed de provedores, DPAPI e mascaramento, CRUD de credenciais/modelos/configurações, classificação de erros, sincronização com carência, preferências e API HTTP local (ver `tests/test_plugin.py`).
+
+---
+
+## Segurança e manutenção
+
+- Nunca compartilhe `%LOCALAPPDATA%\antigravity-plugin-canalqb` nem `.model-credentials-key` do complemento.
+- Se uma chave vazar, rotacione no provedor — apagar o arquivo não invalida a chave.
+- O proxy e a interface escutam somente em `127.0.0.1`; não exponha as portas 50999/50998 na rede.
+- Requisito legal dos provedores: respeite os termos de uso (o complemento altera o endpoint do Antigravity IDE; há risco contratual descrito no artigo de referência).
+- Backups: o plugin mantém `backup\` antes de atualizações/migrações e o complemento mantém `custom_models.json.bak-*`.
+
+---
+
+## Desinstalação
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\antigravity-plugin-canalqb\install\INSTALADOR.ps1" -Uninstall
+```
+
+Por padrão os dados do usuário são mantidos. Para apagar também `%LOCALAPPDATA%\antigravity-plugin-canalqb`, acrescente `-RemoveData`.
+
+---
+
+## Estrutura do repositório
+
+```text
+abc/
+├── VERSION, CHANGELOG.md, README.md, LEIA-ME.txt
+├── .gitignore
+├── assets/tray.ico, assets/tray_preview.png
+├── install/INSTALADOR.ps1
+├── src/antigravity_plugin/ (nucleo Python + ui.html)
+├── tray/antigravity_tray.ps1, tray/launch_tray.vbs
+├── tests/test_plugin.py
+├── docs/ (documentacao de apoio)
+├── DOCUMENTACAO_COMPLETA.md
+└── INSTALAR_DO_ZERO.ps1 (instalador legado do complemento)
+```
+
+---
+
+## Links
+
+- Site: https://canalqb.com.br
+- Repositório: https://github.com/canalqb/antigravity_plugin
+- Complemento: https://github.com/vahapogut/antigravity-add-model
+- Artigo de referência: https://www.canalqb.com.br/2026/12/antigravity-com-nvidia-veja-antes-de.html
+
+*Feito com Master Rules Claude v9.6*
