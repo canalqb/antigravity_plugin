@@ -20,6 +20,8 @@ SITE_URL = "https://antigravity.canalqb.com.br/"
 
 
 def _load_public_config() -> dict:
+    """Le a configuracao publica do site (sem segredos): google_public.json na raiz ou
+    o site/google-config.js ja existente (preservado entre builds)."""
     for nome in ("google_public.json",):
         p = ROOT / nome
         if p.exists():
@@ -28,7 +30,19 @@ def _load_public_config() -> dict:
                 if isinstance(data, dict):
                     return data
             except ValueError:
-                print("aviso: google_public.json invalido; usando configuracao vazia")
+                print("aviso: google_public.json invalido; tentando site/google-config.js")
+    cfg_js = SITE / "google-config.js"
+    if cfg_js.exists():
+        try:
+            txt = cfg_js.read_text(encoding="utf-8-sig")
+            start = txt.find("{")
+            end = txt.rfind("}")
+            if start >= 0 and end > start:
+                data = json.loads(txt[start:end + 1])
+                if isinstance(data, dict):
+                    return data
+        except ValueError:
+            print("aviso: site/google-config.js invalido; usando configuracao vazia")
     return {}
 
 
@@ -49,8 +63,12 @@ def main() -> int:
     # injeta assinaturas/meta tags dos servicos Google publicos no <head>
     ads_meta = ""
     ads = pub_cfg.get("adsense") or {}
-    if ads.get("ADSENSE_PUBLISHER_ID") and not re.search(r'ca-pub-0{16}', str(ads["ADSENSE_PUBLISHER_ID"])):
+    ads_pub_ok = bool(ads.get("ADSENSE_PUBLISHER_ID")) and not re.search(r'ca-pub-0{16}', str(ads["ADSENSE_PUBLISHER_ID"]))
+    if ads_pub_ok:
         ads_meta += '  <meta name="google-adsense-account" content="%s">\n' % str(ads["ADSENSE_PUBLISHER_ID"])
+        # carregamento estatico do script do AdSense (uma unica vez) + guarda para o google-integration.js nao duplicar
+        ads_meta += ('  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=%s" crossorigin="anonymous"></script>\n'
+                     '  <script>window.__CQB_GOOGLE_LOADED=Object.assign(window.__CQB_GOOGLE_LOADED||{},{adsense:true});</script>\n') % str(ads["ADSENSE_PUBLISHER_ID"])
     sc = pub_cfg.get("search_console") or {}
     if sc.get("GOOGLE_SEARCH_CONSOLE_VERIFICATION"):
         ads_meta += '  <meta name="google-site-verification" content="%s">\n' % sc["GOOGLE_SEARCH_CONSOLE_VERIFICATION"]
