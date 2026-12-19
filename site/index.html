@@ -70,6 +70,9 @@ table.tbl tr:last-child td{border-bottom:none}
 #toast div{background:#222;color:#fff;padding:10px 14px;border-radius:8px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 #toast div.ok{background:var(--verde-esc)} #toast div.err{background:var(--erro)}
 .hidden{display:none!important}
+.tray-banner{background:#fff8e1;border-bottom:2px solid var(--aviso);padding:9px 20px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13px;color:#6b5300}
+.tray-banner .row{gap:8px}
+a.btn{display:inline-block;text-decoration:none}
 .ob{position:fixed;inset:0;z-index:500;background:#f4f7f5;overflow:auto;padding:28px 14px}
 .ob-card{max-width:900px;margin:0 auto;background:#fff;border:1px solid var(--borda);border-radius:14px;padding:22px 26px;box-shadow:0 6px 24px rgba(0,0,0,.08)}
 .ob-card h1{margin:0 0 4px;font-size:22px;color:var(--verde-esc)}
@@ -108,7 +111,9 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
   <span class="pill" id="hdr-service">serviço: —</span>
   <span class="pill" id="hdr-port">porta: —</span>
   <span class="pill" id="hdr-unread">0 notificações</span>
+  <span class="pill" id="hdr-tray">systray: —</span>
 </header>
+<div id="tray-banner" class="tray-banner hidden"></div>
 <nav class="tabs" id="tabs">
   <button data-tab="overview" class="active">Visão geral</button>
   <button data-tab="providers">Fornecedores</button>
@@ -175,6 +180,25 @@ function renderHeader(){
   const u=document.getElementById("hdr-unread");
   u.textContent=s.counts.notifications_unread+" notificação(ões)";
   u.className="pill "+(s.counts.notifications_unread?"warn":"");
+  const tr=document.getElementById("hdr-tray");
+  if(tr){ tr.textContent="systray: "+(s.tray_running?"ativo":"não carregado"); tr.className="pill "+(s.tray_running?"ok":"warn"); }
+  renderTrayBanner();
+}
+function renderTrayBanner(){
+  const el=document.getElementById("tray-banner"); const s=state.status;
+  if(!el||!s) return;
+  if(s.tray_running){ el.className="tray-banner hidden"; el.innerHTML=""; return; }
+  el.className="tray-banner";
+  el.innerHTML=`<span><strong>O ícone da systray ainda não está carregado.</strong> O plugin está respondendo, mas o ícone não está na bandeja. Clique no botão para carregá-lo; se precisar reinstalar ou configurar, use o link do instalador PS1.</span>
+    <span class="row"><button class="btn sm" onclick="startTray()">Carregar ícone na systray</button>
+    <a class="btn sm sec" href="https://raw.githubusercontent.com/canalqb/antigravity_plugin/main/install/INSTALADOR.ps1" target="_blank" rel="noopener noreferrer">Instalar / configurar (INSTALADOR.ps1)</a></span>`;
+}
+async function startTray(){
+  try{
+    const r=await api("POST","/api/tray/start",{});
+    toast(r.message||"Systray iniciado", r.running?"ok":"");
+    await refreshAll();
+  }catch(e){}
 }
 
 // ---------------- OVERVIEW
@@ -755,6 +779,7 @@ function showOnboarding(){
         <div class="small">O comando baixa o <strong>INSTALADOR.ps1</strong> do GitHub e o executa. Ele prepara Node.js/Git/Python, o complemento do proxy, o ajuste do IDE, copia o plugin para <code>%LOCALAPPDATA%\\Programs\\antigravity-plugin-canalqb</code>, cria o atalho no Menu Iniciar, o ícone na systray e o início com o Windows.</div>
       </li>
       <li><strong>Aguarde terminar.</strong> No fim aparece a mensagem <em>"Antigravity plugin canalqb v1.0.0 instalado com sucesso"</em> e o ícone <strong>Antigravity plugin canalqb</strong> surge na área de notificação (bandeja), ao lado do relógio. Se estiver oculto, clique na seta <code>^</code> e arraste o ícone para a barra.</li>
+      <li><strong>Se o plugin já está instalado mas o ícone da systray não está carregado:</strong> abra o Menu Iniciar e clique em <strong>Antigravity plugin canalqb</strong>, ou volte para esta página e clique em <em>Carregar ícone na systray</em> (aparece quando o plugin local já está respondendo). Se o plugin ainda não responde, instale/configurar pelo link <strong>Baixar INSTALADOR.ps1</strong> acima e repita os passos.</li>
       <li><strong>Use o ícone:</strong> clique com o botão <strong>esquerdo</strong> para abrir a interface; clique com o botão <strong>direito</strong> para o menu (Configurações, Alterar porta de acesso — padrão <strong>50999</strong>, Serviço, Atualizar catálogos, Notificações, Sair etc.).</li>
       <li><strong>Cadastre os tokens:</strong> na aba <em>Fornecedores</em>, clique em <em>Adicionar token</em> em cada fornecedor (o link <em>Obter token</em> leva direto à página da chave). O token alimenta automaticamente todos os modelos do fornecedor.</li>
       <li><strong>Volte para esta página</strong> e clique em <em>Já instalei — conectar agora</em>. Esta página se comunicará com o plugin no seu computador (API local em <span class="mono">127.0.0.1:50998</span>).</li>

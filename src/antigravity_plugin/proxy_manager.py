@@ -535,6 +535,49 @@ def initialize(origin: str = "init") -> dict:
     return out
 
 
+def tray_running() -> bool:
+    """True se o mutex da systray (antigravity-plugin-canalqb) existir na sessao atual."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        HANDLE = ctypes.c_void_p
+        k32 = ctypes.windll.kernel32
+        k32.OpenMutexW.restype = HANDLE
+        k32.OpenMutexW.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_wchar_p]
+        h = k32.OpenMutexW(0x00100000, 0, "antigravity-plugin-canalqb")  # SYNCHRONIZE
+        if h:
+            k32.CloseHandle(h)
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def start_tray() -> dict:
+    """Inicia o icone da systray (se ainda nao estiver carregado)."""
+    if tray_running():
+        return {"ok": True, "running": True, "message": "Systray ja esta em execucao"}
+    wscript = shutil.which("wscript.exe") or shutil.which("wscript") or "wscript.exe"
+    candidatos = [
+        db.paths.default_install_dir() / "tray" / "launch_tray.vbs",
+        db.paths.app_root() / "tray" / "launch_tray.vbs",
+    ]
+    vbs = next((p for p in candidatos if p.exists()), None)
+    if vbs is None:
+        return {"ok": False, "running": False, "message": "launch_tray.vbs nao encontrado"}
+    try:
+        subprocess.Popen([wscript, str(vbs)], cwd=str(vbs.parent),
+                         creationflags=CREATE_NO_WINDOW, close_fds=True)
+    except Exception as exc:
+        return {"ok": False, "running": False, "message": "Falha ao iniciar systray (%s)" % type(exc).__name__}
+    for _ in range(24):
+        time.sleep(0.25)
+        if tray_running():
+            return {"ok": True, "running": True, "message": "Systray iniciado"}
+    return {"ok": True, "running": tray_running(), "message": "Systray solicitado; aguarde o icone aparecer"}
+
+
 def status_snapshot() -> dict:
     """Resumo completo para CLI/systray/UI."""
     conn = db.connect()
@@ -581,4 +624,5 @@ def status_snapshot() -> dict:
         "addon_ready": addon_ready(),
         "data_dir": str(db.paths.data_dir()),
         "site_url": db.get_setting("site_url", "https://antigravity.canalqb.com.br/"),
+        "tray_running": tray_running(),
     }

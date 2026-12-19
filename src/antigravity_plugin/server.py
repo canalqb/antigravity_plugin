@@ -312,6 +312,10 @@ class Handler(BaseHTTPRequestHandler):
                 res = startup.set_startup(bool(data.get("enabled")), origin="ui")
                 self._json(res)
                 return
+            if path == "/api/tray/start" and method == "POST":
+                res = proxy_manager.start_tray()
+                self._json(res, 200 if res.get("ok") else 500)
+                return
             if path == "/api/settings" and method == "POST":
                 allowed = {"notification_policy", "sync_interval", "tray_click_action", "start_minimized"}
                 key = data.get("key")
