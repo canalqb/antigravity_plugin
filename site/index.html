@@ -144,7 +144,7 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
 "use strict";
 const LOCAL_HOST = (location.hostname === "127.0.0.1" || location.hostname === "localhost") && location.protocol !== "file:";
 const API_BASE = LOCAL_HOST ? "" : (localStorage.getItem("apc_api_base") || "http://127.0.0.1:50998");
-const state = {status:null, providers:[], models:[], prefs:{preferences:[], task_types:[]}, notifications:[], settings:{}, about:null, probe:null, creds:{}, provSearch:"", notifSearch:"", prefSearch:"", googleSearch:"", googleLogSearch:"", google:null, filters:{q:"",provider:"",capability:"",status:"",local:"",active:""}};
+const state = {status:null, providers:[], models:[], prefs:{preferences:[], task_types:[]}, notifications:[], settings:{}, about:null, probe:null, creds:{}, provSearch:"", notifSearch:"", prefSearch:"", filters:{q:"",provider:"",capability:"",status:"",local:"",active:""}};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function toast(msg, kind){const d=document.createElement("div"); d.className=kind||""; d.textContent=msg; document.getElementById("toast").appendChild(d); setTimeout(()=>d.remove(), 4200);}
 async function api(method, path, body){
@@ -679,120 +679,6 @@ function filterNotifications(){
 }
 async function markNotifRead(id){try{await api("POST","/api/notifications/read",{id}); await loadNotifications(); await refreshAll();}catch(e){}}
 async function markAllRead(){try{await api("POST","/api/notifications/read",{all:true}); await loadNotifications(); await refreshAll();}catch(e){}}
-
-// ---------------- GOOGLE (Google Integration Manager)
-async function loadGoogle(){
-  state.google=await api("GET","/api/google/dashboard");
-  renderGoogle();
-}
-function googleStatusTag(st){
-  const map={"ATIVO":"v","CONFIGURADO":"b","PENDENTE":"","ERRO":"e","NAO_VALIDADO":"w","CREDENCIAL_EXPIRADA":"e"};
-  return `<span class="tag ${map[st]||""}">${esc(st||"—")}</span>`;
-}
-function renderGoogle(){
-  const el=document.getElementById("tab-google");
-  const g=state.google||{counts:{},services:[],logs:[]}; const c=g.counts||{};
-  const cards=(g.services||[]).map(svc=>{
-    const fields=(svc.fields||[]).map(f=>{
-      const val=(svc.values&&svc.values[f.key]!=null)?svc.values[f.key]:"";
-      const id=`gf-${svc.service_name}-${f.key}`;
-      let input="";
-      if(f.kind==="bool"){
-        const chk=(String(val)==="1"||val===true||val==="True")?"checked":"";
-        input=`<label class="check"><input type="checkbox" id="${id}" ${chk}> ${esc(f.label)}</label>`;
-      } else if(f.kind==="select"){
-        const opts=(f.options||[]).map(o=>`<option value="${esc(o)}" ${String(val)===String(o)?"selected":""}>${esc(o)}</option>`).join("");
-        input=`<label class="f">${esc(f.label)}${f.required?' *':''}<select id="${id}">${opts}</select></label>`;
-      } else if(f.kind==="json"||f.kind==="text"){
-        input=`<label class="f">${esc(f.label)}${f.required?' *':''}<textarea id="${id}" placeholder="${esc(f.example||f.help||"")}">${esc(typeof val==="string"?val:JSON.stringify(val||""))}</textarea></label>`;
-      } else if(f.kind==="private"){
-        const has=svc.private_present&&svc.private_present[f.key];
-        input=`<label class="f">${esc(f.label)}${f.required?' *':''}<input type="password" autocomplete="off" id="${id}" placeholder="${has?"valor salvo (oculto) — digite novo para substituir":"cole aqui"}"></label>`;
-      } else {
-        input=`<label class="f">${esc(f.label)}${f.required?' *':''}<input id="${id}" value="${esc(val)}" placeholder="${esc(f.example||"")}"></label>`;
-      }
-      const help=f.help?`<div class="small">${esc(f.help)}${f.example?` Exemplo: <span class="mono">${esc(f.example)}</span>`:""}</div>`:"";
-      return `<div>${input}${help}</div>`;
-    }).join("");
-    const searchText=[svc.integration_name,svc.service_name,svc.description,svc.status,svc.public_identifier||"",(svc.fields||[]).map(x=>x.label).join(" ")].join(" ").toLowerCase();
-    return `<div class="card gcard" data-search="${esc(searchText)}">
-      <div class="prov-head"><div><h3>${esc(svc.integration_name)} ${googleStatusTag(svc.status)}</h3>
-        <div class="small">${esc(svc.description)} ${svc.docs_url?`· <a href="${esc(svc.docs_url)}" target="_blank" rel="noopener noreferrer">Documentação</a>`:""}</div></div>
-        <div class="row"><label class="check"><input type="checkbox" ${svc.enabled?"checked":""} onchange="googleToggle('${esc(svc.service_name)}', this.checked)"> ativo</label></div></div>
-      <div class="form-grid" style="margin-top:10px">${fields}</div>
-      <div class="row" style="margin-top:10px">
-        <button class="btn sm" onclick="googleSave('${esc(svc.service_name)}')">Salvar</button>
-        <button class="btn sm sec" onclick="googleValidate('${esc(svc.service_name)}')">Validar</button>
-        <button class="btn sm sec" onclick="googleRevoke('${esc(svc.service_name)}')">Revogar credenciais privadas</button>
-      </div>
-    </div>`;
-  }).join("");
-  const logs=(g.logs||[]).map(l=>`<tr data-search="${esc([l.service_name,l.event_type,l.message,l.status,l.created_at].join(" ").toLowerCase())}"><td class="small">${fmtDate(l.created_at)}</td><td>${esc(l.service_name||"—")}</td><td>${esc(l.event_type)}</td><td class="small">${esc(l.message)}</td></tr>`).join("");
-  el.innerHTML=`
-    <div class="row between" style="margin-bottom:10px"><h2 class="sec" style="margin:0">Configurações Google</h2>
-      <div class="row"><button class="btn sec" onclick="googleExport()">Exportar configuração pública</button><label class="btn sec" style="cursor:pointer;margin:0">Importar configuração<input type="file" accept=".json" style="display:none" onchange="googleImportFile(this)"></label></div></div>
-    <div class="hint">Cadastre identificadores e credenciais de cada serviço Google. Campos privados (secret keys, chave da conta de serviço, refresh token) ficam cifrados por DPAPI neste computador e nunca são exibidos depois de salvos nem incluídos na configuração pública do site. O status <strong>ATIVO</strong> só aparece após salvar/validar os campos obrigatórios e marcar o serviço como ativo. Não invente IDs; use os códigos reais das contas Google.</div>
-    <div class="grid">
-      <div class="card"><div class="lbl">Integrações</div><div class="num">${c.total||0}</div></div>
-      <div class="card"><div class="lbl">Ativas</div><div class="num">${c.ativos||0}</div></div>
-      <div class="card"><div class="lbl">Configuradas</div><div class="num">${c.configurados||0}</div></div>
-      <div class="card"><div class="lbl">Pendentes</div><div class="num">${c.pendentes||0}</div></div>
-      <div class="card"><div class="lbl">Com erro</div><div class="num">${c.erro||0}</div></div>
-    </div>
-    <div class="toolbar"><input id="google-search" class="searchbox" placeholder="Filtrar serviços Google (nome, descrição, status, identificador...)" value="${esc(state.googleSearch)}" oninput="state.googleSearch=this.value; filterGoogleCards()"><span class="small" id="google-count"></span></div>
-    <div class="providers-wrap"><div class="providers" id="google-list">${cards}</div></div>
-    <h2 class="sec">Histórico de alterações e validações</h2>
-    <div class="toolbar"><input id="google-log-search" class="searchbox" placeholder="Filtrar histórico (serviço, evento, mensagem, status, data)..." value="${esc(state.googleLogSearch)}" oninput="state.googleLogSearch=this.value; filterGoogleLogs()"><span class="small" id="google-log-count"></span></div>
-    <div class="table-scroll"><table class="tbl"><thead><tr><th>Data</th><th>Serviço</th><th>Evento</th><th>Mensagem</th></tr></thead><tbody id="google-logs">${logs||'<tr><td colspan="4" class="small">Nenhum evento ainda.</td></tr>'}</tbody></table></div>`;
-  filterGoogleCards(); filterGoogleLogs();
-}
-function filterGoogleCards(){
-  const q=state.googleSearch||"";
-  const cards=document.querySelectorAll("#google-list .gcard"); let vis=0;
-  cards.forEach(c=>{const ok=matchText((c.getAttribute("data-search")||"")+" "+(c.textContent||"").toLowerCase(), q); c.style.display=ok?"":"none"; if(ok) vis++;});
-  const el=document.getElementById("google-count"); if(el) el.textContent=vis+" de "+cards.length+" serviço(s) — exibe até 5 com rolagem.";
-}
-function filterGoogleLogs(){
-  const q=state.googleLogSearch||"";
-  const rows=document.querySelectorAll("#google-logs tr[data-search]"); let vis=0;
-  rows.forEach(r=>{const ok=matchText(r.getAttribute("data-search")||"", q); r.style.display=ok?"":"none"; if(ok) vis++;});
-  const el=document.getElementById("google-log-count"); if(el) el.textContent=rows.length?((q?vis+" de ":"")+rows.length+" evento(s)."):"";
-}
-async function googleSave(name){
-  const svc=(state.google.services||[]).find(s=>s.service_name===name); if(!svc) return;
-  const body={};
-  for(const f of svc.fields){
-    const el=document.getElementById(`gf-${name}-${f.key}`); if(!el) continue;
-    if(f.kind==="bool") body[f.key]=el.checked?1:0;
-    else if(f.kind==="private"){ if(el.value) body[f.key]=el.value; }
-    else body[f.key]=el.value;
-  }
-  try{
-    const r=await api("PUT","/api/google/service/"+encodeURIComponent(name),body);
-    if(r.errors&&r.errors.length) toast("Salvo com erros: "+r.errors.join("; "),"err"); else toast("Configuração Google salva","ok");
-    state.google=await api("GET","/api/google/dashboard"); renderGoogle();
-  }catch(e){}
-}
-async function googleValidate(name){
-  try{const r=await api("POST","/api/google/service/"+encodeURIComponent(name)+"/validate",{});
-    const errs=(r.errors||[]);
-    toast(errs.length?("Validação: "+errs.join("; ")):("Validação: "+r.status), errs.length?"err":"ok");
-    state.google=await api("GET","/api/google/dashboard"); renderGoogle();
-  }catch(e){}
-}
-async function googleToggle(name, enabled){
-  try{await api("POST","/api/google/service/"+encodeURIComponent(name)+"/toggle",{enabled}); await loadGoogle();}catch(e){await loadGoogle();}
-}
-async function googleRevoke(name){
-  if(!confirm("Remover as credenciais privadas salvas deste serviço Google?")) return;
-  try{await api("POST","/api/google/service/"+encodeURIComponent(name)+"/revoke",{}); toast("Credenciais removidas","ok"); await loadGoogle();}catch(e){}
-}
-async function googleExport(){
-  try{const r=await fetch(API_BASE+"/api/google/export",{cache:"no-store"}); const blob=await r.blob(); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="google-config-public.json"; a.click(); toast("Configuração pública exportada (sem segredos)","ok");}catch(e){toast("Falha ao exportar","err");}
-}
-async function googleImportFile(input){
-  try{const f=input.files[0]; if(!f) return; const txt=await f.text(); const data=JSON.parse(txt); const r=await api("POST","/api/google/import",data); toast("Importado: "+((r.imported||[]).join(", ")||"nada"), r.ok?"ok":"err"); await loadGoogle();}catch(e){toast("Arquivo JSON inválido","err");} finally { input.value=""; }
-}
 
 // ---------------- SETTINGS
 async function loadSettings(){
