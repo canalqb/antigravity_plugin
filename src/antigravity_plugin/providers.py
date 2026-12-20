@@ -128,6 +128,9 @@ def classify_error(status: int | None, body_text: str = "") -> tuple[str, str]:
     low = (body_text or "").lower()
     quota_words = ("quota", "credit", "insufficient", "balance", "budget", "cota", "saldo")
     if status == 400:
+        if ("not supported by any provider" in low or "model_not_supported" in low or
+                "is not supported by any provider you have enabled" in low):
+            return STATE_MODEL_UNAVAILABLE, "Modelo nao suportado pelos provedores habilitados no fornecedor"
         degraded_words = ("degraded", "function cannot be invoked", "model is not available",
                           "temporarily unavailable", "temporarily not available")
         if any(w in low for w in degraded_words):
@@ -138,6 +141,9 @@ def classify_error(status: int | None, body_text: str = "") -> tuple[str, str]:
     if status == 402:
         return STATE_NO_CREDITS, "Sem creditos/saldo (HTTP 402)"
     if status == 403:
+        if "management key" in low:
+            return STATE_MODEL_NO_ACCESS, ("Management key do OpenRouter nao serve para inferencia; "
+                                           "crie uma API key comum em openrouter.ai/settings/keys")
         if any(w in low for w in quota_words):
             return STATE_QUOTA, "Cota/credito insuficiente (HTTP 403)"
         return STATE_MODEL_NO_ACCESS, "Acesso negado ao modelo/recurso (HTTP 403)"
@@ -707,7 +713,7 @@ def fetch_provider_models(provider: dict, secret: str | None) -> list[dict]:
     status, payload, _ = http_request("GET", url, headers=headers, timeout=timeout)
     if provider["id"] == "ollama":
         return _parse_ollama_models(payload)
-    if provider["id"] == "huggingface":
+    if provider["id"] == "huggingface" and isinstance(payload, list):
         return _parse_hf_models(payload)
     return _parse_openai_models(payload)
 

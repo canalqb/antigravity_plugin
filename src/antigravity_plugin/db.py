@@ -242,7 +242,7 @@ BUILTIN_PROVIDERS = [
         "name": "Hugging Face",
         "provider_type": "cloud",
         "base_url": "https://router.huggingface.co/v1",
-        "models_url": "https://huggingface.co/api/models?limit=100&sort=downloads&filter=text-generation",
+        "models_url": "https://router.huggingface.co/v1/models",
         "auth_type": "bearer",
         "api_format": "openai",
         "docs_url": "https://huggingface.co/docs/inference-providers/index",

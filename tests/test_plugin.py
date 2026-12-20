@@ -117,6 +117,13 @@ class ProviderCredentialTests(PluginTestBase):
         state, msg = providers.classify_error(400, body)
         self.assertEqual(state, providers.STATE_MODEL_UNAVAILABLE)
         self.assertIn("indispon", msg.lower())
+        state, msg = providers.classify_error(400, '{"error":{"message":"The requested model \'x/y\' is not supported by any provider you have enabled.","code":"model_not_supported"}}')
+        self.assertEqual(state, providers.STATE_MODEL_UNAVAILABLE)
+        self.assertIn("suportado", msg.lower())
+        state, msg = providers.classify_error(403, '{"error":{"message":"Management key does not have permission for this request","code":403}}')
+        self.assertEqual(state, providers.STATE_MODEL_NO_ACCESS)
+        self.assertIn("management key", msg.lower())
+        self.assertIn("api key", msg.lower())
 
     def test_degraded_model_does_not_poison_credentials_or_retry_tokens(self):
         from antigravity_plugin import providers, routing
