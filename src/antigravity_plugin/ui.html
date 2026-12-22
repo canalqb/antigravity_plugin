@@ -20,7 +20,7 @@ header.top .spacer{flex:1}
 .pill.ok{background:#e9f7ee;color:var(--verde-esc)}
 .pill.err{background:#fdecea;color:var(--erro)}
 .pill.warn{background:#fff8e1;color:#8a6d00}
-nav.tabs{display:flex;gap:4px;padding:10px max(20px, calc((100% - 1280px)/2 + 20px)) 0;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--borda)}
+nav.tabs{display:flex;gap:4px;padding:10px max(20px, calc((100% - 1280px)/2 + 20px)) 0;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--borda);position:sticky;top:var(--top-h,59px);z-index:19;box-shadow:0 2px 6px rgba(0,0,0,.04)}
 nav.tabs button{border:1px solid transparent;border-bottom:none;background:transparent;padding:9px 14px;border-radius:8px 8px 0 0;cursor:pointer;font-weight:600;color:var(--texto2);font-size:13px}
 nav.tabs button.active{background:var(--fundo);border-color:var(--borda);color:var(--verde-esc)}
 main{padding:18px 20px 50px;max-width:1280px;margin:0 auto}
@@ -68,9 +68,32 @@ table.tbl tr:last-child td{border-bottom:none}
 .modal .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 .check{display:flex;align-items:center;gap:6px;font-size:13px}
-#toast{position:fixed;right:16px;bottom:16px;z-index:200;display:flex;flex-direction:column;gap:8px;max-width:420px}
-#toast div{background:#222;color:#fff;padding:10px 14px;border-radius:8px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
-#toast div.ok{background:var(--verde-esc)} #toast div.err{background:var(--erro)}
+#toast{position:fixed;right:18px;bottom:18px;z-index:220;display:flex;flex-direction:column;gap:8px;max-width:420px;pointer-events:none}
+#toast .toast-item{pointer-events:auto;display:flex;align-items:flex-start;gap:10px;background:#1f2924;color:#fff;padding:11px 14px;border-radius:10px;font-size:13px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,.22);border-left:4px solid var(--info);animation:toastIn .18s ease-out;cursor:pointer}
+#toast .toast-item.ok{background:#184d27;border-left-color:#52d672}
+#toast .toast-item.err{background:#7f1d1d;border-left-color:#f87171}
+#toast .toast-item.warn{background:#5c4400;border-left-color:var(--aviso)}
+#toast .toast-msg{flex:1;word-break:break-word}
+#toast .toast-close{opacity:.75;font-weight:700;font-size:15px;line-height:1;padding:0 2px}
+#toast .toast-close:hover{opacity:1}
+@keyframes toastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.dialog-bg{position:fixed;inset:0;background:rgba(15,23,20,.38);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;z-index:160;padding:20px}
+.dialog-bg.open{display:flex}
+.dialog-box{background:#fff;border:1px solid var(--borda);border-radius:14px;max-width:440px;width:100%;padding:20px 22px;box-shadow:0 18px 48px rgba(15,23,20,.22);animation:dlgIn .16s ease-out}
+.dialog-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.dialog-ico{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;flex-shrink:0;background:#e9f7ee;color:var(--verde-esc)}
+.dialog-ico.danger{background:#fdecea;color:var(--erro)}
+.dialog-ico.warn{background:#fff8e1;color:#8a6d00}
+.dialog-title{margin:0;font-size:16px;color:var(--texto)}
+.dialog-msg{margin:0 0 14px;font-size:13.5px;line-height:1.55;color:var(--texto2)}
+.dialog-field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.dialog-field label{font-size:12px;font-weight:600;color:var(--texto2)}
+.dialog-input-row{display:flex;gap:6px;align-items:center}
+.dialog-input-row input{flex:1;padding:9px 11px;border-radius:8px;border:1px solid var(--borda);font-size:13.5px;transition:border-color .15s,box-shadow .15s}
+.dialog-input-row input:focus{outline:none;border-color:var(--verde);box-shadow:0 0 0 3px rgba(40,167,69,.14)}
+.dialog-hint{font-size:12px;color:var(--texto2);line-height:1.45}
+.dialog-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
+@keyframes dlgIn{from{opacity:0;transform:scale(.96) translateY(6px)}to{opacity:1;transform:scale(1) translateY(0)}}
 .hidden{display:none!important}
 .modal .page-content{line-height:1.65;color:var(--texto);font-size:14px}
 .modal .page-content h1{font-size:20px;color:var(--verde-esc);margin:0 0 6px}
@@ -86,7 +109,7 @@ body.cqb-ads-enabled .ad-horizontal .cqb-ad{min-height:100px}
 .cqb-ad{min-height:100px;border:1px dashed var(--borda);border-radius:10px;display:flex;align-items:center;justify-content:center;background:#fafcfb;color:#8a9490;font-size:12px;text-align:center;padding:8px}
 .cqb-ad .ad-label{font-weight:600;letter-spacing:.4px;text-transform:uppercase;font-size:11px}
 @media(min-width:1700px){
-  body.cqb-ads-enabled .ad-rail{display:block;position:fixed;top:112px;width:160px;z-index:10}
+  body.cqb-ads-enabled .ad-rail{display:block;position:fixed;top:calc(var(--top-h,59px) + var(--tabs-h,45px) + 12px);width:160px;z-index:10}
   body.cqb-ads-enabled .ad-rail-left{left:max(10px, calc((100% - 1280px)/2 - 180px))}
   body.cqb-ads-enabled .ad-rail-right{right:max(10px, calc((100% - 1280px)/2 - 180px))}
   body.cqb-ads-enabled .ad-rail .cqb-ad{min-height:600px}
@@ -113,6 +136,7 @@ a.btn{display:inline-block;text-decoration:none}
 .providers-wrap{max-height:1150px;overflow-y:auto;padding-right:4px}
 .cred-list{max-height:430px;overflow-y:auto;margin-top:8px;padding-right:4px}
 .hint{background:#e9f7ee;border-left:4px solid var(--verde);padding:10px 12px;border-radius:8px;color:var(--texto2);font-size:13px;margin-bottom:12px;line-height:1.55}
+.hint.warn{background:#fff8e1;border-left-color:var(--aviso);color:#6b5300}
 .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .searchbox{flex:1;min-width:220px}
 .notif{border-left:4px solid var(--info);background:#fff;border-radius:8px;padding:10px 12px;margin-bottom:8px;border-top:1px solid var(--borda);border-right:1px solid var(--borda);border-bottom:1px solid var(--borda)}
@@ -140,6 +164,7 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
   <button data-tab="overview" class="active">Visão geral</button>
   <button data-tab="providers">Fornecedores</button>
   <button data-tab="models">Modelos</button>
+  <button data-tab="antigravity">Modelos no Antigravity</button>
   <button data-tab="preferred">Meu modelo preferido</button>
   <button data-tab="notifications">Notificações</button>
   <button data-tab="settings">Configurações</button>
@@ -150,6 +175,7 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
   <section class="tab active" id="tab-overview"></section>
   <section class="tab" id="tab-providers"></section>
   <section class="tab" id="tab-models"></section>
+  <section class="tab" id="tab-antigravity"></section>
   <section class="tab" id="tab-preferred"></section>
   <section class="tab" id="tab-notifications"></section>
   <section class="tab" id="tab-settings"></section>
@@ -157,15 +183,105 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
   <footer class="foot">Antigravity plugin canalqb · CanalQb · <a href="https://canalqb.com.br" target="_blank" rel="noopener noreferrer">canalqb.com.br</a> · <a href="sobre.html" onclick="openFooterPage('sobre');return false;">Sobre</a> · <a href="privacidade.html" onclick="openFooterPage('privacidade');return false;">Privacidade</a> · <a href="cookies.html" onclick="openFooterPage('cookies');return false;">Cookies</a> · <a href="termos.html" onclick="openFooterPage('termos');return false;">Termos</a> · <a href="contato.html" onclick="openFooterPage('contato');return false;">Contato</a></footer>
 </main>
 <div class="modal-bg" id="modal-bg"><div class="modal" id="modal"></div></div>
+<div class="dialog-bg" id="dialog-bg" role="dialog" aria-modal="true"><div class="dialog-box" id="dialog-box"></div></div>
 <div id="onboarding"></div>
-<div id="toast"></div>
+<div id="toast" aria-live="polite"></div>
 <script>
 "use strict";
 const LOCAL_HOST = (location.hostname === "127.0.0.1" || location.hostname === "localhost") && location.protocol !== "file:";
 const API_BASE = LOCAL_HOST ? "" : (localStorage.getItem("apc_api_base") || "http://127.0.0.1:50998");
-const state = {status:null, providers:[], models:[], prefs:{preferences:[], task_types:[]}, notifications:[], settings:{}, about:null, probe:null, creds:{}, provSearch:"", notifSearch:"", prefSearch:"", filters:{q:"",provider:"",capability:"",status:"",local:"",active:""}};
+const state = {status:null, providers:[], models:[], agModels:null, agSelectedSearch:"", agAddSearch:"", agAddProvider:"", agOnlyFree:true, agOnlyWithCred:true, prefs:{preferences:[], task_types:[]}, notifications:[], settings:{}, about:null, probe:null, creds:{}, provSearch:"", notifSearch:"", prefSearch:"", filters:{q:"",provider:"",capability:"",status:"",local:"",active:""}};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function toast(msg, kind){const d=document.createElement("div"); d.className=kind||""; d.textContent=msg; document.getElementById("toast").appendChild(d); setTimeout(()=>d.remove(), 4200);}
+function toast(msg, kind){
+  const d=document.createElement("div");
+  d.className="toast-item"+(kind?(" "+kind):"");
+  d.title="Clique para fechar";
+  const span=document.createElement("span"); span.className="toast-msg"; span.textContent=msg;
+  const close=document.createElement("span"); close.className="toast-close"; close.textContent="×";
+  d.appendChild(span); d.appendChild(close);
+  const remove=()=>{if(d.parentNode) d.remove();};
+  d.onclick=remove;
+  document.getElementById("toast").appendChild(d);
+  setTimeout(remove, kind==="err"?8000:4500);
+}
+let _dialogResolver=null;
+function closeDialog(val){
+  const bg=document.getElementById("dialog-bg");
+  if(bg) bg.classList.remove("open");
+  const fn=_dialogResolver; _dialogResolver=null;
+  if(fn) fn(val);
+}
+function uiConfirm(opts){
+  const o=typeof opts==="string"?{message:opts}:(opts||{});
+  const tone=o.danger?"danger":(o.warn?"warn":"");
+  const ico=o.danger?"!":(o.warn?"!":"?");
+  const btnCls=o.danger?"btn danger":(o.warn?"btn warn":"btn");
+  return new Promise(resolve=>{
+    if(_dialogResolver) closeDialog(false);
+    _dialogResolver=resolve;
+    document.getElementById("dialog-box").innerHTML=`
+      <div class="dialog-head">
+        <span class="dialog-ico ${tone}">${ico}</span>
+        <h3 class="dialog-title">${esc(o.title||"Confirmar ação")}</h3>
+      </div>
+      <p class="dialog-msg">${esc(o.message||"")}</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn sec" id="dlg-cancel">${esc(o.cancelText||"Cancelar")}</button>
+        <button type="button" class="${btnCls}" id="dlg-ok">${esc(o.confirmText||"Confirmar")}</button>
+      </div>`;
+    document.getElementById("dlg-cancel").onclick=()=>closeDialog(false);
+    document.getElementById("dlg-ok").onclick=()=>closeDialog(true);
+    document.getElementById("dialog-bg").classList.add("open");
+    setTimeout(()=>{const b=document.getElementById(o.danger?"dlg-cancel":"dlg-ok"); if(b) b.focus();}, 20);
+  });
+}
+function uiPrompt(opts){
+  const o=typeof opts==="string"?{message:opts}:(opts||{});
+  const isPwd=(o.inputType||"text")==="password";
+  return new Promise(resolve=>{
+    if(_dialogResolver) closeDialog(null);
+    _dialogResolver=resolve;
+    document.getElementById("dialog-box").innerHTML=`
+      <div class="dialog-head">
+        <span class="dialog-ico">✎</span>
+        <h3 class="dialog-title">${esc(o.title||"Informar valor")}</h3>
+      </div>
+      ${o.message?`<p class="dialog-msg">${esc(o.message)}</p>`:""}
+      <div class="dialog-field">
+        ${o.label?`<label for="dlg-input">${esc(o.label)}</label>`:""}
+        <div class="dialog-input-row">
+          <input id="dlg-input" type="${esc(o.inputType||"text")}" value="${esc(o.value||"")}" placeholder="${esc(o.placeholder||"")}" autocomplete="off">
+          ${isPwd?'<button type="button" class="btn sm sec" id="dlg-toggle">Mostrar</button>':''}
+        </div>
+        ${o.hint?`<div class="dialog-hint">${esc(o.hint)}</div>`:""}
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn sec" id="dlg-cancel">${esc(o.cancelText||"Cancelar")}</button>
+        <button type="button" class="btn" id="dlg-ok">${esc(o.confirmText||"Salvar")}</button>
+      </div>`;
+    const inp=document.getElementById("dlg-input");
+    const submit=()=>{
+      const val=(inp.value||"").trim();
+      if(o.required && !val){ toast(o.emptyMessage||"Preencha o campo antes de continuar","warn"); inp.focus(); return; }
+      closeDialog(val);
+    };
+    if(isPwd){
+      const tgl=document.getElementById("dlg-toggle");
+      if(tgl) tgl.onclick=()=>{ const show=inp.type==="password"; inp.type=show?"text":"password"; tgl.textContent=show?"Ocultar":"Mostrar"; inp.focus(); };
+    }
+    document.getElementById("dlg-cancel").onclick=()=>closeDialog(null);
+    document.getElementById("dlg-ok").onclick=submit;
+    inp.addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); submit(); } });
+    document.getElementById("dialog-bg").classList.add("open");
+    setTimeout(()=>{inp.focus(); inp.select();}, 20);
+  });
+}
+function syncStickyOffsets(){
+  const top=document.querySelector("header.top");
+  const tabs=document.getElementById("tabs");
+  if(top){ document.documentElement.style.setProperty("--top-h", Math.round(top.getBoundingClientRect().height)+"px"); }
+  if(tabs){ document.documentElement.style.setProperty("--tabs-h", Math.round(tabs.getBoundingClientRect().height)+"px"); }
+}
 async function api(method, path, body){
   const opt={method, headers:{}};
   if(body!==undefined){opt.headers["Content-Type"]="application/json"; opt.body=JSON.stringify(body);}
@@ -213,6 +329,7 @@ function renderHeader(){
     else { og.textContent="origem: "+location.hostname+" (web)"; og.className="pill ok"; og.title="HTML/JS vindos do GitHub via Cloudflare Pages; os dados são lidos da API local 127.0.0.1:50998."; }
   }
   renderTrayBanner();
+  syncStickyOffsets();
 }
 function renderTrayBanner(){
   const el=document.getElementById("tray-banner"); const s=state.status;
@@ -279,10 +396,25 @@ async function syncAllNow(){
 }
 
 // ---------------- PROVIDERS
-async function loadProviders(){
-  state.providers=await api("GET","/api/providers");
-  for(const p of state.providers){ try{state.creds[p.id]=await api("GET","/api/providers/"+encodeURIComponent(p.id)+"/credentials");}catch(e){state.creds[p.id]=[];} }
+async function loadProviders(scrollTop){
+  const [provs, allCreds] = await Promise.all([
+    api("GET","/api/providers"),
+    fetch(API_BASE+"/api/credentials").then(r=>r.ok?r.json():null).catch(()=>null),
+  ]);
+  state.providers=provs;
+  if(Array.isArray(allCreds)){
+    const grouped={};
+    for(const p of state.providers) grouped[p.id]=[];
+    for(const c of allCreds){ if(!grouped[c.provider_id]) grouped[c.provider_id]=[]; grouped[c.provider_id].push(c); }
+    state.creds=grouped;
+  } else {
+    for(const p of state.providers){ try{state.creds[p.id]=await api("GET","/api/providers/"+encodeURIComponent(p.id)+"/credentials");}catch(e){state.creds[p.id]=[];} }
+  }
   renderProviders();
+  if(scrollTop){
+    const wrap=document.querySelector(".providers-wrap");
+    if(wrap) wrap.scrollTop=0;
+  }
 }
 function providerSearchText(p){
   const creds=state.creds[p.id]||[];
@@ -369,7 +501,7 @@ function openProviderEditModal(pid){
       <label class="f">Endpoint de modelos<input id="pe-models" value="${esc(p.models_url||"")}" placeholder="https://api.exemplo.com/v1/models"></label>
       <label class="f">Autenticação<select id="pe-auth">${authOpts}</select></label>
       <label class="f">Header da chave<input id="pe-header" value="${esc(p.auth_header||"Authorization")}"></label>
-      <label class="f">Prefixo<textarea hidden></textarea><input id="pe-prefix" value="${esc(p.auth_prefix||"")}" placeholder="Bearer "></label>
+      <label class="f">Prefixo<input id="pe-prefix" value="${esc(p.auth_prefix||"")}" placeholder="Bearer "></label>
       <label class="f">Formato da API<select id="pe-format">${fmtOpts}</select></label>
       <label class="f">Documentação<input id="pe-docs" value="${esc(p.docs_url||"")}"></label>
       <label class="f">Link para obter o token<input id="pe-token-url" value="${esc(p.token_url||"")}" placeholder="https://.../api-keys"></label>
@@ -385,18 +517,25 @@ function openProviderEditModal(pid){
 async function saveProviderEdit(pid){
   try{
     const body={name:document.getElementById("pe-name").value, provider_type:document.getElementById("pe-type").value, base_url:document.getElementById("pe-base").value.trim(), models_url:document.getElementById("pe-models").value.trim(), auth_type:document.getElementById("pe-auth").value, auth_header:document.getElementById("pe-header").value, auth_prefix:document.getElementById("pe-prefix").value, api_format:document.getElementById("pe-format").value, docs_url:document.getElementById("pe-docs").value, token_url:document.getElementById("pe-token-url").value.trim(), notes:document.getElementById("pe-notes").value, enabled:document.getElementById("pe-enabled").checked, sync_enabled:document.getElementById("pe-sync").checked};
-    await api("PATCH","/api/providers/"+encodeURIComponent(pid),body); closeModal(); toast("Fornecedor atualizado","ok"); await loadProviders();
+    await api("PATCH","/api/providers/"+encodeURIComponent(pid),body); closeModal(); toast("Fornecedor atualizado","ok"); await loadProviders(true);
   }catch(e){}
 }
 async function toggleProvider(id, enabled){
-  try{await api("PATCH","/api/providers/"+encodeURIComponent(id),{enabled:!!enabled}); toast("Fornecedor atualizado","ok"); await loadProviders();}catch(e){await loadProviders();}
+  try{await api("PATCH","/api/providers/"+encodeURIComponent(id),{enabled:!!enabled}); toast("Fornecedor atualizado","ok"); await loadProviders(true);}catch(e){await loadProviders();}
 }
 async function deleteProvider(id){
-  if(!confirm("Excluir este fornecedor Custom e seus modelos/tokens?")) return;
-  try{await api("DELETE","/api/providers/"+encodeURIComponent(id)); toast("Fornecedor excluído","ok"); await loadProviders();}catch(e){}
+  const p=state.providers.find(x=>x.id===id);
+  const ok=await uiConfirm({
+    title:"Excluir fornecedor Custom",
+    message:"Tem certeza que deseja excluir "+(p?('"'+p.name+'"'):"este fornecedor")+" e todos os seus modelos e tokens cadastrados?",
+    confirmText:"Excluir fornecedor",
+    danger:true,
+  });
+  if(!ok) return;
+  try{await api("DELETE","/api/providers/"+encodeURIComponent(id)); toast("Fornecedor excluído","ok"); await loadProviders(true);}catch(e){}
 }
 async function syncProvider(id){
-  try{toast("Sincronizando..."); const r=await api("POST","/api/providers/"+encodeURIComponent(id)+"/sync",{}); toast((r.provider_name||id)+": +"+r.added+" novos, "+r.updated+" atualizados, "+r.unavailable+" indisponíveis ("+r.status+")", r.status==="ok"?"ok":"err"); await loadProviders(); await refreshAll();}catch(e){}
+  try{toast("Sincronizando..."); const r=await api("POST","/api/providers/"+encodeURIComponent(id)+"/sync",{}); toast((r.provider_name||id)+": +"+r.added+" novos, "+r.updated+" atualizados, "+r.unavailable+" indisponíveis ("+r.status+")", r.status==="ok"?"ok":"err"); await loadProviders(true); await refreshAll();}catch(e){}
 }
 function openProviderModal(){
   document.getElementById("modal").innerHTML=`<h2>Novo fornecedor Custom</h2>
@@ -414,18 +553,20 @@ function openProviderModal(){
 async function createProvider(){
   try{
     const body={name:document.getElementById("np-name").value, id:document.getElementById("np-id").value, base_url:document.getElementById("np-base").value, models_url:document.getElementById("np-models").value||undefined, auth_type:document.getElementById("np-auth").value, api_format:document.getElementById("np-format").value, provider_type:"custom", sync_enabled:true};
-    await api("POST","/api/providers",body); closeModal(); toast("Fornecedor criado","ok"); await loadProviders();
+    await api("POST","/api/providers",body); closeModal(); toast("Fornecedor criado","ok"); await loadProviders(true);
   }catch(e){}
 }
 function openCredModal(pid){
   const p=state.providers.find(x=>x.id===pid)||{};
+  const creds=state.creds[pid]||[];
+  const nextPrio=creds.length ? Math.max(...creds.map(c=>Number(c.priority)||0)) + 1 : 1;
   document.getElementById("modal").innerHTML=`<h2>Adicionar token — ${esc(p.name||pid)}</h2>
-    <div class="small" style="margin-bottom:8px">O token cadastrado alimenta automaticamente todos os modelos deste fornecedor. Depois de salvo, só a máscara é exibida.</div>
+    <div class="small" style="margin-bottom:8px">O token cadastrado alimenta automaticamente todos os modelos deste fornecedor. A prioridade é atribuída automaticamente na ordem de cadastro (#${nextPrio}); se um token atingir cota/saldo, o modelo alterna automaticamente para o próximo token. Depois de salvo, só a máscara é exibida.</div>
     ${p.token_url?`<div class="hint">Onde obter o token: <a href="${esc(p.token_url)}" target="_blank" rel="noopener noreferrer">${esc(p.token_url)}</a></div>`:'<div class="hint">Não sabe onde pegar o token? Use <strong>Editar fornecedor</strong> para cadastrar o link de obtenção.</div>'}
     <div class="form-grid">
-      <label class="f">Apelido<input id="cm-label" placeholder="principal"></label>
+      <label class="f">Apelido<input id="cm-label" placeholder="Token ${creds.length+1}"></label>
       <label class="f">Token / API key *<input id="cm-token" type="password" autocomplete="off" placeholder="cole aqui"></label>
-      <label class="f">Prioridade (menor = preferido)<input id="cm-prio" type="number" value="10" min="1" max="99"></label>
+      <label class="f">Prioridade (automática)<input id="cm-prio" type="number" value="${nextPrio}" readonly title="Definida automaticamente na ordem em que os tokens são cadastrados"></label>
       <label class="check" style="align-self:end"><input id="cm-validate" type="checkbox" checked> Validar ao salvar</label>
     </div>
     <div class="actions"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" onclick="addCred('${esc(pid)}')">Validar e salvar</button></div>`;
@@ -433,27 +574,58 @@ function openCredModal(pid){
 }
 async function addCred(pid){
   try{
-    const body={label:document.getElementById("cm-label").value, token:document.getElementById("cm-token").value, priority:parseInt(document.getElementById("cm-prio").value||"10"), validate:document.getElementById("cm-validate").checked};
+    const body={label:document.getElementById("cm-label").value, token:document.getElementById("cm-token").value, validate:document.getElementById("cm-validate").checked};
     if(!body.token.trim()){toast("Informe o token","err");return;}
     const r=await api("POST","/api/providers/"+encodeURIComponent(pid)+"/credentials",body);
     closeModal();
     const v=r.validation;
-    toast("Token salvo"+(v?(" — "+v.status+": "+v.message):""), (v&&v.status==="valid")?"ok":"err");
-    await loadProviders();
+    const dup=r.credential&&r.credential.duplicates_removed>0?" · duplicidade removida":"";
+    toast("Token salvo (prioridade #"+(r.credential?r.credential.priority:"auto")+dup+")"+(v?(" — "+v.status+": "+v.message):""), (!v || v.status==="valid")?"ok":"err");
+    await loadProviders(true);
   }catch(e){}
 }
 async function validateCred(cid, pid){
   try{const v=await api("POST","/api/credentials/"+encodeURIComponent(cid)+"/validate",{}); toast("Validação: "+v.status+" — "+v.message, v.status==="valid"?"ok":"err"); await loadProviders();}catch(e){}
 }
-async function toggleCred(cid, enabled, pid){try{await api("PATCH","/api/credentials/"+encodeURIComponent(cid),{enabled:!!enabled}); await loadProviders();}catch(e){}}
+async function toggleCred(cid, enabled, pid){try{await api("PATCH","/api/credentials/"+encodeURIComponent(cid),{enabled:!!enabled}); await loadProviders(true);}catch(e){}}
 async function replaceCred(cid, pid){
-  const tok=prompt("Cole o novo token (substituir o atual):"); if(!tok) return;
-  try{await api("PATCH","/api/credentials/"+encodeURIComponent(cid),{token:tok}); toast("Token substituído","ok"); await loadProviders();}catch(e){}
+  const p=state.providers.find(x=>x.id===pid);
+  const tok=await uiPrompt({
+    title:"Trocar token"+(p?(" — "+p.name):""),
+    message:"Cole abaixo a nova chave de API para substituir o token atual.",
+    label:"Novo token / API key",
+    placeholder:"cole o novo token aqui",
+    inputType:"password",
+    confirmText:"Substituir e validar",
+    hint:"O novo token será validado automaticamente e eventual duplicidade no mesmo fornecedor será removida.",
+    required:true,
+    emptyMessage:"Informe o novo token para substituir",
+  });
+  if(!tok) return;
+  try{
+    const r=await api("PATCH","/api/credentials/"+encodeURIComponent(cid),{token:tok, validate:true});
+    const v=r && r.validation;
+    const dup=r && r.credential && r.credential.duplicates_removed>0?" (duplicidade removida)":"";
+    toast("Token substituído"+dup+(v?(" — "+v.status+": "+v.message):""), (!v || v.status==="valid")?"ok":"err");
+    await loadProviders(true);
+  }catch(e){}
 }
-async function deleteCred(cid, pid){ if(!confirm("Excluir este token?")) return; try{await api("DELETE","/api/credentials/"+encodeURIComponent(cid)); toast("Token excluído","ok"); await loadProviders();}catch(e){} }
+async function deleteCred(cid, pid){
+  const ok=await uiConfirm({
+    title:"Excluir token",
+    message:"Deseja remover este token do fornecedor? Os modelos deixarão de utilizá-lo.",
+    confirmText:"Excluir token",
+    danger:true,
+  });
+  if(!ok) return;
+  try{await api("DELETE","/api/credentials/"+encodeURIComponent(cid)); toast("Token excluído","ok"); await loadProviders(true);}catch(e){}
+}
 function openCustomModelModal(pid){ openAddModelModal(pid); }
-function openAddModelModal(pid){
-  if(!state.providers || !state.providers.length){ toast("Carregue a aba Fornecedores primeiro","err"); return; }
+async function openAddModelModal(pid){
+  if(!state.providers || !state.providers.length){
+    try{state.providers=await api("GET","/api/providers");}catch(e){toast("Não foi possível carregar os fornecedores","err"); return;}
+  }
+  if(!state.providers || !state.providers.length){ toast("Nenhum fornecedor cadastrado","err"); return; }
   const provOpts=(state.providers||[]).map(p=>`<option value="${esc(p.id)}" ${pid===p.id?"selected":""}>${esc(p.name)}${p.enabled?"":" (inativo)"}</option>`).join("");
   document.getElementById("modal").innerHTML=`<h2>Adicionar modelo customizado</h2>
     <div class="hint"><strong>Dica:</strong> informe o identificador exato do modelo no provedor (ex.: <span class="mono">nvidia/nemotron-3-ultra-550b-a55b</span>). O endpoint padrão é a URL base do fornecedor + <span class="mono">/chat/completions</span>. Depois de salvar, use <strong>Editar</strong> na lista de modelos para ajustar invoke_url, payload, headers, limites e demais campos avançados. Se o fornecedor ainda não existir, cadastre-o em <em>Fornecedores &rarr; + Novo fornecedor Custom</em> primeiro.</div>
@@ -514,9 +686,12 @@ function renderModels(){
   el.innerHTML=`
     <div class="row between" style="margin-bottom:8px">
       <h2 class="sec" style="margin:0">Pesquisa e filtros de modelos</h2>
-      <button class="btn" onclick="openAddModelModal()">+ Adicionar modelo customizado</button>
+      <div class="row">
+        <button class="btn sec" onclick="retestUnavailableNow()">Re-testar indisponíveis agora</button>
+        <button class="btn" onclick="openAddModelModal()">+ Adicionar modelo customizado</button>
+      </div>
     </div>
-    <div class="hint"><strong>Como adicionar um modelo customizado:</strong> clique em <strong>+ Adicionar modelo customizado</strong>, escolha o fornecedor (já cadastrado na aba Fornecedores), informe o identificador exato do modelo e salve. A lista exibe até 5 linhas por vez com barra de rolagem; a pesquisa filtra qualquer palavra de qualquer coluna conforme você digita.</div>
+    <div class="hint"><strong>Como adicionar um modelo customizado:</strong> clique em <strong>+ Adicionar modelo customizado</strong>, escolha o fornecedor (já cadastrado na aba Fornecedores), informe o identificador exato do modelo e salve. Modelos marcados como <em>indisponíveis</em> entram automaticamente no <strong>re-teste automático a cada 1 hora</strong> (ajustável em Configurações) e voltam a ficar disponíveis assim que se recuperarem.</div>
     <div class="card" style="margin-bottom:12px">
       <div class="row">
         <input id="f-q" class="searchbox" placeholder="Pesquisar em qualquer coluna: nome, id, fornecedor, capacidade, estado..." value="${esc(state.filters.q)}" oninput="state.filters.q=this.value; filterModels()">
@@ -546,9 +721,40 @@ function filterModels(){
 let _deb=null;
 function debounceLoadModels(){clearTimeout(_deb); _deb=setTimeout(loadModels,250);}
 async function toggleModel(id, enabled){try{await api("PATCH","/api/models/"+encodeURIComponent(id),{enabled:!!enabled}); await loadModels();}catch(e){await loadModels();}}
-async function deleteModel(id){if(!confirm("Excluir este modelo manual?"))return; try{await api("DELETE","/api/models/"+encodeURIComponent(id)); toast("Modelo excluído","ok"); await loadModels();}catch(e){}}
+async function deleteModel(id){
+  const ok=await uiConfirm({
+    title:"Excluir modelo manual",
+    message:"Deseja excluir permanentemente este modelo customizado?",
+    confirmText:"Excluir modelo",
+    danger:true,
+  });
+  if(!ok) return;
+  try{await api("DELETE","/api/models/"+encodeURIComponent(id)); toast("Modelo excluído","ok"); await loadModels();}catch(e){}
+}
 async function testModel(id){
-  try{toast("Testando modelo..."); const r=await api("POST","/api/models/"+encodeURIComponent(id)+"/test",{}); if(r.ok){toast("OK em "+r.latency_ms+" ms — "+(r.reply_excerpt||"").slice(0,80), "ok");}else{toast("Falhou: "+r.status+" — "+(r.message||""), "err");} await loadModels(); await refreshAll();}catch(e){}
+  try{
+    toast("Testando modelo...");
+    const r=await api("POST","/api/models/"+encodeURIComponent(id)+"/test",{});
+    if(r.ok){
+      const via=r.credential_rotated?(" via "+(r.credential_label||"próximo token")+" (failover de "+(r.rotated_from||"anterior")+")"):(r.credential_label?(" via "+r.credential_label):"");
+      toast("OK em "+r.latency_ms+" ms"+via+(r.reply_excerpt?(" — "+r.reply_excerpt.slice(0,80)):""), "ok");
+    } else {
+      const sched=r.auto_retest_scheduled?(" · re-teste automático a cada "+(r.auto_retest_interval_min||60)+" min"):"";
+      toast("Falhou: "+r.status+" — "+(r.message||"")+sched, "err");
+    }
+    await loadModels();
+    await refreshAll();
+  }catch(e){}
+}
+async function retestUnavailableNow(){
+  try{
+    toast("Re-testando modelos indisponíveis...");
+    const r=await api("POST","/api/models/retest-unavailable",{force:true});
+    if(!r.checked){ toast("Nenhum modelo indisponível elegível para re-teste."); }
+    else { toast("Re-teste concluído: "+r.recovered+" recuperado(s), "+r.still_unavailable+" ainda indisponível(is) de "+r.checked+" verificado(s).", r.recovered>0?"ok":"warn"); }
+    await loadModels();
+    await refreshAll();
+  }catch(e){}
 }
 async function openModelEdit(id){
   try{
@@ -571,7 +777,7 @@ async function openModelEdit(id){
       <div class="row" style="margin-top:8px"><label class="check"><input id="me-stream" type="checkbox" ${c.stream?"checked":""}> stream</label><label class="check"><input id="me-enabled" type="checkbox" ${c.enabled?"checked":""}> configuração ativa</label></div>
       <h3 style="margin-top:14px">Avançado (JSON)</h3>
       <div class="form-grid">
-        <label class="f">payload<input type="hidden"><textarea id="me-payload" placeholder='{"temperature":0.2}'>${J(c.payload)}</textarea></label>
+        <label class="f">payload<textarea id="me-payload" placeholder='{"temperature":0.2}'>${J(c.payload)}</textarea></label>
         <label class="f">headers<textarea id="me-headers" placeholder='{"X-Teste":"1"}'>${J(c.headers)}</textarea></label>
         <label class="f">token_limits<textarea id="me-limits" placeholder='{"max_input":0,"max_output":0}'>${J(c.token_limits)}</textarea></label>
         <label class="f">advanced_parameters<textarea id="me-adv" placeholder='{}'>${J(c.advanced_parameters)}</textarea></label>
@@ -597,7 +803,164 @@ async function saveModelEdit(id){
     closeModal(); toast("Configuração salva e aplicada ao plugin","ok"); await loadModels();
   }catch(e){if(e.message) toast(e.message,"err");}
 }
-async function resetModelConfig(id){ if(!confirm("Restaurar a configuração padrão deste modelo?"))return; try{await api("POST","/api/models/"+encodeURIComponent(id)+"/config/reset",{}); toast("Configuração restaurada","ok"); closeModal(); await loadModels();}catch(e){} }
+async function resetModelConfig(id){
+  const ok=await uiConfirm({
+    title:"Restaurar configuração padrão",
+    message:"Todas as personalizações de URL, timeout, headers e payload deste modelo voltarão aos valores padrão.",
+    confirmText:"Restaurar padrão",
+    warn:true,
+  });
+  if(!ok) return;
+  try{await api("POST","/api/models/"+encodeURIComponent(id)+"/config/reset",{}); toast("Configuração restaurada","ok"); closeModal(); await loadModels();}catch(e){}
+}
+
+// ---------------- MODELOS NO ANTIGRAVITY
+async function loadAntigravityModels(){
+  const [data, provs] = await Promise.all([
+    api("GET","/api/antigravity-models"),
+    state.providers.length ? Promise.resolve(state.providers) : api("GET","/api/providers").catch(()=>[]),
+  ]);
+  state.agModels=data;
+  if(provs && provs.length) state.providers=provs;
+  renderAntigravityModels();
+}
+function agSearchText(m){
+  return [m.display_name,m.external_model_id,m.provider_name,m.provider_id,(m.capabilities||[]).join(" "),m.is_free?"free gratuito":"",m.provider_has_credential?"com token":"sem token"].join(" ").toLowerCase();
+}
+function renderAntigravityModels(){
+  const el=document.getElementById("tab-antigravity");
+  const d=state.agModels; if(!d) return;
+  const all=d.models||[];
+  const selected=all.filter(m=>m.effective_in_antigravity);
+  const available=all.filter(m=>!m.effective_in_antigravity && m.enabled && m.availability_status!=="unavailable" && m.chat_compatible!==false);
+  const provOpts=(state.providers||[]).map(p=>`<option value="${esc(p.id)}" ${state.agAddProvider===p.id?"selected":""}>${esc(p.name)}</option>`).join("");
+
+  const selRows=selected.map(m=>`
+    <tr data-search="${esc(agSearchText(m))}">
+      <td><strong>${esc(m.display_name)}</strong> ${m.is_free?'<span class="tag v">free</span>':''}<div class="small mono">${esc(m.external_model_id)}</div></td>
+      <td>${esc(m.provider_name)} ${m.provider_has_credential?'<span class="tag v">com token</span>':'<span class="tag w">sem token</span>'}</td>
+      <td>${tagCaps(m.capabilities)}</td>
+      <td class="small">${m.context_window?Number(m.context_window).toLocaleString("pt-BR"):"—"}</td>
+      <td><button class="btn sm danger" onclick="agRemoveModel('${esc(m.id)}')">Remover</button></td>
+    </tr>`).join("");
+
+  const availRows=available.map(m=>`
+    <tr data-search="${esc(agSearchText(m))}" data-provider="${esc(m.provider_id)}" data-free="${m.is_free?1:0}" data-cred="${m.provider_has_credential?1:0}">
+      <td><strong>${esc(m.display_name)}</strong> ${m.is_free?'<span class="tag v">free</span>':''}<div class="small mono">${esc(m.external_model_id)}</div></td>
+      <td>${esc(m.provider_name)} ${m.provider_has_credential?'<span class="tag v">com token</span>':'<span class="tag w">sem token</span>'}</td>
+      <td>${tagCaps(m.capabilities)}</td>
+      <td class="small">${m.context_window?Number(m.context_window).toLocaleString("pt-BR"):"—"}</td>
+      <td><button class="btn sm" onclick="agAddModel('${esc(m.id)}')">+ Adicionar</button></td>
+    </tr>`).join("");
+
+  el.innerHTML=`
+    <div class="row between" style="margin-bottom:10px">
+      <h2 class="sec" style="margin:0">Modelos exibidos no Antigravity IDE</h2>
+      <span class="pill ${d.curated?'ok':'warn'}">${d.curated?'Lista personalizada ativa':'Modo padrão (todos os ativos)'}</span>
+    </div>
+    <div class="hint warn"><strong>Nota importante — feche o Antigravity IDE antes de alterar:</strong> para evitar erros, travamentos ou conflitos na leitura do arquivo <span class="mono">custom_models.json</span>, faça a adição, liberação ou remoção dos modelos abaixo com o <strong>Antigravity IDE fechado</strong>. Após concluir suas alterações, abra o Antigravity novamente.</div>
+    <div class="grid">
+      <div class="card"><div class="lbl">Na listagem do Antigravity</div><div class="num">${d.selected_count}</div><div class="small">${d.exportable_count} pronto(s) para exportar com token</div></div>
+      <div class="card"><div class="lbl">Modelos Free no catálogo</div><div class="num">${d.free_count}</div><div class="small">de ${d.total_count} modelo(s) cadastrado(s)</div></div>
+    </div>
+    <div class="card" style="margin-bottom:14px">
+      <div class="row">
+        <button class="btn" onclick="agEnableFree(true)">Liberar modelos Free (com token)</button>
+        <button class="btn sec" onclick="agEnableFree(false)">Liberar todos os modelos Free</button>
+        <button class="btn sec" onclick="agApplyNow()">Aplicar agora no Antigravity</button>
+        <button class="btn danger" onclick="agClearAll()">Limpar listagem</button>
+      </div>
+      <div class="small" style="margin-top:8px">Use os botões acima para liberar os modelos gratuitos de uma vez ou adicione/remova individualmente nas tabelas abaixo. Cada alteração já atualiza o <span class="mono">custom_models.json</span> automaticamente.</div>
+    </div>
+
+    <h2 class="sec">Participando da listagem do Antigravity (<span id="ag-sel-count">${selected.length}</span>)</h2>
+    <div class="toolbar"><input id="ag-sel-search" class="searchbox" placeholder="Filtrar modelos na listagem do Antigravity..." value="${esc(state.agSelectedSearch)}" oninput="state.agSelectedSearch=this.value; filterAgSelected()"><span class="small" id="ag-sel-info"></span></div>
+    <div class="table-scroll" style="max-height:320px"><table class="tbl"><thead><tr><th>Modelo</th><th>Fornecedor</th><th>Capacidades</th><th>Contexto</th><th>Ação</th></tr></thead><tbody id="ag-sel-rows">${selRows||'<tr><td colspan="5" class="small">Nenhum modelo selecionado ainda. Clique em "Liberar modelos Free" ou adicione modelos abaixo.</td></tr>'}</tbody></table></div>
+
+    <h2 class="sec">Adicionar modelos à listagem</h2>
+    <div class="card" style="margin-bottom:10px">
+      <div class="row">
+        <input id="ag-add-search" class="searchbox" placeholder="Pesquisar modelo para adicionar (nome, id, fornecedor...)" value="${esc(state.agAddSearch)}" oninput="state.agAddSearch=this.value; filterAgAvailable()">
+        <select id="ag-add-prov" onchange="state.agAddProvider=this.value; filterAgAvailable()"><option value="">Todos os fornecedores</option>${provOpts}</select>
+        <label class="check"><input type="checkbox" ${state.agOnlyFree?"checked":""} onchange="state.agOnlyFree=this.checked; filterAgAvailable()"> somente Free</label>
+        <label class="check"><input type="checkbox" ${state.agOnlyWithCred?"checked":""} onchange="state.agOnlyWithCred=this.checked; filterAgAvailable()"> somente com token</label>
+      </div>
+      <div class="small" style="margin-top:6px"><span id="ag-add-info"></span></div>
+    </div>
+    <div class="table-scroll" style="max-height:360px"><table class="tbl"><thead><tr><th>Modelo</th><th>Fornecedor</th><th>Capacidades</th><th>Contexto</th><th>Ação</th></tr></thead><tbody id="ag-add-rows">${availRows||'<tr><td colspan="5" class="small">Todos os modelos disponíveis já estão na listagem.</td></tr>'}</tbody></table></div>`;
+  filterAgSelected();
+  filterAgAvailable();
+}
+function filterAgSelected(){
+  const q=state.agSelectedSearch||"";
+  const rows=document.querySelectorAll("#ag-sel-rows tr[data-search]");
+  let vis=0;
+  rows.forEach(tr=>{const ok=matchText(tr.getAttribute("data-search")||"",q); tr.style.display=ok?"":"none"; if(ok) vis++;});
+  const info=document.getElementById("ag-sel-info");
+  if(info) info.textContent=rows.length?((q?vis+" de ":"")+rows.length+" modelo(s) na listagem"):"";
+}
+function filterAgAvailable(){
+  const q=state.agAddSearch||"", prov=state.agAddProvider||"", onlyFree=!!state.agOnlyFree, onlyCred=!!state.agOnlyWithCred;
+  const rows=document.querySelectorAll("#ag-add-rows tr[data-search]");
+  let vis=0;
+  rows.forEach(tr=>{
+    const okQ=matchText(tr.getAttribute("data-search")||"", q);
+    const okP=!prov || tr.getAttribute("data-provider")===prov;
+    const okF=!onlyFree || tr.getAttribute("data-free")==="1";
+    const okC=!onlyCred || tr.getAttribute("data-cred")==="1";
+    const ok=okQ && okP && okF && okC;
+    tr.style.display=ok?"":"none";
+    if(ok) vis++;
+  });
+  const info=document.getElementById("ag-add-info");
+  if(info) info.textContent=vis+" de "+rows.length+" modelo(s) disponível(is) para adicionar.";
+}
+async function agAddModel(id){
+  try{
+    const r=await api("POST","/api/antigravity-models/add",{model_ids:[id]});
+    const cnt=(r.addon_write&&r.addon_write.count!=null)?(" · "+r.addon_write.count+" no Antigravity"):"";
+    toast("Modelo adicionado à listagem do Antigravity"+cnt,"ok");
+    await loadAntigravityModels();
+  }catch(e){}
+}
+async function agRemoveModel(id){
+  try{
+    const r=await api("POST","/api/antigravity-models/remove",{model_ids:[id]});
+    const cnt=(r.addon_write&&r.addon_write.count!=null)?(" · "+r.addon_write.count+" no Antigravity"):"";
+    toast("Modelo removido da listagem do Antigravity"+cnt,"ok");
+    await loadAntigravityModels();
+  }catch(e){}
+}
+async function agEnableFree(onlyWithCred){
+  try{
+    const r=await api("POST","/api/antigravity-models/enable-free",{provider_id:state.agAddProvider||"", only_with_credentials:!!onlyWithCred});
+    const cnt=(r.addon_write&&r.addon_write.count!=null)?(" · "+r.addon_write.count+" exportado(s)"):"";
+    toast((r.added||0)+" modelo(s) Free liberado(s) para o Antigravity"+cnt,"ok");
+    await loadAntigravityModels();
+  }catch(e){}
+}
+async function agClearAll(){
+  const ok=await uiConfirm({
+    title:"Limpar listagem do Antigravity",
+    message:"Todos os modelos serão removidos da listagem enviada ao Antigravity IDE. Certifique-se de que o Antigravity IDE está fechado antes de continuar.",
+    confirmText:"Limpar listagem",
+    danger:true,
+  });
+  if(!ok) return;
+  try{
+    await api("POST","/api/antigravity-models/clear",{});
+    toast("Listagem do Antigravity limpa. Adicione os modelos desejados abaixo.","ok");
+    await loadAntigravityModels();
+  }catch(e){}
+}
+async function agApplyNow(){
+  try{
+    const r=await api("POST","/api/antigravity-models/apply",{});
+    const w=r.addon_write||{};
+    toast(w.ok?("Aplicado: "+w.count+" modelo(s) gravado(s) em custom_models.json"):("Aviso: "+(w.message||"complemento não encontrado")), w.ok?"ok":"err");
+    await loadAntigravityModels();
+  }catch(e){}
+}
 
 // ---------------- PREFERENCES
 async function loadPrefs(){
@@ -667,7 +1030,17 @@ async function savePref(){
 async function testPref(){
   const p=document.getElementById("pr-primary").value;
   if(!p){toast("Escolha um modelo principal primeiro","err"); return;}
-  try{toast("Testando modelo preferido..."); const r=await api("POST","/api/models/"+encodeURIComponent(p)+"/test",{}); toast(r.ok?("OK em "+r.latency_ms+" ms"):("Falhou: "+r.status+" — "+(r.message||"")), r.ok?"ok":"err"); await refreshAll();}catch(e){}
+  try{
+    toast("Testando modelo preferido...");
+    const r=await api("POST","/api/models/"+encodeURIComponent(p)+"/test",{});
+    if(r.ok){
+      const via=r.credential_rotated?(" via "+(r.credential_label||"próximo token")+" (failover de "+(r.rotated_from||"anterior")+")"):"";
+      toast("OK em "+r.latency_ms+" ms"+via, "ok");
+    } else {
+      toast("Falhou: "+r.status+" — "+(r.message||""), "err");
+    }
+    await refreshAll();
+  }catch(e){}
 }
 
 // ---------------- NOTIFICATIONS
@@ -682,9 +1055,9 @@ function renderNotifications(){
     return `<div class="notif ${n.read?"":"unread"} ${esc(n.severity||"info")}" data-search="${esc(st)}">
     <div class="row between"><div class="t">${esc(n.title)}</div><div class="small">${fmtDate(n.created_at)}</div></div>
     <div class="m">${esc(n.message_safe)}</div>
-    <div class="row">${n.action_required?'<span class="tag w">ação necessária</span>':''}${n.read?'<span class="tag">lida</span>':'<span class="tag b">não lida</span>'}${n.read?"":`<button class="btn sm sec" onclick="markNotifRead(${n.id})">Marcar como lida</button>`}</div>
+    <div class="row">${n.action_required?'<span class="tag w">ação necessária</span>':''}${n.read?'<span class="tag">lida</span>':'<span class="tag b">não lida</span>'}${n.read?"":`<button class="btn sm sec" onclick="markNotifRead(${n.id})">Marcar como lida</button>`}<button class="btn sm sec" onclick="explainNotif(${n.id})">Explicar</button><button class="btn sm danger" onclick="deleteNotif(${n.id})">Excluir</button></div>
   </div>`;}).join("");
-  el.innerHTML=`<div class="row between" style="margin-bottom:10px"><h2 class="sec" style="margin:0">Central de notificações</h2><button class="btn sec" onclick="markAllRead()">Marcar todas como lidas</button></div>
+  el.innerHTML=`<div class="row between" style="margin-bottom:10px"><h2 class="sec" style="margin:0">Central de notificações</h2><div class="row"><button class="btn sec" onclick="purgeOldReadNotifs()">Limpar lidas (+24h)</button><button class="btn sec" onclick="markAllRead()">Marcar todas como lidas</button><button class="btn danger" onclick="clearAllNotifs()">Excluir todas</button></div></div>
     <div class="toolbar"><input id="notif-search" class="searchbox" placeholder="Filtrar notificações (título, mensagem, gravidade, data...)" value="${esc(state.notifSearch)}" oninput="state.notifSearch=this.value; filterNotifications()"><span class="small" id="notif-count"></span></div>
     <div class="list-scroll" id="notif-list">${items||'<div class="small">Nenhuma notificação.</div>'}</div>`;
   filterNotifications();
@@ -698,6 +1071,109 @@ function filterNotifications(){
 }
 async function markNotifRead(id){try{await api("POST","/api/notifications/read",{id}); await loadNotifications(); await refreshAll();}catch(e){}}
 async function markAllRead(){try{await api("POST","/api/notifications/read",{all:true}); await loadNotifications(); await refreshAll();}catch(e){}}
+async function purgeOldReadNotifs(){
+  try{
+    const r=await api("POST","/api/notifications/purge",{hours:24});
+    if(r.deleted>0) toast(r.deleted+" notificação(ões) lida(s) há mais de 24h removida(s)","ok");
+    else toast("Nenhuma notificação lida com mais de 24 horas para limpar");
+    await loadNotifications(); await refreshAll();
+  }catch(e){}
+}
+async function clearAllNotifs(){
+  const ok=await uiConfirm({
+    title:"Excluir todas as notificações",
+    message:"Deseja remover permanentemente todas as notificações da central?",
+    confirmText:"Excluir todas",
+    danger:true,
+  });
+  if(!ok) return;
+  try{
+    const r=await api("POST","/api/notifications/clear",{});
+    toast((r.deleted||0)+" notificação(ões) excluída(s)","ok");
+    await loadNotifications(); await refreshAll();
+  }catch(e){}
+}
+async function deleteNotif(id){
+  try{
+    await api("DELETE","/api/notifications/"+encodeURIComponent(id));
+    toast("Notificação excluída","ok");
+    await loadNotifications(); await refreshAll();
+  }catch(e){}
+}
+function buildNotifExplanation(n){
+  const blob=((n.title||"")+" "+(n.message_safe||"")).toLowerCase();
+  let cause="Evento registrado automaticamente pelo plugin durante a operação normal.";
+  let action="Nenhuma ação urgente é obrigatória. Se o aviso persistir, verifique as abas Fornecedores ou Modelos.";
+  let targetTab="";
+  let targetLabel="";
+  if(/quota|insufficient|balance|saldo|cota|credit|402|403/.test(blob) && !/management key/.test(blob)){
+    cause="O fornecedor recusou a requisição porque a conta ou o token atingiu o limite de cota/crédito (ou saldo $0.00) para este modelo.";
+    action="Adicione um segundo token na aba Fornecedores (o sistema alterna automaticamente por prioridade), escolha um modelo gratuito ou recarregue créditos no fornecedor.";
+    targetTab="providers"; targetLabel="Ir para Fornecedores";
+  } else if(/management key/.test(blob)){
+    cause="A chave cadastrada no OpenRouter é uma Management Key (chave administrativa), que não tem permissão para rodar inferência de modelos.";
+    action="Crie uma API Key comum de inferência em openrouter.ai/settings/keys e substitua o token na aba Fornecedores.";
+    targetTab="providers"; targetLabel="Ir para Fornecedores";
+  } else if(/401|invalid_token|unauthorized|expirad|revogad/.test(blob)){
+    cause="O fornecedor rejeitou a autenticação (HTTP 401): o token está incorreto, expirado ou foi revogado.";
+    action="Abra a aba Fornecedores, clique em 'Trocar token' para atualizar a chave ou exclua o token inválido.";
+    targetTab="providers"; targetLabel="Ir para Fornecedores";
+  } else if(/503|manutenc|maintenance|degraded|indispon|unavailable|500|502|504/.test(blob)){
+    cause="O modelo está temporariamente fora do ar, em manutenção ou degradado no servidor do fornecedor (o problema não é no seu token).";
+    action="O sistema agenda automaticamente um re-teste a cada 1 hora e avisa quando o modelo voltar. Enquanto isso, você pode usar outro modelo.";
+    targetTab="models"; targetLabel="Ir para Modelos";
+  } else if(/429|rate.?limit|limite tempor/.test(blob)){
+    cause="Muitas requisições foram enviadas em pouco tempo para o mesmo token (limite de taxa / rate limit HTTP 429).";
+    action="Aguarde alguns instantes ou cadastre um segundo token no mesmo fornecedor para o failover automático assumir.";
+    targetTab="providers"; targetLabel="Ir para Fornecedores";
+  } else if(/failover de token/.test(blob)){
+    cause="O primeiro token do fornecedor atingiu cota ou erro e o sistema trocou automaticamente para o próximo token disponível.";
+    action="Tudo continuou funcionando pelo próximo token. Se quiser, verifique ou substitua o token anterior na aba Fornecedores.";
+    targetTab="providers"; targetLabel="Ir para Fornecedores";
+  } else if(/recuperado/.test(blob)){
+    cause="Um modelo que estava indisponível passou no re-teste automático de 1 hora e voltou a responder normalmente.";
+    action="O modelo já foi reativado automaticamente. Você pode usá-lo novamente no Antigravity IDE.";
+    targetTab="antigravity"; targetLabel="Ver Modelos no Antigravity";
+  } else if(/sincroniza|catalogo/.test(blob)){
+    cause="Falha ou alteração incomum ao consultar a lista de modelos do fornecedor; o catálogo anterior foi preservado com segurança.";
+    action="Verifique a URL base e o token do fornecedor e clique em 'Atualizar modelos' novamente.";
+    targetTab="providers"; targetLabel="Ir para Fornecedores";
+  } else if(/porta/.test(blob)){
+    cause="Evento relacionado à porta local usada pelo proxy do Antigravity IDE (padrão 50999).";
+    action="Confira o status do serviço e a porta configurada na aba Configurações.";
+    targetTab="settings"; targetLabel="Ir para Configurações";
+  } else if(/timeout|tempo esgotado|rede|network/.test(blob)){
+    cause="A conexão com o servidor do fornecedor demorou demais ou caiu temporariamente.";
+    action="Verifique sua conexão com a internet e tente testar o modelo novamente.";
+    targetTab="models"; targetLabel="Ir para Modelos";
+  }
+  return {cause, action, targetTab, targetLabel};
+}
+function explainNotif(id){
+  const n=(state.notifications||[]).find(x=>String(x.id)===String(id));
+  if(!n){ toast("Notificação não encontrada","err"); return; }
+  const exp=buildNotifExplanation(n);
+  const sev=n.severity==="error"?"danger":(n.severity==="warning"?"warn":"");
+  const ico=n.severity==="error"?"!":(n.severity==="warning"?"!":(n.severity==="success"?"✓":"i"));
+  document.getElementById("dialog-box").innerHTML=`
+    <div class="dialog-head">
+      <span class="dialog-ico ${sev}">${ico}</span>
+      <h3 class="dialog-title">${esc(n.title||"Detalhes da notificação")}</h3>
+    </div>
+    <p class="dialog-msg" style="margin-bottom:10px"><strong>Mensagem original:</strong><br>${esc(n.message_safe||"—")}</p>
+    <div class="hint" style="margin-bottom:10px"><strong>O que significa:</strong> ${esc(exp.cause)}</div>
+    <div class="hint ${n.action_required?'warn':''}" style="margin-bottom:12px"><strong>O que fazer:</strong> ${esc(exp.action)}</div>
+    <div class="small" style="margin-bottom:12px">Registrada em ${fmtDate(n.created_at)}${n.provider_id?(" · fornecedor: "+esc(n.provider_id)):""}</div>
+    <div class="dialog-actions">
+      <button type="button" class="btn sec" id="dlg-close">Fechar</button>
+      ${exp.targetTab?`<button type="button" class="btn" id="dlg-go">${esc(exp.targetLabel)}</button>`:""}
+    </div>`;
+  document.getElementById("dlg-close").onclick=()=>closeDialog(null);
+  if(exp.targetTab){
+    document.getElementById("dlg-go").onclick=()=>{ closeDialog(null); showTab(exp.targetTab); };
+  }
+  document.getElementById("dialog-bg").classList.add("open");
+}
 
 // ---------------- SETTINGS
 async function loadSettings(){
@@ -726,6 +1202,8 @@ function renderSettings(){
         <label class="check"><input id="st-startup" type="checkbox" ${s.start_with_windows?"checked":""} onchange="saveStartup(this.checked)"> Iniciar com o Windows (systray minimizado)</label>
         <label class="f">Intervalo de sincronização (min)<input id="st-sync" type="number" min="15" value="${esc(st.sync_interval||360)}"></label>
         <button class="btn sec" onclick="saveSyncInterval()">Salvar intervalo</button>
+        <label class="f">Re-teste de indisponíveis (min)<input id="st-retest" type="number" min="5" max="1440" value="${esc(st.unavailable_retest_interval_min||60)}"></label>
+        <button class="btn sec" onclick="saveRetestInterval()">Salvar re-teste</button>
       </div>
       <div class="row" style="margin-top:8px">
         <button class="btn sec" onclick="svcAction('start')">Iniciar serviço</button>
@@ -756,14 +1234,40 @@ async function saveStartup(enabled){
 async function saveSyncInterval(){
   try{await api("POST","/api/settings",{key:"sync_interval", value:document.getElementById("st-sync").value}); toast("Intervalo salvo","ok");}catch(e){}
 }
+async function saveRetestInterval(){
+  try{await api("POST","/api/settings",{key:"unavailable_retest_interval_min", value:document.getElementById("st-retest").value}); toast("Intervalo de re-teste automático salvo","ok");}catch(e){}
+}
 
 // ---------------- TABS
-function showTab(name){
+const VALID_TABS = ["overview", "providers", "models", "antigravity", "preferred", "notifications", "settings"];
+function resolveInitialTab(){
+  const h=(location.hash||"").toLowerCase().replace(/^#/, "");
+  const clean=h.startsWith("tab-") ? h.slice(4) : h;
+  if(VALID_TABS.includes(clean)) return clean;
+  try{
+    const saved=localStorage.getItem("apc_active_tab") || sessionStorage.getItem("apc_active_tab");
+    if(saved && VALID_TABS.includes(saved)) return saved;
+  }catch(e){}
+  return "overview";
+}
+function showTab(name, updateHash){
+  if(!VALID_TABS.includes(name)) name="overview";
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("active", b.dataset.tab===name));
   document.querySelectorAll("section.tab").forEach(s=>s.classList.toggle("active", s.id==="tab-"+name));
+  try{
+    localStorage.setItem("apc_active_tab", name);
+    sessionStorage.setItem("apc_active_tab", name);
+  }catch(e){}
+  if(updateHash!==false){
+    try{
+      const targetHash="#tab-"+name;
+      if(location.hash!==targetHash) history.replaceState(null, "", targetHash);
+    }catch(e){}
+  }
   if(name==="overview") refreshAll(renderOverview);
   else if(name==="providers") refreshAll(loadProviders);
   else if(name==="models") refreshAll(loadModels);
+  else if(name==="antigravity") refreshAll(loadAntigravityModels);
   else if(name==="preferred") refreshAll(loadPrefs);
   else if(name==="notifications") refreshAll(loadNotifications);
   else if(name==="settings") refreshAll(loadSettings);
@@ -834,12 +1338,12 @@ function showOnboarding(){
   el.style.display = "block";
   clearInterval(window.__obTimer);
   window.__obTimer = setInterval(async ()=>{
-    if(await checkBackend()){ clearInterval(window.__obTimer); el.style.display="none"; el.innerHTML=""; await refreshAll(); showTab("overview"); }
+    if(await checkBackend()){ clearInterval(window.__obTimer); el.style.display="none"; el.innerHTML=""; await refreshAll(); showTab(resolveInitialTab()); }
   }, 5000);
 }
 async function retryConnect(){
   const st=document.getElementById("ob-status"); if(st) st.textContent="Conectando...";
-  if(await checkBackend()){ clearInterval(window.__obTimer); const el=document.getElementById("onboarding"); el.style.display="none"; el.innerHTML=""; await refreshAll(); showTab("overview"); }
+  if(await checkBackend()){ clearInterval(window.__obTimer); const el=document.getElementById("onboarding"); el.style.display="none"; el.innerHTML=""; await refreshAll(); showTab(resolveInitialTab()); }
   else if(st){ st.textContent="Plugin local ainda não respondeu. Confira se o ícone está na systray e se o serviço está rodando (clique direito > Serviço > Iniciar). Tentando de novo..."; }
 }
 const FOOTER_PAGE_TITLES = {sobre:"Sobre", privacidade:"Política de Privacidade", cookies:"Política de Cookies", termos:"Termos de Uso", contato:"Contato"};
@@ -867,7 +1371,25 @@ async function openFooterPage(name){
 function closeModal(){document.getElementById("modal-bg").classList.remove("open");}
 document.getElementById("tabs").addEventListener("click", e=>{const b=e.target.closest("button[data-tab]"); if(b) showTab(b.dataset.tab);});
 document.getElementById("modal-bg").addEventListener("click", e=>{if(e.target.id==="modal-bg") closeModal();});
-document.addEventListener("keydown", e=>{if(e.key==="Escape") closeModal();});
+document.getElementById("dialog-bg").addEventListener("click", e=>{if(e.target.id==="dialog-bg") closeDialog(null);});
+document.addEventListener("keydown", e=>{
+  if(e.key==="Escape"){
+    if(document.getElementById("dialog-bg").classList.contains("open")) closeDialog(null);
+    else closeModal();
+  }
+});
+window.addEventListener("resize", syncStickyOffsets);
+if(typeof ResizeObserver!=="undefined"){
+  const ro=new ResizeObserver(syncStickyOffsets);
+  const topEl=document.querySelector("header.top"); if(topEl) ro.observe(topEl);
+  const tabsEl=document.getElementById("tabs"); if(tabsEl) ro.observe(tabsEl);
+}
+syncStickyOffsets();
+window.addEventListener("hashchange", ()=>{
+  const h=(location.hash||"").toLowerCase().replace(/^#/, "");
+  const clean=h.startsWith("tab-") ? h.slice(4) : h;
+  if(VALID_TABS.includes(clean)) showTab(clean, false);
+});
 // init
 (async function(){
   if(!LOCAL_HOST){
@@ -875,9 +1397,7 @@ document.addEventListener("keydown", e=>{if(e.key==="Escape") closeModal();});
   }
   try{
     await refreshAll();
-    const h=(location.hash||"").toLowerCase();
-    const map={"#tab-notifications":"notifications","#tab-providers":"providers","#tab-models":"models","#tab-preferred":"preferred","#tab-settings":"settings"};
-    if(map[h]) showTab(map[h]); else showTab("overview");
+    showTab(resolveInitialTab());
   }catch(e){}
   setInterval(async()=>{try{state.status=await api("GET","/api/status"); renderHeader();}catch(e){}}, 15000);
 })();

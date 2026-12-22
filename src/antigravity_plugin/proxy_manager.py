@@ -120,6 +120,11 @@ def _status_running(data: dict | None = None) -> bool:
 
 
 def start_service(port: int | None = None) -> dict:
+    try:
+        if providers.deduplicate_credentials() > 0:
+            write_addon_models()
+    except Exception:
+        pass
     if not addon_ready():
         return {"ok": False, "message": "complemento antigravity-add-model nao encontrado em %s" % _addon_path()}
     port = int(port or get_port())
@@ -213,6 +218,10 @@ def _build_addon_model_list() -> tuple[list[dict], list[str]]:
             base_url = (prov.get("base_url") or "").strip().rstrip("/")
             if not base_url:
                 continue
+            cred_count = conn.execute(
+                "SELECT COUNT(*) n FROM credentials WHERE provider_id=? AND enabled=1",
+                (prov["id"],),
+            ).fetchone()["n"]
             cred = providers.pick_credential(prov["id"])
             secret = ""
             if cred:
@@ -220,36 +229,51 @@ def _build_addon_model_list() -> tuple[list[dict], list[str]]:
                     secret = security.unprotect(cred["secret"])
                 except Exception:
                     secret = ""
-            if not secret and (prov.get("auth_type") or "bearer").lower() != "none":
+            auth_none = (prov.get("auth_type") or "bearer").lower() == "none"
+            if not secret and not auth_none:
                 continue
+            use_relay = (cred_count >= 2) and not auth_none
+            relay_url = "http://127.0.0.1:%d/relay/%s" % (get_web_port(), prov["id"])
+            curated = db.get_setting_conn(conn, "antigravity_models_curated", "0") == "1"
+            curated_clause = " AND m.show_in_antigravity=1" if curated else ""
             models = conn.execute(
-                """SELECT m.* FROM models m LEFT JOIN model_configurations c ON c.model_id = m.id
+                """SELECT m.*,
+                          c.invoke_url AS cfg_invoke_url,
+                          c.model_parameter AS cfg_model_parameter,
+                          c.timeout AS cfg_timeout
+                   FROM models m LEFT JOIN model_configurations c ON c.model_id = m.id
                    WHERE m.provider_id=? AND m.enabled=1 AND m.availability_status != 'unavailable'
-                     AND COALESCE(c.enabled, 1)=1
-                   ORDER BY m.display_name COLLATE NOCASE""",
+                     AND COALESCE(c.enabled, 1)=1%s
+                   ORDER BY m.display_name COLLATE NOCASE""" % curated_clause,
                 (prov["id"],),
             ).fetchall()
             for mrow in models:
                 m = db.row_to_dict(mrow)
-                cfg_row = conn.execute("SELECT * FROM model_configurations WHERE model_id=?", (m["id"],)).fetchone()
-                cfg = db.row_to_dict(cfg_row) if cfg_row else {}
+                if providers.chat_incompatibility_reason(m):
+                    continue
                 caps = db.json_load(m.get("capabilities"), [])
                 ext = m["external_model_id"]
+                ext_param = (m.get("cfg_model_parameter") or "").strip()
+                external_model_name = ext_param or ext
                 name = "models/%s-%s" % (_slug(prov["id"]), _slug(ext))
                 suffix = 1
                 while name in used_names:
                     suffix += 1
                     name = "models/%s-%s-%d" % (_slug(prov["id"]), _slug(ext), suffix)
                 used_names.add(name)
-                invoke_url = (cfg.get("invoke_url") or "").strip() if cfg else ""
+                invoke_url = (m.get("cfg_invoke_url") or "").strip()
                 api_url = base_url
+                model_uses_relay = use_relay
                 if invoke_url:
                     u = invoke_url.rstrip("/")
-                    for suf in ("/chat/completions", "/completions"):
+                    for suf in ("/chat/completions", "/completions", "/responses", "/messages"):
                         if u.endswith(suf):
                             u = u[: -len(suf)]
                     if u:
                         api_url = u
+                        model_uses_relay = False
+                if model_uses_relay:
+                    api_url = relay_url
                 ctx = m.get("context_window") or 1048576
                 try:
                     ctx = int(ctx)
@@ -269,36 +293,55 @@ def _build_addon_model_list() -> tuple[list[dict], list[str]]:
                     "provider": "nvidia" if prov["id"] == "nvidia" else "custom",
                     "apiFormat": prov.get("api_format") or "openai",
                     "apiUrl": api_url,
-                    "apiKey": "",
-                    "externalModelName": ext,
+                    "apiKey": "none" if model_uses_relay else "",
+                    "externalModelName": external_model_name,
                     "enabled": True,
-                    "timeout": int(cfg.get("timeout") or 1800000) if cfg else 1800000,
+                    "timeout": int(m.get("cfg_timeout") or 1800000),
                     "contextWindow": ctx,
                     "maxOutputTokens": out_lim,
                     "supportsVision": bool("vision" in [c.lower() for c in caps] or "image" in [c.lower() for c in caps]),
                     "supportsThinking": bool("reasoning" in [c.lower() for c in caps] or "thinking" in [c.lower() for c in caps]),
                     "encrypted": False,
                 }
+                if model_uses_relay:
+                    entry["allowUnauthorized"] = True
                 entries.append(entry)
-                plaintext_keys.append(secret)
+                plaintext_keys.append("" if model_uses_relay else secret)
         return entries, plaintext_keys
     finally:
         conn.close()
 
 
 def write_addon_models() -> dict:
-    """Escreve custom_models.json (chaves cifradas em local-gcm) para o complemento."""
+    """Escreve custom_models.json (chaves cifradas em local-gcm) para o complemento.
+
+    Deduplica as chaves unicas antes de acionar o helper Node para manter baixa latencia e memoria.
+    """
     if not addon_ready():
         return {"ok": False, "message": "complemento antigravity-add-model nao encontrado", "count": 0}
     entries, keys = _build_addon_model_list()
-    encrypted = _addon_crypto("encrypt", keys)
-    addon = _addon_path()
-    for entry, enc in zip(entries, encrypted):
-        if enc and not enc.startswith("local-gcm:") and not enc.startswith("enc:"):
-            # nao deixa chave em texto puro se o complemento nao conseguiu cifrar
+    unique_keys: list[str] = []
+    key_index: dict[str, int] = {}
+    for k in keys:
+        if k and k not in key_index:
+            key_index[k] = len(unique_keys)
+            unique_keys.append(k)
+    enc_unique = _addon_crypto("encrypt", unique_keys) if unique_keys else []
+    enc_map = {k: enc_unique[i] for k, i in key_index.items()}
+    for entry, raw_key in zip(entries, keys):
+        enc = enc_map.get(raw_key, "") if raw_key else ""
+        if entry.get("apiKey") == "none" and not enc:
+            entry["encrypted"] = False
+            continue
+        is_enc = bool(enc and (enc.startswith("local-gcm:") or enc.startswith("enc:")))
+        if enc and not is_enc:
+            # nunca grava chave em texto puro se o complemento nao conseguiu cifrar
             entry["enabled"] = False
-        entry["apiKey"] = enc
-        entry["encrypted"] = bool(enc and (enc.startswith("local-gcm:") or enc.startswith("enc:")))
+            entry["apiKey"] = ""
+            entry["encrypted"] = False
+        else:
+            entry["apiKey"] = enc
+            entry["encrypted"] = is_enc
     dest = _addon_data_dir() / "custom_models.json"
     try:
         if dest.exists():
@@ -516,7 +559,7 @@ def import_env_tokens() -> dict:
 
 
 def initialize(origin: str = "init") -> dict:
-    """Inicializa o banco: migra configuracao existente e tokens de ambiente."""
+    """Inicializa o banco: migra configuracao existente, tokens de ambiente e remove duplicidades."""
     db.init_db()
     out: dict[str, Any] = {}
     if db.get_setting("addon_conversion_done", "0") != "1":
@@ -532,6 +575,13 @@ def initialize(origin: str = "init") -> dict:
             out["addon_write"] = write_addon_models()
         except Exception as exc:
             out["addon_write"] = {"ok": False, "message": type(exc).__name__}
+    try:
+        removed = providers.deduplicate_credentials()
+        out["duplicates_removed"] = removed
+        if removed > 0:
+            out["addon_write"] = write_addon_models()
+    except Exception:
+        pass
     return out
 
 

@@ -79,6 +79,7 @@ CREATE TABLE IF NOT EXISTS models (
     enabled INTEGER NOT NULL DEFAULT 1,
     tested INTEGER NOT NULL DEFAULT 0,
     test_status TEXT NOT NULL DEFAULT '',
+    show_in_antigravity INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     UNIQUE(provider_id, external_model_id)
@@ -177,7 +178,7 @@ CREATE TABLE IF NOT EXISTS settings_history (
 
 
 def now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
 
 def new_id(prefix: str = "") -> str:
@@ -187,8 +188,10 @@ def new_id(prefix: str = "") -> str:
 def connect() -> sqlite3.Connection:
     conn = sqlite3.connect(str(paths.db_path()), timeout=30)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA synchronous=NORMAL")
+    conn.execute("PRAGMA temp_store=MEMORY")
+    conn.execute("PRAGMA cache_size=-4000")
     return conn
 
 
@@ -196,6 +199,7 @@ def init_db() -> None:
     with _LOCK:
         conn = connect()
         try:
+            conn.execute("PRAGMA journal_mode=WAL")
             conn.executescript(SCHEMA)
             conn.commit()
         finally:
@@ -308,6 +312,7 @@ DEFAULT_SETTINGS = {
     "start_minimized": "1",
     "notification_policy": "all",
     "sync_interval": "360",
+    "unavailable_retest_interval_min": "60",
     "addon_path": "",
     "addon_data_dir": "",
     "tray_click_action": "open_ui",
@@ -315,6 +320,7 @@ DEFAULT_SETTINGS = {
     "installed_version": "",
     "last_sync_summary": "",
     "addon_conversion_done": "0",
+    "antigravity_models_curated": "0",
     "site_url": "https://antigravity.canalqb.com.br/",
 }
 
@@ -373,6 +379,19 @@ def _seed_defaults() -> None:
         cols = [r[1] for r in conn.execute("PRAGMA table_info(providers)").fetchall()]
         if "token_url" not in cols:
             conn.execute("ALTER TABLE providers ADD COLUMN token_url TEXT NOT NULL DEFAULT ''")
+        mcols = [r[1] for r in conn.execute("PRAGMA table_info(models)").fetchall()]
+        if "show_in_antigravity" not in mcols:
+            conn.execute("ALTER TABLE models ADD COLUMN show_in_antigravity INTEGER NOT NULL DEFAULT 0")
+        conn.executescript(
+            """CREATE INDEX IF NOT EXISTS idx_credentials_prov_prio
+                   ON credentials(provider_id, enabled, priority, created_at);
+               CREATE INDEX IF NOT EXISTS idx_models_prov_active
+                   ON models(provider_id, enabled, availability_status, show_in_antigravity);
+               CREATE INDEX IF NOT EXISTS idx_notifications_read_created
+                   ON notifications(read, created_at);
+               CREATE INDEX IF NOT EXISTS idx_usage_prov_ts
+                   ON usage_events(provider_id, timestamp);"""
+        )
         for key, val in DEFAULT_SETTINGS.items():
             conn.execute(
                 "INSERT OR IGNORE INTO app_settings(key, value) VALUES(?, ?)", (key, val)

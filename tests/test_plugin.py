@@ -243,6 +243,329 @@ class ModelSyncPreferenceTests(PluginTestBase):
         self.assertEqual(r["status"], "error")
         self.assertEqual(len(providers.list_models({"provider": pid})), 2)
 
+    def test_provider_ordering_most_recent_first(self):
+        from antigravity_plugin import providers
+        # Novo fornecedor custom deve ir para o primeiro lugar
+        p1 = providers.create_provider({"name": "Alpha Custom", "base_url": "https://a.test/v1"})
+        self.assertEqual(providers.list_providers()[0]["id"], p1["id"])
+        # Outro fornecedor criado depois assume o primeiro lugar
+        p2 = providers.create_provider({"name": "Beta Custom", "base_url": "https://b.test/v1"})
+        self.assertEqual(providers.list_providers()[0]["id"], p2["id"])
+        # Editar fornecedor antigo move ele para o primeiro lugar
+        providers.update_provider("tokenrouter", {"notes": "editado agora"})
+        self.assertEqual(providers.list_providers()[0]["id"], "tokenrouter")
+        # Adicionar token em outro fornecedor move esse fornecedor para o primeiro lugar
+        cred = providers.add_credential("nvidia", "", "nvapi-REC-1111")
+        self.assertEqual(cred["label"], "Token 1")
+        self.assertEqual(providers.list_providers()[0]["id"], "nvidia")
+        # Substituir token em p1 move p1 para o primeiro lugar e limpa erro antigo
+        c1 = providers.add_credential(p1["id"], "t1", "sk-OLD-0001")
+        providers._update_credential_result(c1["id"], providers.STATE_QUOTA, "403", "erro antigo")
+        updated = providers.update_credential(c1["id"], {"token": "sk-NEW-9999"})
+        self.assertEqual(updated["status"], providers.STATE_UNTESTED)
+        self.assertIsNone(updated["last_error_message_safe"])
+        self.assertIsNone(updated["last_error_code"])
+        self.assertEqual(providers.list_providers()[0]["id"], p1["id"])
+
+    def test_tokenrouter_errors_detail_and_maintenance(self):
+        from antigravity_plugin import providers, routing
+        c1 = providers.add_credential("tokenrouter", "t1", "sk-TR-1111", priority=1)
+        c2 = providers.add_credential("tokenrouter", "t2", "sk-TR-2222", priority=2)
+        m = providers.create_custom_model("tokenrouter", {
+            "external_model_id": "deepseek/deepseek-v4.1-flash-1214-free",
+            "display_name": "DeepSeek Free",
+        })
+        # 503 model_maintenance: classifica como indisponivel/manutencao sem envenenar credenciais nem tentar o 2o token
+        maint_payload = {
+            "error": {
+                "message": "This model is undergoing maintenance. Please try again later.",
+                "type": "server_error",
+                "code": "model_maintenance",
+            }
+        }
+        err503 = providers.HttpError(503, json.dumps(maint_payload))
+        err503.payload = maint_payload
+        with mock.patch.object(providers, "http_request", side_effect=err503) as mocked:
+            res = routing.test_model(m["id"])
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["status"], providers.STATE_MODEL_UNAVAILABLE)
+        self.assertIn("manutencao", res["message"].lower())
+        self.assertEqual(mocked.call_count, 1)
+        self.assertEqual(providers.get_credential_row(c1["id"])["status"], providers.STATE_UNTESTED)
+        self.assertEqual(providers.get_model(m["id"])["availability_status"], "unavailable")
+
+        # 403 insufficient_user_quota com mensagem de topo: extrai mensagem completa, tenta todos os tokens,
+        # e NAO trava o modelo como unavailable para sempre.
+        quota_payload = {
+            "error": {"message": "Insufficient balance.", "code": "insufficient_user_quota"},
+            "message": "Your account quota is running low ($0.00), Please recharge to continue using the service.",
+        }
+        err403 = providers.HttpError(403, json.dumps(quota_payload))
+        err403.payload = quota_payload
+        with mock.patch.object(providers, "http_request", side_effect=err403) as mocked:
+            res2 = routing.test_model(m["id"])
+        self.assertFalse(res2["ok"])
+        self.assertEqual(res2["status"], providers.STATE_QUOTA)
+        self.assertIn("Your account quota is running low ($0.00)", res2["message"])
+        self.assertIn("2 token(s) testados", res2["message"])
+        self.assertEqual(mocked.call_count, 2)
+        self.assertEqual(providers.get_model(m["id"])["availability_status"], "available")
+
+    def test_model_test_no_cross_model_failover_and_credential_policy_first(self):
+        from antigravity_plugin import providers, routing
+        providers.add_credential("tokenrouter", "t1", "sk-TR-1111", priority=1)
+        providers.add_credential("tokenrouter", "t2", "sk-TR-2222", priority=2)
+        providers.add_credential("nvidia", "n1", "nvapi-OK-1111", priority=1)
+        m_bad = providers.create_custom_model("tokenrouter", {"external_model_id": "deepseek/bad"})
+        m_ok = providers.create_custom_model("nvidia", {"external_model_id": "nvidia/ok"})
+        routing.set_preference("general", m_bad["id"], [m_ok["id"]], automatic_failover=True)
+        # Mesmo com fallback configurado em general, test_model NAO deve aprovar m_bad via fallback m_ok
+        err401 = providers.HttpError(401, '{"error":{"message":"Unauthorized"}}')
+        err401.payload = {"error": {"message": "Unauthorized"}}
+        with mock.patch.object(providers, "http_request", side_effect=err401):
+            res = routing.test_model(m_bad["id"])
+        self.assertFalse(res["ok"])
+        self.assertEqual(providers.get_model(m_bad["id"])["tested"], 0)
+        # credential_policy = 'first' tenta apenas 1 token
+        providers.update_model_config(m_bad["id"], {"credential_policy": "first"})
+        with mock.patch.object(providers, "http_request", side_effect=err401) as mocked:
+            routing.test_model(m_bad["id"])
+        self.assertEqual(mocked.call_count, 1)
+
+    def test_sync_provider_failover_across_credentials(self):
+        from antigravity_plugin import providers
+        c_bad = providers.add_credential("tokenrouter", "bad", "sk-BAD-1111", priority=1)
+        providers.add_credential("tokenrouter", "good", "sk-GOOD-2222", priority=2)
+        calls = []
+        def fake_fetch(prov, secret):
+            calls.append(secret)
+            if secret == "sk-BAD-1111":
+                err = providers.HttpError(401, '{"error":{"message":"Unauthorized"}}')
+                err.payload = {"error": {"message": "Unauthorized"}}
+                raise err
+            return [{"external_model_id": "deepseek/ok", "display_name": "OK", "description": "",
+                     "capabilities": ["text"], "context_window": None, "input_limit": None,
+                     "output_limit": None, "pricing_metadata": {}, "source_metadata": {}}]
+        with mock.patch.object(providers, "fetch_provider_models", side_effect=fake_fetch):
+            res = providers.sync_provider("tokenrouter")
+        self.assertEqual(res["status"], "ok")
+        self.assertEqual(res["added"], 1)
+        self.assertEqual(calls, ["sk-BAD-1111", "sk-GOOD-2222"])
+        self.assertEqual(providers.get_credential_row(c_bad["id"])["status"], providers.STATE_INVALID_TOKEN)
+
+    def test_auto_priority_and_quota_failover_to_second_token(self):
+        from antigravity_plugin import providers, routing
+        # Sem informar prioridade: atribuicao automatica 1, 2, 3
+        c1 = providers.add_credential("tokenrouter", "", "sk-QUOTA-1111")
+        c2 = providers.add_credential("tokenrouter", "", "sk-VALID-2222")
+        c3 = providers.add_credential("tokenrouter", "", "sk-BACKUP-3333")
+        self.assertEqual([c1["priority"], c2["priority"], c3["priority"]], [1, 2, 3])
+        self.assertEqual([c1["label"], c2["label"], c3["label"]], ["Token 1", "Token 2", "Token 3"])
+
+        m = providers.create_custom_model("tokenrouter", {"external_model_id": "deepseek/free-model"})
+        seen_auth = []
+
+        def fake_http(method, url, headers=None, body=None, timeout=60.0):
+            auth = (headers or {}).get("Authorization", "")
+            seen_auth.append(auth)
+            if "sk-QUOTA-1111" in auth:
+                p = {"error": {"message": "Insufficient balance.", "code": "insufficient_user_quota"}}
+                err = providers.HttpError(403, json.dumps(p))
+                err.payload = p
+                raise err
+            return 200, {"choices": [{"message": {"content": "ok-from-token-2"}}]}, {}
+
+        with mock.patch.object(providers, "http_request", side_effect=fake_http):
+            res = routing.test_model(m["id"])
+
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["credential_id"], c2["id"])
+        self.assertTrue(res["credential_rotated"])
+        self.assertEqual(res["rotated_from"], "Token 1")
+        self.assertEqual(res["reply_excerpt"], "ok-from-token-2")
+        self.assertEqual(len(seen_auth), 2)
+        self.assertEqual(providers.get_credential_row(c1["id"])["status"], providers.STATE_QUOTA)
+        self.assertEqual(providers.get_credential_row(c2["id"])["status"], providers.STATE_VALID)
+
+        # Proxima chamada vai direto para o Token 2 saudavel (1 unica chamada)
+        seen_auth.clear()
+        with mock.patch.object(providers, "http_request", side_effect=fake_http):
+            res2 = routing.test_model(m["id"])
+        self.assertTrue(res2["ok"])
+        self.assertEqual(len(seen_auth), 1)
+        self.assertIn("sk-VALID-2222", seen_auth[0])
+
+    def test_write_addon_models_uses_relay_for_multi_token_provider(self):
+        from antigravity_plugin import providers, proxy_manager
+        addon = self.tmp / "addon"
+        (addon / "scripts").mkdir(parents=True)
+        (addon / "dist").mkdir(parents=True)
+        (addon / "scripts" / "desktop-service.mjs").write_text("// dummy", encoding="utf-8")
+        (addon / "dist" / "standaloneService.js").write_text("// dummy", encoding="utf-8")
+        self.db.set_setting("addon_path", str(addon), "test")
+        providers.add_credential("tokenrouter", "", "sk-T1-1111")
+        providers.add_credential("tokenrouter", "", "sk-T2-2222")
+        providers.create_custom_model("tokenrouter", {"external_model_id": "deepseek/free-model"})
+        res = proxy_manager.write_addon_models()
+        self.assertTrue(res["ok"])
+        data = json.loads((self.data / "addon-data" / "custom_models.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(data["models"]), 1)
+        self.assertEqual(data["models"][0]["apiUrl"], "http://127.0.0.1:50996/relay/tokenrouter")
+        self.assertEqual(data["models"][0]["apiKey"], "none")
+        self.assertTrue(data["models"][0]["allowUnauthorized"])
+
+    def test_duplicate_tokens_accepted_and_deduplicated_on_insert_replace_and_startup(self):
+        from antigravity_plugin import db, providers, security, server
+        # 1. Inserir token repetido no mesmo fornecedor: aceita e remove a duplicidade preservando prioridade 1
+        c1 = providers.add_credential("tokenrouter", "Primeiro", "sk-DUP-1111")
+        self.assertEqual(c1["priority"], 1)
+        self.assertEqual(c1["duplicates_removed"], 0)
+        c2 = providers.add_credential("tokenrouter", "Segundo", "sk-OUTRO-2222")
+        self.assertEqual(c2["priority"], 2)
+        c3 = providers.add_credential("tokenrouter", "Reinserido", "sk-DUP-1111")
+        self.assertEqual(c3["duplicates_removed"], 1)
+        self.assertEqual(c3["priority"], 1)  # herdou a menor prioridade do grupo duplicado
+        listed = providers.list_credentials("tokenrouter")
+        self.assertEqual(len(listed), 2)
+        self.assertEqual([c["id"] for c in listed], [c3["id"], c2["id"]])
+
+        # Mesmo token em OUTRO fornecedor nao e tratado como duplicidade
+        other = providers.add_credential("nvidia", "OutroProv", "sk-DUP-1111")
+        self.assertEqual(other["duplicates_removed"], 0)
+        self.assertEqual(len(providers.list_credentials("tokenrouter")), 2)
+        self.assertEqual(len(providers.list_credentials("nvidia")), 1)
+
+        # 2. Trocar token para um valor ja existente no mesmo fornecedor remove a duplicidade
+        upd = providers.update_credential(c2["id"], {"token": "sk-DUP-1111"})
+        self.assertEqual(upd["duplicates_removed"], 1)
+        self.assertEqual(len(providers.list_credentials("tokenrouter")), 1)
+
+        # 3. Duplicidades preexistentes no banco sao limpas automaticamente ao iniciar/reiniciar o servidor
+        conn = db.connect()
+        ts = db.now_iso()
+        try:
+            conn.execute(
+                """INSERT INTO credentials
+                (id, provider_id, label, secret, secret_mask, priority, status, enabled, created_at, updated_at)
+                VALUES (?,?,?,?,?,?,?,1,?,?)""",
+                ("cred_legacy_dup", "tokenrouter", "Legado", security.protect("sk-DUP-1111"), "...1111",
+                 99, providers.STATE_UNTESTED, ts, ts),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        self.assertEqual(len(providers.list_credentials("tokenrouter")), 2)
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+        s.close()
+        httpd = server.make_server("127.0.0.1", port)
+        httpd.server_close()
+        remaining = providers.list_credentials("tokenrouter")
+        self.assertEqual(len(remaining), 1)
+        self.assertNotEqual(remaining[0]["id"], "cred_legacy_dup")
+
+    def test_antigravity_models_curation_and_free_release(self):
+        from antigravity_plugin import providers, proxy_manager
+        addon = self.tmp / "addon"
+        (addon / "scripts").mkdir(parents=True)
+        (addon / "dist").mkdir(parents=True)
+        (addon / "scripts" / "desktop-service.mjs").write_text("// dummy", encoding="utf-8")
+        (addon / "dist" / "standaloneService.js").write_text("// dummy", encoding="utf-8")
+        self.db.set_setting("addon_path", str(addon), "test")
+
+        providers.add_credential("openrouter", "or1", "sk-or-1111")
+        # Sincroniza 1 modelo free e 1 pago no OpenRouter
+        batch = [
+            {"external_model_id": "deepseek/r1:free", "display_name": "DeepSeek R1 (free)",
+             "description": "", "capabilities": ["text"], "context_window": 32768,
+             "input_limit": None, "output_limit": 4096,
+             "pricing_metadata": {"prompt": "0", "completion": "0"}, "source_metadata": {}},
+            {"external_model_id": "openai/gpt-pro", "display_name": "GPT Pro",
+             "description": "", "capabilities": ["text"], "context_window": 128000,
+             "input_limit": None, "output_limit": 8192,
+             "pricing_metadata": {"prompt": "0.000005", "completion": "0.000015"}, "source_metadata": {}},
+        ]
+        with mock.patch.object(providers, "fetch_provider_models", return_value=batch):
+            providers.sync_provider("openrouter")
+
+        models = {m["external_model_id"]: m for m in providers.list_models({"provider": "openrouter"})}
+        self.assertTrue(models["deepseek/r1:free"]["is_free"])
+        self.assertFalse(models["openai/gpt-pro"]["is_free"])
+
+        # Liberar apenas modelos free para o Antigravity
+        r_free = providers.enable_free_models_in_antigravity(only_with_credentials=True)
+        self.assertEqual(r_free["added"], 1)
+        with mock.patch.object(proxy_manager, "_addon_crypto", side_effect=lambda op, vals: ["local-gcm:ENC" for _ in vals]):
+            w1 = proxy_manager.write_addon_models()
+        self.assertTrue(w1["ok"])
+        self.assertEqual(w1["count"], 1)
+        exported = json.loads((self.data / "addon-data" / "custom_models.json").read_text(encoding="utf-8"))["models"]
+        self.assertEqual([e["externalModelName"] for e in exported], ["deepseek/r1:free"])
+
+        # Adicionar modelo pago manualmente e depois remover o free
+        providers.set_antigravity_models([models["openai/gpt-pro"]["id"]], True)
+        providers.set_antigravity_models([models["deepseek/r1:free"]["id"]], False)
+        with mock.patch.object(proxy_manager, "_addon_crypto", side_effect=lambda op, vals: ["local-gcm:ENC" for _ in vals]):
+            w2 = proxy_manager.write_addon_models()
+        self.assertEqual(w2["count"], 1)
+        exported2 = json.loads((self.data / "addon-data" / "custom_models.json").read_text(encoding="utf-8"))["models"]
+        self.assertEqual([e["externalModelName"] for e in exported2], ["openai/gpt-pro"])
+
+        # Limpar listagem deixa 0 modelos exportados
+        providers.clear_antigravity_models()
+        with mock.patch.object(proxy_manager, "_addon_crypto", side_effect=lambda op, vals: ["local-gcm:ENC" for _ in vals]):
+            w3 = proxy_manager.write_addon_models()
+        self.assertEqual(w3["count"], 0)
+
+    def test_unavailable_model_auto_retest_hourly_and_recovery(self):
+        from datetime import datetime, timedelta, timezone
+        from antigravity_plugin import db, notifications, providers, routing
+
+        providers.add_credential("tokenrouter", "t1", "sk-TR-1111")
+        m = providers.create_custom_model("tokenrouter", {"external_model_id": "deepseek/maint-model"})
+        # Modelo incompativel (gRPC video) nunca entra no re-teste automatico
+        providers.add_credential("nvidia", "n1", "nvapi-1111")
+        m_vid = providers.create_custom_model("nvidia", {"external_model_id": "nvidia/ai-synthetic-video-detector"})
+        r_vid = routing.test_model(m_vid["id"])
+        self.assertFalse(r_vid["auto_retest_scheduled"])
+
+        # 1. Falha com 503 maintenance -> marca indisponivel e agenda re-teste automatico de 60 min
+        maint = providers.HttpError(503, '{"error":{"message":"This model is undergoing maintenance.","code":"model_maintenance"}}')
+        maint.payload = {"error": {"message": "This model is undergoing maintenance.", "code": "model_maintenance"}}
+        with mock.patch.object(providers, "http_request", side_effect=maint):
+            r_fail = routing.test_model(m["id"])
+        self.assertFalse(r_fail["ok"])
+        self.assertTrue(r_fail["auto_retest_scheduled"])
+        self.assertEqual(r_fail["auto_retest_interval_min"], 60)
+        self.assertEqual(providers.get_model(m["id"])["availability_status"], "unavailable")
+
+        # 2. Antes de completar 1 hora, o re-teste automatico NAO executa chamada (evita spam)
+        with mock.patch.object(providers, "http_request") as mocked:
+            r_early = routing.retest_unavailable_models(min_interval_minutes=60, force=False)
+        self.assertEqual(r_early["checked"], 0)
+        self.assertEqual(mocked.call_count, 0)
+
+        # 3. Apos 1 hora (65 min atras), o re-teste automatico roda e recupera o modelo
+        old_ts = (datetime.now(timezone.utc) - timedelta(minutes=65)).isoformat(timespec="microseconds")
+        conn = db.connect()
+        try:
+            conn.execute("UPDATE models SET last_verified_at=? WHERE id=?", (old_ts, m["id"]))
+            conn.commit()
+        finally:
+            conn.close()
+
+        ok_resp = (200, {"choices": [{"message": {"content": "voltou"}}]}, {})
+        with mock.patch.object(providers, "http_request", return_value=ok_resp) as mocked:
+            r_rec = routing.retest_unavailable_models(min_interval_minutes=60, force=False)
+        self.assertEqual(r_rec["checked"], 1)
+        self.assertEqual(r_rec["recovered"], 1)
+        self.assertEqual(r_rec["still_unavailable"], 0)
+        self.assertEqual(mocked.call_count, 1)
+        self.assertEqual(providers.get_model(m["id"])["availability_status"], "available")
+        self.assertEqual(providers.get_model(m["id"])["tested"], 1)
+        self.assertTrue(any("Modelo recuperado" in n["title"] for n in notifications.list_notifications()))
+
     def test_notifications_dedupe_and_read(self):
         from antigravity_plugin import notifications
         n1 = notifications.notify("Teste", "mensagem", provider_id="nvidia")
@@ -251,6 +574,30 @@ class ModelSyncPreferenceTests(PluginTestBase):
         self.assertEqual(notifications.unread_count(), 1)
         notifications.mark_read(n1)
         self.assertEqual(notifications.unread_count(), 0)
+
+    def test_notifications_purge_read_older_than_24h(self):
+        from datetime import datetime, timedelta, timezone
+        from antigravity_plugin import db, notifications
+        old_ts = (datetime.now(timezone.utc) - timedelta(hours=30)).isoformat(timespec="seconds")
+        recent_ts = (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat(timespec="seconds")
+        n_old_read = notifications.notify("Antiga lida", "m1")
+        n_old_unread = notifications.notify("Antiga nao lida", "m2")
+        n_recent_read = notifications.notify("Recente lida", "m3")
+        notifications.mark_read(n_old_read)
+        notifications.mark_read(n_recent_read)
+        conn = db.connect()
+        try:
+            conn.execute("UPDATE notifications SET created_at=? WHERE id IN (?,?)", (old_ts, n_old_read, n_old_unread))
+            conn.execute("UPDATE notifications SET created_at=? WHERE id=?", (recent_ts, n_recent_read))
+            conn.commit()
+        finally:
+            conn.close()
+        deleted = notifications.purge_read_older_than(24)
+        self.assertEqual(deleted, 1)
+        remaining = {n["id"] for n in notifications.list_notifications()}
+        self.assertNotIn(n_old_read, remaining)
+        self.assertIn(n_old_unread, remaining)
+        self.assertIn(n_recent_read, remaining)
 
 
 class AddonAndPortTests(PluginTestBase):
@@ -275,6 +622,76 @@ class AddonAndPortTests(PluginTestBase):
         self.assertEqual(len(data["models"]), 1)
         self.assertTrue(data["models"][0]["encrypted"])
         self.assertTrue(data["models"][0]["apiKey"].startswith("local-gcm:"))
+
+    def test_write_addon_models_deduplicates_key_encryption(self):
+        from antigravity_plugin import providers, proxy_manager
+        addon = self.tmp / "addon"
+        (addon / "scripts").mkdir(parents=True)
+        (addon / "dist").mkdir(parents=True)
+        (addon / "scripts" / "desktop-service.mjs").write_text("// dummy", encoding="utf-8")
+        (addon / "dist" / "standaloneService.js").write_text("// dummy", encoding="utf-8")
+        self.db.set_setting("addon_path", str(addon), "test")
+        providers.add_credential("nvidia", "tok", "nvapi-UNICO-9999")
+        for i in range(5):
+            providers.create_custom_model("nvidia", {"external_model_id": "nvidia/m-%d" % i})
+        seen_batch_sizes = []
+
+        def fake_crypto(op, vals):
+            seen_batch_sizes.append(len(vals))
+            return ["local-gcm:ENC-%d" % i for i in range(len(vals))]
+
+        with mock.patch.object(proxy_manager, "_addon_crypto", side_effect=fake_crypto):
+            res = proxy_manager.write_addon_models()
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["count"], 5)
+        self.assertEqual(seen_batch_sizes, [1])
+
+    def test_http_pool_keepalive_reuse_and_bounded_memory(self):
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from antigravity_plugin import http_pool
+
+        self.assertIs(http_pool.get_ssl_context(), http_pool.get_ssl_context())
+
+        class KeepAliveHandler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, fmt, *args):
+                return
+
+            def do_GET(self):
+                body = b'{"ok":true}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        srv = HTTPServer(("127.0.0.1", 0), KeepAliveHandler)
+        port = srv.server_address[1]
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        pool = http_pool.BoundedConnectionPool(max_hosts=2, max_per_host=1, idle_ttl=30.0)
+        try:
+            url = "http://127.0.0.1:%d/ping" % port
+            r1 = http_pool.open_pooled_request("GET", url, pool=pool)
+            self.assertEqual(r1.status, 200)
+            self.assertEqual(r1.read(), b'{"ok":true}')
+            r1.close()
+            self.assertEqual(pool.stats()["idle_connections"], 1)
+
+            # Segunda chamada deve reutilizar a conexao do pool
+            conn, reused = pool.acquire("http", "127.0.0.1", port, 5.0)
+            self.assertTrue(reused)
+            pool.release("http", "127.0.0.1", port, conn, reusable=True)
+            # Respeita max_per_host=1
+            c_extra, _ = pool.acquire("http", "127.0.0.1", port, 5.0)
+            c_extra2, _ = pool.acquire("http", "127.0.0.1", port, 5.0)
+            pool.release("http", "127.0.0.1", port, c_extra, reusable=True)
+            pool.release("http", "127.0.0.1", port, c_extra2, reusable=True)
+            self.assertLessEqual(pool.stats()["idle_connections"], 1)
+        finally:
+            pool.clear()
+            srv.shutdown()
+            srv.server_close()
 
     def test_port_validation(self):
         from antigravity_plugin import proxy_manager
@@ -317,12 +734,21 @@ class HttpApiTests(PluginTestBase):
             self.assertEqual(st, 200)
             self.assertIn(b"Antigravity plugin canalqb", html)
             st, cred = call("POST", "/api/providers/nvidia/credentials",
-                            {"label": "t1", "token": "nvapi-API-1234", "priority": 1, "validate": False})
+                            {"label": "t1", "token": "nvapi-API-1234", "validate": False})
             self.assertEqual(st, 201)
             self.assertNotIn("secret", cred["credential"])
+            self.assertEqual(cred["credential"]["priority"], 1)
+            st, cred2 = call("POST", "/api/providers/nvidia/credentials",
+                             {"label": "t2", "token": "nvapi-API-5678", "validate": False})
+            self.assertEqual(st, 201)
+            self.assertEqual(cred2["credential"]["priority"], 2)
             st, creds = call("GET", "/api/providers/nvidia/credentials")
-            self.assertEqual(len(creds), 1)
+            self.assertEqual(len(creds), 2)
             self.assertNotIn("secret", creds[0])
+            st, all_creds = call("GET", "/api/credentials")
+            self.assertEqual(st, 200)
+            self.assertEqual(len(all_creds), 2)
+            self.assertNotIn("secret", all_creds[0])
             st, prov = call("POST", "/api/providers", {"name": "Custom API", "base_url": "https://api.test/v1",
                                                        "auth_type": "bearer"})
             self.assertEqual(st, 201)
@@ -336,9 +762,107 @@ class HttpApiTests(PluginTestBase):
             self.assertEqual(cfg["config"]["timeout"], 1234)
             st, pref = call("POST", "/api/preferences", {"task_type": "general", "primary_model_id": mid})
             self.assertEqual(st, 200)
+            st, purge = call("POST", "/api/notifications/purge", {"hours": 24})
+            self.assertEqual(st, 200)
+            self.assertTrue(purge["ok"])
+            self.assertEqual(purge["deleted"], 0)
+            st, clr = call("POST", "/api/notifications/clear", {})
+            self.assertEqual(st, 200)
+            self.assertTrue(clr["ok"])
+            from antigravity_plugin import notifications as _notifs
+            nid = _notifs.notify("Teste individual", "msg individual")
+            st, del_one = call("DELETE", "/api/notifications/%d" % nid)
+            self.assertEqual(st, 200)
+            self.assertTrue(del_one["ok"])
+            self.assertFalse(any(n["id"] == nid for n in _notifs.list_notifications()))
+            st, ag = call("GET", "/api/antigravity-models")
+            self.assertEqual(st, 200)
+            self.assertIn("models", ag)
+            st, ag_add = call("POST", "/api/antigravity-models/add", {"model_ids": [mid]})
+            self.assertEqual(st, 200)
+            self.assertTrue(ag_add["ok"])
+            st, ag_rem = call("POST", "/api/antigravity-models/remove", {"model_ids": [mid]})
+            self.assertEqual(st, 200)
+            self.assertTrue(ag_rem["ok"])
+            st, ag_free = call("POST", "/api/antigravity-models/enable-free", {"only_with_credentials": True})
+            self.assertEqual(st, 200)
+            self.assertTrue(ag_free["ok"])
+            st, ag_clr = call("POST", "/api/antigravity-models/clear", {})
+            self.assertEqual(st, 200)
+            self.assertTrue(ag_clr["ok"])
+            st, rt = call("POST", "/api/models/retest-unavailable", {"force": False})
+            self.assertEqual(st, 200)
+            self.assertTrue(rt["ok"])
+            st, st_ret = call("POST", "/api/settings", {"key": "unavailable_retest_interval_min", "value": "60"})
+            self.assertEqual(st, 200)
+            self.assertTrue(st_ret["ok"])
         finally:
             httpd.shutdown()
             httpd.server_close()
+
+    def test_http_relay_fails_over_on_quota_end_to_end(self):
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from antigravity_plugin import providers, server
+
+        received_auth = []
+
+        class MockUpstream(BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length") or 0)
+                _ = self.rfile.read(length) if length else b""
+                auth = self.headers.get("Authorization", "")
+                received_auth.append(auth)
+                if "sk-EMPTY-1111" in auth:
+                    body = json.dumps({"error": {"message": "Insufficient balance.", "code": "insufficient_user_quota"}}).encode()
+                    self.send_response(403)
+                else:
+                    body = json.dumps({"choices": [{"message": {"content": "relay-ok-token-2"}}]}).encode()
+                    self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        up = HTTPServer(("127.0.0.1", 0), MockUpstream)
+        up_port = up.server_address[1]
+        threading.Thread(target=up.serve_forever, daemon=True).start()
+
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+        s.close()
+        httpd = server.make_server("127.0.0.1", port)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+        try:
+            p = providers.create_provider({"name": "Relay Mock", "base_url": "http://127.0.0.1:%d/v1" % up_port})
+            c1 = providers.add_credential(p["id"], "", "sk-EMPTY-1111")
+            c2 = providers.add_credential(p["id"], "", "sk-GOOD-2222")
+            self.assertEqual((c1["priority"], c2["priority"]), (1, 2))
+
+            req = urllib.request.Request(
+                "http://127.0.0.1:%d/relay/%s/chat/completions" % (port, p["id"]),
+                data=json.dumps({"model": "m1", "messages": [{"role": "user", "content": "hi"}]}).encode(),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                payload = json.loads(resp.read().decode("utf-8"))
+            self.assertEqual(payload["choices"][0]["message"]["content"], "relay-ok-token-2")
+            self.assertEqual(len(received_auth), 2)
+            self.assertIn("sk-EMPTY-1111", received_auth[0])
+            self.assertIn("sk-GOOD-2222", received_auth[1])
+            self.assertEqual(providers.get_credential_row(c1["id"])["status"], providers.STATE_QUOTA)
+            self.assertEqual(providers.get_credential_row(c2["id"])["status"], providers.STATE_VALID)
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            up.shutdown()
+            up.server_close()
 
 
 if __name__ == "__main__":

@@ -25,6 +25,7 @@ class ApiError(Exception):
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "AntigravityPluginCanalqb/1.0"
+    disable_nagle_algorithm = True
 
     def log_message(self, fmt: str, *args: Any) -> None:  # silencioso; logs vao para arquivo proprio
         return
@@ -93,11 +94,77 @@ class Handler(BaseHTTPRequestHandler):
         parts = [urllib.parse.unquote(p) for p in path.split("/") if p]
         return parts[index] if len(parts) > index else ""
 
+    # ------------------------------------------------------------------ RELAY (multi-token failover)
+    def _handle_relay(self, method: str) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        parts = [urllib.parse.unquote(p) for p in parsed.path.split("/") if p]
+        if len(parts) < 2 or parts[0] != "relay":
+            self._json({"error": "Rota de relay invalida"}, 404)
+            return
+        provider_id = parts[1]
+        subpath = "/".join(parts[2:])
+        if parsed.query:
+            subpath = (subpath + "?" + parsed.query) if subpath else ("?" + parsed.query)
+        raw_body = None
+        if method in ("POST", "PUT", "PATCH"):
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = 0
+            if length > 20 * 1024 * 1024:
+                self._json({"error": "Corpo muito grande"}, 413)
+                return
+            raw_body = self.rfile.read(length) if length > 0 else b""
+        incoming = {k: v for k, v in self.headers.items()}
+        status, resp_hdrs, stream_resp, err_body = routing.relay_upstream_open(
+            provider_id, subpath, method, raw_body, incoming
+        )
+        skip_resp = {"transfer-encoding", "connection", "keep-alive", "content-encoding"}
+        if stream_resp is not None:
+            try:
+                self.send_response(status)
+                has_ct = False
+                for k, v in resp_hdrs.items():
+                    if k.lower() in skip_resp:
+                        continue
+                    if k.lower() == "content-type":
+                        has_ct = True
+                    self.send_header(k, v)
+                if not has_ct:
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                reader = getattr(stream_resp, "read1", stream_resp.read)
+                while True:
+                    chunk = reader(8192)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+            finally:
+                try:
+                    stream_resp.close()
+                except Exception:
+                    pass
+        else:
+            body = err_body if err_body is not None else b""
+            ct = "application/json; charset=utf-8"
+            for k, v in resp_hdrs.items():
+                if k.lower() == "content-type":
+                    ct = v
+                    break
+            self._send(status, body, ct)
+
     # ------------------------------------------------------------------ GET
     def do_GET(self) -> None:  # noqa: N802
         try:
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
+            if path.startswith("/relay/"):
+                self._handle_relay("GET")
+                return
             qs = urllib.parse.parse_qs(parsed.query)
             if path in ("/", "/index.html"):
                 if not UI_FILE.exists():
@@ -116,6 +183,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/providers":
                 self._json(providers.list_providers())
                 return
+            if path == "/api/credentials":
+                self._json(providers.list_credentials())
+                return
             if path.startswith("/api/providers/") and path.endswith("/credentials"):
                 pid = self._seg(path, 2)
                 self._json(providers.list_credentials(pid))
@@ -130,6 +200,9 @@ class Handler(BaseHTTPRequestHandler):
                     "active": (qs.get("active") or [""])[0] or None,
                 }
                 self._json(providers.list_models(filters))
+                return
+            if path == "/api/antigravity-models":
+                self._json(providers.list_antigravity_models_state())
                 return
             if path.startswith("/api/models/") and path.count("/") == 3:
                 self._json(providers.get_model(self._seg(path, 2)))
@@ -218,6 +291,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
+            if path.startswith("/relay/"):
+                self._handle_relay(method)
+                return
             data = self._read_json() if method in ("POST", "PATCH", "PUT") else {}
             seg = [urllib.parse.unquote(p) for p in path.split("/") if p]
             # /api/providers...
@@ -226,10 +302,13 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(p, 201)
                 return
             if len(seg) == 3 and seg[:2] == ["api", "providers"] and method in ("PATCH", "PUT"):
-                self._json(providers.update_provider(seg[2], data))
+                p = providers.update_provider(seg[2], data)
+                self._after_catalog_change()
+                self._json(p)
                 return
             if len(seg) == 3 and seg[:2] == ["api", "providers"] and method == "DELETE":
                 providers.delete_provider(seg[2])
+                self._after_catalog_change()
                 self._json({"ok": True})
                 return
             if len(seg) == 4 and seg[:2] == ["api", "providers"] and seg[3] == "sync" and method == "POST":
@@ -239,8 +318,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(res)
                 return
             if len(seg) == 4 and seg[:2] == ["api", "providers"] and seg[3] == "credentials" and method == "POST":
-                cred = providers.add_credential(seg[2], data.get("label") or "", data.get("token") or "",
-                                                int(data.get("priority") or 10))
+                raw_prio = data.get("priority")
+                prio = int(raw_prio) if raw_prio not in (None, "", 0, "0") else None
+                cred = providers.add_credential(seg[2], data.get("label") or "", data.get("token") or "", prio)
                 result = None
                 if data.get("validate", True):
                     result = providers.validate_credential(cred["id"])
@@ -248,14 +328,25 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"credential": cred, "validation": result, "addon_write": write_res}, 201)
                 return
             if len(seg) == 3 and seg[:2] == ["api", "credentials"] and method in ("PATCH", "PUT"):
-                self._json(providers.update_credential(seg[2], data))
+                cred = providers.update_credential(seg[2], data)
+                val_res = None
+                if data.get("validate"):
+                    val_res = providers.validate_credential(seg[2])
+                write_res = self._after_catalog_change()
+                if data.get("validate"):
+                    self._json({"credential": cred, "validation": val_res, "addon_write": write_res})
+                else:
+                    self._json(cred)
                 return
             if len(seg) == 3 and seg[:2] == ["api", "credentials"] and method == "DELETE":
                 providers.delete_credential(seg[2])
+                self._after_catalog_change()
                 self._json({"ok": True})
                 return
             if len(seg) == 4 and seg[:2] == ["api", "credentials"] and seg[3] == "validate" and method == "POST":
-                self._json(providers.validate_credential(seg[2]))
+                val_res = providers.validate_credential(seg[2])
+                self._after_catalog_change()
+                self._json(val_res)
                 return
             if path == "/api/models" and method == "POST":
                 pid = data.get("provider_id") or ""
@@ -264,10 +355,13 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"model": m, "addon_write": write_res}, 201)
                 return
             if len(seg) == 3 and seg[:2] == ["api", "models"] and method in ("PATCH", "PUT"):
-                self._json(providers.update_model(seg[2], data))
+                m = providers.update_model(seg[2], data)
+                self._after_catalog_change()
+                self._json(m)
                 return
             if len(seg) == 3 and seg[:2] == ["api", "models"] and method == "DELETE":
                 providers.delete_custom_model(seg[2])
+                self._after_catalog_change()
                 self._json({"ok": True})
                 return
             if len(seg) == 4 and seg[:2] == ["api", "models"] and seg[3] == "config" and method in ("PUT", "PATCH", "POST"):
@@ -280,8 +374,44 @@ class Handler(BaseHTTPRequestHandler):
                 write_res = self._after_catalog_change()
                 self._json({"config": cfg, "addon_write": write_res})
                 return
+            if path == "/api/models/retest-unavailable" and method == "POST":
+                force = bool(data.get("force", True))
+                res = routing.retest_unavailable_models(force=force)
+                self._json(res)
+                return
             if len(seg) == 4 and seg[:2] == ["api", "models"] and seg[3] == "test" and method == "POST":
-                self._json(routing.test_model(seg[2]))
+                res = routing.test_model(seg[2])
+                self._after_catalog_change()
+                self._json(res)
+                return
+            if path == "/api/antigravity-models/add" and method == "POST":
+                ids = data.get("model_ids") or ([data["model_id"]] if data.get("model_id") else [])
+                res = providers.set_antigravity_models(ids, True)
+                res["addon_write"] = self._after_catalog_change()
+                self._json(res)
+                return
+            if path == "/api/antigravity-models/remove" and method == "POST":
+                ids = data.get("model_ids") or ([data["model_id"]] if data.get("model_id") else [])
+                res = providers.set_antigravity_models(ids, False)
+                res["addon_write"] = self._after_catalog_change()
+                self._json(res)
+                return
+            if path == "/api/antigravity-models/enable-free" and method == "POST":
+                res = providers.enable_free_models_in_antigravity(
+                    provider_id=(data.get("provider_id") or "").strip() or None,
+                    only_with_credentials=bool(data.get("only_with_credentials", True)),
+                )
+                res["addon_write"] = self._after_catalog_change()
+                self._json(res)
+                return
+            if path == "/api/antigravity-models/clear" and method == "POST":
+                res = providers.clear_antigravity_models()
+                res["addon_write"] = self._after_catalog_change()
+                self._json(res)
+                return
+            if path == "/api/antigravity-models/apply" and method == "POST":
+                write_res = self._after_catalog_change()
+                self._json({"ok": bool(write_res.get("ok")), "addon_write": write_res})
                 return
             if path == "/api/preferences" and method == "POST":
                 pref = routing.set_preference(
@@ -312,6 +442,25 @@ class Handler(BaseHTTPRequestHandler):
                     notifications.mark_shown(int(data["id"]))
                 self._json({"ok": True})
                 return
+            if path == "/api/notifications/purge" and method == "POST":
+                hours = float(data.get("hours") if data.get("hours") is not None else 24)
+                deleted = notifications.purge_read_older_than(hours=hours)
+                self._json({"ok": True, "deleted": deleted, "hours": hours})
+                return
+            if path == "/api/notifications/clear" and method == "POST":
+                deleted = notifications.clear_all()
+                self._json({"ok": True, "deleted": deleted})
+                return
+            if len(seg) == 3 and seg[:2] == ["api", "notifications"] and method == "DELETE":
+                try:
+                    nid = int(seg[2])
+                except ValueError:
+                    raise ApiError(400, "ID de notificacao invalido")
+                ok = notifications.delete_notification(nid)
+                if not ok:
+                    raise ApiError(404, "Notificacao nao encontrada")
+                self._json({"ok": True, "id": nid})
+                return
             if path == "/api/port" and method == "POST":
                 res = proxy_manager.set_port(int(data.get("port") or 0), origin="ui")
                 self._json(res, 200 if res.get("ok") else 400)
@@ -337,12 +486,24 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(res, 200 if res.get("ok") else 500)
                 return
             if path == "/api/settings" and method == "POST":
-                allowed = {"notification_policy", "sync_interval", "tray_click_action", "start_minimized"}
+                allowed = {
+                    "notification_policy", "sync_interval", "unavailable_retest_interval_min",
+                    "tray_click_action", "start_minimized",
+                }
                 key = data.get("key")
                 if key not in allowed:
                     raise ApiError(400, "Configuracao nao editavel por esta rota")
-                db.set_setting(key, str(data.get("value") or ""), "ui")
-                self._json({"ok": True, "key": key, "value": data.get("value")})
+                val = str(data.get("value") or "")
+                if key == "unavailable_retest_interval_min":
+                    try:
+                        iv = int(val)
+                    except ValueError:
+                        raise ApiError(400, "Intervalo deve ser numerico (em minutos)")
+                    if iv < 5 or iv > 1440:
+                        raise ApiError(400, "Intervalo de re-teste deve estar entre 5 e 1440 minutos")
+                    val = str(iv)
+                db.set_setting(key, val, "ui")
+                self._json({"ok": True, "key": key, "value": val})
                 return
             raise ApiError(404, "Rota nao encontrada")
         except ApiError as exc:
@@ -357,17 +518,45 @@ class Handler(BaseHTTPRequestHandler):
 
 def make_server(host: str = "127.0.0.1", port: int | None = None) -> ThreadingHTTPServer:
     db.init_db()
+    try:
+        if providers.deduplicate_credentials() > 0:
+            proxy_manager.write_addon_models()
+    except Exception:
+        pass
     port = int(port or proxy_manager.get_web_port())
     httpd = ThreadingHTTPServer((host, port), Handler)
     httpd.daemon_threads = True
     return httpd
 
 
+def _unavailable_retest_loop(stop_event: threading.Event, poll_seconds: float = 60.0) -> None:
+    """Thread leve em segundo plano: verifica a cada minuto se algum modelo indisponivel ja completou 1h."""
+    # Aguarda 60s apos o boot antes da primeira verificacao para nao competir com a inicializacao
+    if stop_event.wait(poll_seconds):
+        return
+    while not stop_event.is_set():
+        try:
+            routing.retest_unavailable_models(force=False)
+        except Exception:
+            pass
+        if stop_event.wait(poll_seconds):
+            break
+
+
 def serve_forever(port: int | None = None) -> None:
     httpd = make_server("127.0.0.1", port)
+    stop_event = threading.Event()
+    worker = threading.Thread(
+        target=_unavailable_retest_loop,
+        args=(stop_event, 60.0),
+        name="unavailable-retest-worker",
+        daemon=True,
+    )
+    worker.start()
     try:
         httpd.serve_forever()
     finally:
+        stop_event.set()
         httpd.server_close()
 
 

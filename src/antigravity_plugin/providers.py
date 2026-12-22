@@ -12,7 +12,7 @@ import urllib.request
 from datetime import datetime, timezone
 from typing import Any
 
-from . import db, notifications, security
+from . import db, http_pool, notifications, security
 
 USER_AGENT = "Antigravity-plugin-canalqb/%s" % db.paths.version()
 
@@ -34,6 +34,63 @@ STATE_TIMEOUT = "timeout"
 STATE_UNKNOWN = "unknown_error"
 
 ACTION_STATES = {STATE_INVALID_TOKEN, STATE_EXPIRED, STATE_NO_CREDITS, STATE_QUOTA, STATE_BUDGET}
+# Falhas proprias do modelo/endpoint (justificam marcar modelo como indisponivel).
+MODEL_FAILURE_STATES = {STATE_MODEL_UNAVAILABLE, STATE_UNSUPPORTED_API, STATE_MODEL_NO_ACCESS}
+# Falhas de credencial/rede/config que nao devem trancar modelos permanentemente apos troca de token.
+RECOVERABLE_MODEL_TEST_STATES = {
+    STATE_INVALID_TOKEN, STATE_EXPIRED, STATE_NO_CREDITS, STATE_QUOTA, STATE_BUDGET,
+    STATE_RATE_LIMITED, STATE_CONFIG_ERROR, STATE_NETWORK, STATE_TIMEOUT, STATE_UNKNOWN, "error",
+}
+
+
+def extract_error_detail(payload: Any, body_text: str = "") -> str:
+    """Extrai mensagem detalhada de erro de payloads variados (OpenAI, TokenRouter/NewAPI, etc.)."""
+    parts: list[str] = []
+    if isinstance(payload, dict):
+        err_obj = payload.get("error")
+        if isinstance(err_obj, dict):
+            for k in ("message", "detail"):
+                val = err_obj.get(k)
+                if val and str(val).strip():
+                    parts.append(str(val).strip())
+                    break
+        elif isinstance(err_obj, str) and err_obj.strip():
+            parts.append(err_obj.strip())
+        # Provedores como TokenRouter/NewAPI trazem detalhe extra no campo "message" de topo
+        # (ex.: "Your account quota is running low ($0.00), Please recharge...").
+        for k in ("message", "detail"):
+            top = payload.get(k)
+            if top and str(top).strip():
+                t = str(top).strip()
+                if not any(t.lower() in p.lower() or p.lower() in t.lower() for p in parts):
+                    parts.append(t)
+                break
+    elif isinstance(payload, str) and payload.strip():
+        parts.append(payload.strip())
+    if not parts and body_text:
+        clean = body_text.strip()
+        if clean and not clean.startswith("<"):
+            parts.append(clean)
+    joined = " — ".join(parts)
+    return joined[:280]
+
+
+def _touch_provider(conn, provider_id: str, ts: str | None = None) -> None:
+    if not provider_id:
+        return
+    conn.execute("UPDATE providers SET updated_at=? WHERE id=?", (ts or db.now_iso(), provider_id))
+
+
+def _recover_models_after_credential_change(conn, provider_id: str, ts: str | None = None) -> None:
+    """Restaura disponibilidade de modelos que falharam apenas por erro de credencial/cota/rede."""
+    if not provider_id:
+        return
+    placeholders = ",".join("?" for _ in RECOVERABLE_MODEL_TEST_STATES)
+    conn.execute(
+        """UPDATE models SET availability_status='available', test_status='', updated_at=?
+           WHERE provider_id=? AND tested=0 AND test_status IN (%s)""" % placeholders,
+        [ts or db.now_iso(), provider_id, *RECOVERABLE_MODEL_TEST_STATES],
+    )
 
 
 class HttpError(Exception):
@@ -45,7 +102,7 @@ class HttpError(Exception):
 
 
 def _ssl_context() -> ssl.SSLContext:
-    return ssl.create_default_context()
+    return http_pool.get_ssl_context()
 
 
 def http_request(
@@ -55,7 +112,7 @@ def http_request(
     body: dict | list | bytes | None = None,
     timeout: float = 60.0,
 ) -> tuple[int, Any, dict[str, str]]:
-    """Requisicao HTTP com urllib; devolve (status, corpo_json_ou_texto, headers)."""
+    """Requisicao HTTP com Keep-Alive pool; devolve (status, corpo_json_ou_texto, headers)."""
     hdrs = {"User-Agent": USER_AGENT, "Accept": "application/json"}
     if headers:
         hdrs.update(headers)
@@ -68,17 +125,23 @@ def http_request(
             data = body.encode("utf-8")
         else:
             data = body
-    req = urllib.request.Request(url, data=data, headers=hdrs, method=method.upper())
     try:
-        with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as resp:
+        resp = http_pool.open_pooled_request(method.upper(), url, headers=hdrs, body=data, timeout=timeout)
+        try:
             raw = resp.read()
             status = resp.status
             resp_headers = {k.lower(): v for k, v in resp.headers.items()}
-    except urllib.error.HTTPError as exc:
-        raw = exc.read() if exc.fp else b""
-        text = raw.decode("utf-8", errors="replace")
-        status = exc.code
-        resp_headers = {k.lower(): v for k, v in (exc.headers.items() if exc.headers else [])}
+        finally:
+            resp.close()
+    except (TimeoutError, socket.timeout):
+        raise TimeoutError("Tempo esgotado ao conectar em %s" % url)
+    except OSError as exc:
+        if "timed out" in str(exc).lower():
+            raise TimeoutError("Tempo esgotado ao conectar em %s" % url)
+        raise ConnectionError("Falha de rede ao conectar em %s: %s" % (url, exc))
+
+    text = raw.decode("utf-8", errors="replace")
+    if status >= 400:
         try:
             payload = json.loads(text) if text else None
         except ValueError:
@@ -87,14 +150,6 @@ def http_request(
         err.payload = payload  # type: ignore[attr-defined]
         err.headers = resp_headers  # type: ignore[attr-defined]
         raise err
-    except urllib.error.URLError as exc:
-        reason = getattr(exc, "reason", exc)
-        if isinstance(reason, (TimeoutError, socket.timeout)) or "timed out" in str(reason).lower():
-            raise TimeoutError("Tempo esgotado ao conectar em %s" % url)
-        raise ConnectionError("Falha de rede ao conectar em %s: %s" % (url, reason))
-    except (TimeoutError, socket.timeout):
-        raise TimeoutError("Tempo esgotado ao conectar em %s" % url)
-    text = raw.decode("utf-8", errors="replace")
     try:
         payload = json.loads(text) if text else None
     except ValueError:
@@ -118,6 +173,35 @@ def chat_incompatibility_reason(model: dict) -> str:
     return ""
 
 
+_FREE_MARKER_RE = re.compile(r"(?:^|[:/\-\s(\[])free(?:$|[:/\-\s)\]])", re.IGNORECASE)
+
+
+def is_free_model(model: dict) -> bool:
+    """Identifica se o modelo e gratuito (local, marcador :free/-free/(free), preco 0 ou NIM)."""
+    pid = (model.get("provider_id") or "").lower()
+    ptype = (model.get("provider_type") or "").lower()
+    if ptype == "local" or pid in ("ollama", "nvidia"):
+        return True
+    ext = str(model.get("external_model_id") or "")
+    name = str(model.get("display_name") or "")
+    if _FREE_MARKER_RE.search(ext) or _FREE_MARKER_RE.search(name):
+        return True
+    pricing = model.get("pricing_metadata")
+    if isinstance(pricing, str):
+        pricing = db.json_load(pricing, {})
+    if isinstance(pricing, dict) and pricing:
+        price_vals = []
+        for k in ("prompt", "completion", "input", "output"):
+            if k in pricing and pricing[k] not in (None, ""):
+                try:
+                    price_vals.append(float(pricing[k]))
+                except (TypeError, ValueError):
+                    pass
+        if price_vals and all(v == 0.0 for v in price_vals):
+            return True
+    return False
+
+
 def classify_error(status: int | None, body_text: str = "") -> tuple[str, str]:
     """Classifica erro HTTP/fornecedor em estado interno + mensagem segura."""
     if status is None:
@@ -126,8 +210,14 @@ def classify_error(status: int | None, body_text: str = "") -> tuple[str, str]:
             return STATE_TIMEOUT, "Tempo esgotado"
         return STATE_NETWORK, "Falha de rede"
     low = (body_text or "").lower()
-    quota_words = ("quota", "credit", "insufficient", "balance", "budget", "cota", "saldo")
+    quota_words = (
+        "quota", "credit", "insufficient", "balance", "budget", "cota", "saldo",
+        "billing", "recharge", "payment", "exhausted", "depleted",
+        "usage limit", "limit exceeded", "plan limit",
+    )
     if status == 400:
+        if any(w in low for w in quota_words):
+            return STATE_QUOTA, "Cota/credito insuficiente (HTTP 400)"
         if ("not supported by any provider" in low or "model_not_supported" in low or
                 "is not supported by any provider you have enabled" in low):
             return STATE_MODEL_UNAVAILABLE, "Modelo nao suportado pelos provedores habilitados no fornecedor"
@@ -158,6 +248,8 @@ def classify_error(status: int | None, body_text: str = "") -> tuple[str, str]:
             return STATE_QUOTA, "Limite/cota atingido (HTTP 429)"
         return STATE_RATE_LIMITED, "Limite temporario de requisicoes (HTTP 429)"
     if status in (500, 502, 503, 504):
+        if "maintenance" in low or "model_maintenance" in low or "manutencao" in low:
+            return STATE_MODEL_UNAVAILABLE, "Modelo em manutencao no fornecedor (HTTP %s)" % status
         return STATE_MODEL_UNAVAILABLE, "Fornecedor indisponivel (HTTP %s)" % status
     return STATE_UNKNOWN, "Erro desconhecido (HTTP %s)" % status
 
@@ -193,22 +285,38 @@ def _provider_headers(provider: dict, secret: str | None, extra: dict | None = N
 def list_providers() -> list[dict]:
     conn = db.connect()
     try:
-        rows = conn.execute("SELECT * FROM providers ORDER BY builtin DESC, name COLLATE NOCASE").fetchall()
+        rows = conn.execute(
+            """SELECT p.*,
+                      MAX(
+                          COALESCE(p.updated_at, ''),
+                          COALESCE(p.created_at, ''),
+                          COALESCE((SELECT MAX(c.updated_at) FROM credentials c WHERE c.provider_id = p.id), '')
+                      ) AS last_activity_at
+               FROM providers p
+               ORDER BY last_activity_at DESC, p.created_at DESC, p.builtin DESC, p.name COLLATE NOCASE"""
+        ).fetchall()
+        cred_counts = {
+            r["provider_id"]: r["n"]
+            for r in conn.execute("SELECT provider_id, COUNT(*) n FROM credentials GROUP BY provider_id").fetchall()
+        }
+        model_counts = {
+            r["provider_id"]: (r["total"], r["active"])
+            for r in conn.execute(
+                """SELECT provider_id,
+                          COUNT(*) AS total,
+                          SUM(CASE WHEN enabled=1 AND availability_status='available' THEN 1 ELSE 0 END) AS active
+                   FROM models GROUP BY provider_id"""
+            ).fetchall()
+        }
         result = []
         for r in rows:
             d = db.row_to_dict(r)
             d["default_headers"] = db.json_load(d.get("default_headers"), {})
             d["default_payload"] = db.json_load(d.get("default_payload"), {})
-            d["credential_count"] = conn.execute(
-                "SELECT COUNT(*) n FROM credentials WHERE provider_id=?", (d["id"],)
-            ).fetchone()["n"]
-            d["model_count"] = conn.execute(
-                "SELECT COUNT(*) n FROM models WHERE provider_id=?", (d["id"],)
-            ).fetchone()["n"]
-            d["active_model_count"] = conn.execute(
-                "SELECT COUNT(*) n FROM models WHERE provider_id=? AND enabled=1 AND availability_status='available'",
-                (d["id"],),
-            ).fetchone()["n"]
+            d["credential_count"] = int(cred_counts.get(d["id"], 0))
+            mc = model_counts.get(d["id"], (0, 0))
+            d["model_count"] = int(mc[0] or 0)
+            d["active_model_count"] = int(mc[1] or 0)
             result.append(d)
         return result
     finally:
@@ -358,14 +466,114 @@ def get_credential_secret(credential_id: str) -> str:
     return security.unprotect(row["secret"])
 
 
-def add_credential(provider_id: str, label: str, token: str, priority: int = 10, origin: str = "ui") -> dict:
+def next_credential_priority(provider_id: str) -> int:
+    """Retorna a proxima prioridade sequencial automatica (1, 2, 3...) do fornecedor."""
+    conn = db.connect()
+    try:
+        row = conn.execute(
+            "SELECT COALESCE(MAX(priority), 0) AS m FROM credentials WHERE provider_id=?",
+            (provider_id,),
+        ).fetchone()
+        return int(row["m"] or 0) + 1
+    finally:
+        conn.close()
+
+
+def deduplicate_credentials(
+    provider_id: str | None = None,
+    keep_id: str | None = None,
+    touch_provider: bool = False,
+) -> int:
+    """Remove tokens duplicados dentro do mesmo fornecedor (comparacao segura em memoria).
+
+    Se `keep_id` for informado, preserva esse registro no grupo duplicado (herdando a menor
+    prioridade do grupo quando conveniente) e remove as demais duplicidades.
+    No inicio/reinicio do sistema (`keep_id=None`), preserva a credencial ativa/valida de menor prioridade.
+    """
+    conn = db.connect()
+    try:
+        if provider_id:
+            rows = conn.execute(
+                "SELECT * FROM credentials WHERE provider_id=? ORDER BY priority ASC, created_at ASC, id ASC",
+                (provider_id,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM credentials ORDER BY provider_id ASC, priority ASC, created_at ASC, id ASC"
+            ).fetchall()
+        groups: dict[tuple[str, str], list[dict]] = {}
+        for r in rows:
+            d = db.row_to_dict(r)
+            try:
+                plain = security.unprotect(d.get("secret") or "").strip()
+            except Exception:
+                continue
+            if not plain:
+                continue
+            groups.setdefault((d["provider_id"], plain), []).append(d)
+
+        delete_ids: list[str] = []
+        touched_provs: set[str] = set()
+        for (pid, _plain), items in groups.items():
+            if len(items) < 2:
+                continue
+            keeper = None
+            if keep_id:
+                keeper = next((x for x in items if x["id"] == keep_id), None)
+            if keeper is None:
+                # Prefere ativa > valida > menor prioridade > mais antiga
+                items_sorted = sorted(
+                    items,
+                    key=lambda x: (
+                        0 if int(x.get("enabled") or 0) else 1,
+                        0 if x.get("status") == STATE_VALID else 1,
+                        int(x.get("priority") or 0),
+                        x.get("created_at") or "",
+                        x["id"],
+                    ),
+                )
+                keeper = items_sorted[0]
+            else:
+                # Se o usuario reinseriu um token que ja tinha prioridade menor (melhor), preserva a menor prioridade
+                min_prio = min(int(x.get("priority") or 1) for x in items)
+                if min_prio < int(keeper.get("priority") or 1):
+                    conn.execute("UPDATE credentials SET priority=? WHERE id=?", (min_prio, keeper["id"]))
+            for item in items:
+                if item["id"] != keeper["id"]:
+                    delete_ids.append(item["id"])
+            touched_provs.add(pid)
+
+        if not delete_ids:
+            return 0
+        placeholders = ",".join("?" for _ in delete_ids)
+        cur = conn.execute("DELETE FROM credentials WHERE id IN (%s)" % placeholders, delete_ids)
+        if touch_provider:
+            ts = db.now_iso()
+            for pid in touched_provs:
+                _touch_provider(conn, pid, ts)
+        conn.commit()
+        return cur.rowcount
+    finally:
+        conn.close()
+
+
+def add_credential(provider_id: str, label: str, token: str, priority: int | None = None, origin: str = "ui") -> dict:
     token = (token or "").strip()
     if not token:
         raise ValueError("Token/API key e obrigatorio")
     if not get_provider(provider_id):
         raise KeyError("Fornecedor nao encontrado")
+    if priority is None or int(priority) <= 0:
+        prio = next_credential_priority(provider_id)
+    else:
+        prio = int(priority)
     if not label or not label.strip():
-        label = "Token %d" % len(list_credentials(provider_id))
+        existing = list_credentials(provider_id)
+        existing_labels = {c.get("label") for c in existing}
+        n = len(existing) + 1
+        while ("Token %d" % n) in existing_labels:
+            n += 1
+        label = "Token %d" % n
     cid = db.new_id("cred")
     ts = db.now_iso()
     conn = db.connect()
@@ -375,14 +583,18 @@ def add_credential(provider_id: str, label: str, token: str, priority: int = 10,
             (id, provider_id, label, secret, secret_mask, priority, status, enabled, created_at, updated_at)
             VALUES (?,?,?,?,?,?,?,1,?,?)""",
             (cid, provider_id, label.strip(), security.protect(token), security.mask_secret(token),
-             int(priority), STATE_UNTESTED, ts, ts),
+             prio, STATE_UNTESTED, ts, ts),
         )
+        _touch_provider(conn, provider_id, ts)
+        _recover_models_after_credential_change(conn, provider_id, ts)
         conn.commit()
     finally:
         conn.close()
+    removed = deduplicate_credentials(provider_id=provider_id, keep_id=cid, touch_provider=False)
     row = get_credential_row(cid)
     assert row is not None
     row.pop("secret", None)
+    row["duplicates_removed"] = removed
     return row
 
 
@@ -402,32 +614,49 @@ def update_credential(credential_id: str, data: dict) -> dict:
                     v = int(v)
                 sets.append("%s=?" % k)
                 vals.append(v)
-        if data.get("token"):
+        token_changed = bool(data.get("token"))
+        if token_changed:
             token = str(data["token"]).strip()
-            sets += ["secret=?", "secret_mask=?", "status=?", "consecutive_failures=0"]
+            sets += [
+                "secret=?", "secret_mask=?", "status=?", "consecutive_failures=0",
+                "last_validated_at=NULL", "last_error_code=NULL", "last_error_message_safe=NULL",
+                "quota_metadata='{}'", "reset_at=NULL",
+            ]
             vals += [security.protect(token), security.mask_secret(token), STATE_UNTESTED]
         if not sets:
             d = db.row_to_dict(row)
             d.pop("secret", None)
             return d
+        ts = db.now_iso()
         sets.append("updated_at=?")
-        vals.append(db.now_iso())
+        vals.append(ts)
         vals.append(credential_id)
         conn.execute("UPDATE credentials SET %s WHERE id=?" % ", ".join(sets), vals)
+        _touch_provider(conn, row["provider_id"], ts)
+        if token_changed or (data.get("enabled") is True):
+            _recover_models_after_credential_change(conn, row["provider_id"], ts)
         conn.commit()
-        d = db.row_to_dict(conn.execute("SELECT * FROM credentials WHERE id=?", (credential_id,)).fetchone())
-        d.pop("secret", None)
-        return d
+        prov_id = row["provider_id"]
     finally:
         conn.close()
+    removed = 0
+    if token_changed:
+        removed = deduplicate_credentials(provider_id=prov_id, keep_id=credential_id, touch_provider=False)
+    d = get_credential_row(credential_id)
+    assert d is not None
+    d.pop("secret", None)
+    d["duplicates_removed"] = removed
+    return d
 
 
 def delete_credential(credential_id: str) -> None:
     conn = db.connect()
     try:
-        cur = conn.execute("DELETE FROM credentials WHERE id=?", (credential_id,))
-        if cur.rowcount == 0:
+        row = conn.execute("SELECT provider_id FROM credentials WHERE id=?", (credential_id,)).fetchone()
+        if not row:
             raise KeyError("Credencial nao encontrada")
+        conn.execute("DELETE FROM credentials WHERE id=?", (credential_id,))
+        _touch_provider(conn, row["provider_id"])
         conn.commit()
     finally:
         conn.close()
@@ -446,8 +675,13 @@ def pick_credential(provider_id: str, prefer_healthy: bool = True) -> dict | Non
     if not rows:
         return None
     if prefer_healthy:
+        hard_bad = (STATE_INVALID_TOKEN, STATE_EXPIRED, STATE_NO_CREDITS, STATE_QUOTA, STATE_BUDGET)
+        soft_bad = (STATE_RATE_LIMITED, STATE_TIMEOUT, STATE_NETWORK)
         for r in rows:
-            if r["status"] not in (STATE_INVALID_TOKEN, STATE_EXPIRED, STATE_NO_CREDITS, STATE_QUOTA, STATE_BUDGET):
+            if r["status"] not in hard_bad and r["status"] not in soft_bad:
+                return db.row_to_dict(r)
+        for r in rows:
+            if r["status"] not in hard_bad:
                 return db.row_to_dict(r)
     return db.row_to_dict(rows[0])
 
@@ -521,17 +755,18 @@ def validate_credential(credential_id: str) -> dict:
             _update_credential_result(credential_id, state, "ok", msg, quota=quota or None)
         else:
             _update_credential_result(credential_id, state, str(status_code or ""), msg)
+        if state == STATE_VALID:
+            conn = db.connect()
+            try:
+                _recover_models_after_credential_change(conn, provider["id"])
+                conn.commit()
+            finally:
+                conn.close()
     except HttpError as exc:
         state, msg = classify_error(exc.status, exc.body)
-        try:
-            payload = getattr(exc, "payload", None)
-            if isinstance(payload, dict):
-                err_obj = payload.get("error") if isinstance(payload.get("error"), dict) else payload
-                detail = err_obj.get("message") or err_obj.get("detail") or ""
-                if detail:
-                    msg = "%s: %s" % (msg, str(detail)[:160])
-        except Exception:
-            pass
+        detail = extract_error_detail(getattr(exc, "payload", None), exc.body)
+        if detail:
+            msg = "%s: %s" % (msg, detail)
         result.update({"status": state, "message": msg, "http_status": exc.status})
         _update_credential_result(credential_id, state, str(exc.status), msg)
     except TimeoutError as exc:
@@ -738,37 +973,64 @@ def sync_provider(provider_id: str, origin: str = "sync") -> dict:
     finally:
         conn.close()
 
-    secret = None
-    cred = pick_credential(provider_id)
-    if cred:
-        try:
-            secret = security.unprotect(cred["secret"])
-        except Exception:
-            secret = None
+    # Coleta credenciais ativas ordenadas por saude/prioridade para failover na sincronizacao
+    conn = db.connect()
+    try:
+        cred_rows = conn.execute(
+            "SELECT * FROM credentials WHERE provider_id=? AND enabled=1 ORDER BY priority ASC, created_at ASC",
+            (provider_id,),
+        ).fetchall()
+    finally:
+        conn.close()
+    hard_bad = (STATE_INVALID_TOKEN, STATE_EXPIRED, STATE_NO_CREDITS, STATE_QUOTA, STATE_BUDGET)
+    creds = [db.row_to_dict(r) for r in cred_rows]
+    creds.sort(key=lambda c: 1 if (c.get("status") in hard_bad) else 0)
+
     fetched = None
     if not ((provider.get("models_url") or "").strip() or (provider.get("base_url") or "").strip()):
         status = "error"
         error_safe = "Fornecedor sem URL base/endpoint de modelos configurado"
     else:
-        try:
-            fetched = fetch_provider_models(provider, secret)
-        except HttpError as exc:
-            state, msg = classify_error(exc.status, exc.body)
-            status = "error"
-            error_safe = "%s: %s" % (state, msg)
-            fetched = None
-        except TimeoutError as exc:
-            status = "error"
-            error_safe = "timeout: %s" % exc
-            fetched = None
-        except (ConnectionError, OSError) as exc:
-            status = "error"
-            error_safe = "network: %s" % exc
-            fetched = None
-        except Exception as exc:
-            status = "error"
-            error_safe = "erro ao consultar catalogo (%s)" % type(exc).__name__
-            fetched = None
+        candidates: list[dict | None] = creds[:6] if creds else [None]
+        for cand in candidates:
+            secret = None
+            if cand and cand.get("secret"):
+                try:
+                    secret = security.unprotect(cand["secret"])
+                except Exception:
+                    secret = None
+            try:
+                fetched = fetch_provider_models(provider, secret)
+                status = "ok"
+                error_safe = None
+                break
+            except HttpError as exc:
+                state, msg = classify_error(exc.status, exc.body)
+                detail = extract_error_detail(getattr(exc, "payload", None), exc.body)
+                if detail:
+                    msg = "%s: %s" % (msg, detail)
+                if cand and cand.get("id") and state in (STATE_INVALID_TOKEN, STATE_EXPIRED):
+                    _update_credential_result(cand["id"], state, str(exc.status), msg)
+                status = "error"
+                error_safe = "%s: %s" % (state, msg)
+                fetched = None
+                if exc.status not in (401, 403):
+                    break
+            except TimeoutError as exc:
+                status = "error"
+                error_safe = "timeout: %s" % exc
+                fetched = None
+                break
+            except (ConnectionError, OSError) as exc:
+                status = "error"
+                error_safe = "network: %s" % exc
+                fetched = None
+                break
+            except Exception as exc:
+                status = "error"
+                error_safe = "erro ao consultar catalogo (%s)" % type(exc).__name__
+                fetched = None
+                break
 
     if fetched is not None:
         # Remove duplicatas e entradas invalidas retornadas pelo provedor
@@ -808,9 +1070,9 @@ def sync_provider(provider_id: str, origin: str = "sync") -> dict:
                         src_meta = dict(m.get("source_metadata") or {})
                         if manual:
                             src_meta["manual"] = True
-                        # teste reprovado continua indisponivel ate um novo teste passar
+                        # teste reprovado por falha do proprio modelo continua indisponivel ate novo teste passar
                         failed_test = (int(cur.get("tested") or 0) == 0 and
-                                       (cur.get("test_status") or "") not in ("", "ok"))
+                                       (cur.get("test_status") or "") in MODEL_FAILURE_STATES)
                         new_avail = "unavailable" if failed_test else "available"
                         conn.execute(
                             """UPDATE models SET display_name=?, description=?, capabilities=?, context_window=?,
@@ -853,10 +1115,16 @@ def sync_provider(provider_id: str, origin: str = "sync") -> dict:
                         "UPDATE models SET missing_sync_count=?, availability_status=?, updated_at=? WHERE id=?",
                         (misses, new_status, ts, cur["id"]),
                     )
-                conn.execute(
-                    "UPDATE providers SET last_sync_at=?, sync_status=? WHERE id=?",
-                    (ts, "ok", provider_id),
-                )
+                if origin not in ("sync_all", "agendada"):
+                    conn.execute(
+                        "UPDATE providers SET last_sync_at=?, sync_status=?, updated_at=? WHERE id=?",
+                        (ts, "ok", ts, provider_id),
+                    )
+                else:
+                    conn.execute(
+                        "UPDATE providers SET last_sync_at=?, sync_status=? WHERE id=?",
+                        (ts, "ok", provider_id),
+                    )
                 conn.commit()
             finally:
                 conn.close()
@@ -896,9 +1164,10 @@ def sync_all(origin: str = "sync") -> dict:
         provs = conn.execute("SELECT id, name FROM providers WHERE enabled=1 AND sync_enabled=1").fetchall()
     finally:
         conn.close()
+    sync_origin = origin if origin == "agendada" else "sync_all"
     for p in provs:
         try:
-            results.append(sync_provider(p["id"], origin=origin))
+            results.append(sync_provider(p["id"], origin=sync_origin))
         except Exception as exc:
             results.append({"provider_id": p["id"], "provider_name": p["name"], "status": "error",
                             "added": 0, "updated": 0, "unavailable": 0,
@@ -948,8 +1217,14 @@ def list_models(filters: dict | None = None) -> list[dict]:
         d["capabilities"] = db.json_load(d.get("capabilities"), [])
         d["pricing_metadata"] = db.json_load(d.get("pricing_metadata"), {})
         d["source_metadata"] = db.json_load(d.get("source_metadata"), {})
+        d["is_free"] = is_free_model(d)
+        d["show_in_antigravity"] = bool(d.get("show_in_antigravity"))
+        d["chat_compatible"] = not bool(chat_incompatibility_reason(d))
         d["is_preferred"] = d["id"] in preferred_ids
         d["is_local"] = d.get("provider_type") == "local" or d["provider_id"] == "ollama"
+        d["is_free"] = is_free_model(d)
+        d["show_in_antigravity"] = bool(d.get("show_in_antigravity"))
+        d["chat_compatible"] = not bool(chat_incompatibility_reason(d))
         if q:
             hay = _norm(" ".join([d.get("display_name", ""), d.get("external_model_id", ""),
                                   d.get("provider_name", ""), d.get("description", ""),
@@ -992,6 +1267,9 @@ def get_model(model_id: str) -> dict | None:
         d["capabilities"] = db.json_load(d.get("capabilities"), [])
         d["pricing_metadata"] = db.json_load(d.get("pricing_metadata"), {})
         d["source_metadata"] = db.json_load(d.get("source_metadata"), {})
+        d["is_free"] = is_free_model(d)
+        d["show_in_antigravity"] = bool(d.get("show_in_antigravity"))
+        d["chat_compatible"] = not bool(chat_incompatibility_reason(d))
         cfg = conn.execute("SELECT * FROM model_configurations WHERE model_id=?", (model_id,)).fetchone()
         if not cfg:
             ts = db.now_iso()
@@ -1020,19 +1298,21 @@ def update_model(model_id: str, data: dict) -> dict:
         if not row:
             raise KeyError("Modelo nao encontrado")
         sets, vals = [], []
-        for k in ("display_name", "description", "enabled", "tested", "test_status"):
+        for k in ("display_name", "description", "enabled", "tested", "test_status", "show_in_antigravity"):
             if k in data:
                 v = data[k]
-                if k in ("enabled", "tested"):
+                if k in ("enabled", "tested", "show_in_antigravity"):
                     v = 1 if v else 0
                 sets.append("%s=?" % k)
                 vals.append(v)
         if not sets:
             return db.row_to_dict(row)
+        ts = db.now_iso()
         sets.append("updated_at=?")
-        vals.append(db.now_iso())
+        vals.append(ts)
         vals.append(model_id)
         conn.execute("UPDATE models SET %s WHERE id=?" % ", ".join(sets), vals)
+        _touch_provider(conn, row["provider_id"], ts)
         conn.commit()
         return db.row_to_dict(conn.execute("SELECT * FROM models WHERE id=?", (model_id,)).fetchone())
     finally:
@@ -1050,7 +1330,9 @@ def create_custom_model(provider_id: str, data: dict) -> dict:
         found = conn.execute("SELECT id FROM models WHERE provider_id=? AND external_model_id=?", (provider_id, ext)).fetchone()
         if found:
             mid = found["id"]
-            conn.execute("UPDATE models SET updated_at=? WHERE id=?", (db.now_iso(), mid))
+            ts = db.now_iso()
+            conn.execute("UPDATE models SET updated_at=? WHERE id=?", (ts, mid))
+            _touch_provider(conn, provider_id, ts)
             conn.commit()
             return db.row_to_dict(conn.execute("SELECT * FROM models WHERE id=?", (mid,)).fetchone())
         mid = db.new_id("mdl")
@@ -1059,12 +1341,14 @@ def create_custom_model(provider_id: str, data: dict) -> dict:
         conn.execute(
             """INSERT INTO models (id, provider_id, external_model_id, display_name, description, capabilities,
                context_window, output_limit, availability_status, source_metadata, first_seen_at, last_seen_at,
-               enabled, created_at, updated_at)
-               VALUES (?,?,?,?,?,?,?,?,'available',?,?,?,?,?,?)""",
+               enabled, show_in_antigravity, created_at, updated_at)
+               VALUES (?,?,?,?,?,?,?,?,'available',?,?,?,?,?,?,?)""",
             (mid, provider_id, ext, data.get("display_name") or ext, data.get("description") or "",
              json.dumps(caps), data.get("context_window") or None, data.get("output_limit") or None,
-             json.dumps({"manual": True}), ts, ts, 1 if data.get("enabled", True) else 0, ts, ts),
+             json.dumps({"manual": True}), ts, ts, 1 if data.get("enabled", True) else 0,
+             1 if data.get("show_in_antigravity", True) else 0, ts, ts),
         )
+        _touch_provider(conn, provider_id, ts)
         conn.commit()
         return db.row_to_dict(conn.execute("SELECT * FROM models WHERE id=?", (mid,)).fetchone())
     finally:
@@ -1083,6 +1367,7 @@ def delete_custom_model(model_id: str) -> None:
             raise ValueError("Modelos de catalogo nao sao apagados; podem ser desativados")
         conn.execute("DELETE FROM model_configurations WHERE model_id=?", (model_id,))
         conn.execute("DELETE FROM models WHERE id=?", (model_id,))
+        _touch_provider(conn, row["provider_id"])
         conn.commit()
     finally:
         conn.close()
@@ -1141,10 +1426,14 @@ def update_model_config(model_id: str, data: dict) -> dict:
             for jf in json_fields:
                 c[jf] = db.json_load(c.get(jf), {})
             return c
+        ts = db.now_iso()
         sets += ["version=version+1", "custom_config=1", "updated_at=?"]
-        vals.append(db.now_iso())
+        vals.append(ts)
         vals.append(model_id)
         conn.execute("UPDATE model_configurations SET %s WHERE model_id=?" % ", ".join(sets), vals)
+        mrow = conn.execute("SELECT provider_id FROM models WHERE id=?", (model_id,)).fetchone()
+        if mrow:
+            _touch_provider(conn, mrow["provider_id"], ts)
         conn.commit()
         c = db.row_to_dict(conn.execute("SELECT * FROM model_configurations WHERE model_id=?", (model_id,)).fetchone())
         for jf in json_fields:
@@ -1157,16 +1446,174 @@ def update_model_config(model_id: str, data: dict) -> dict:
 def reset_model_config(model_id: str) -> dict:
     conn = db.connect()
     try:
+        ts = db.now_iso()
         conn.execute(
             """UPDATE model_configurations SET credential_policy='auto', invoke_url='', stream=0,
                payload='{}', headers='{}', timeout=1800000, connect_timeout=30, read_timeout=1800,
                token_limits='{}', advanced_parameters='{}', state='enabled', enabled=1,
                custom_config=0, version=version+1, updated_at=? WHERE model_id=?""",
-            (db.now_iso(), model_id),
+            (ts, model_id),
         )
+        mrow = conn.execute("SELECT provider_id FROM models WHERE id=?", (model_id,)).fetchone()
+        if mrow:
+            _touch_provider(conn, mrow["provider_id"], ts)
         conn.commit()
     finally:
         conn.close()
     m = get_model(model_id)
     assert m is not None
     return m["config"]
+
+
+# ---------------------------------------------------------------------------
+# Curadoria de modelos exibidos no Antigravity IDE (custom_models.json)
+# ---------------------------------------------------------------------------
+def list_antigravity_models_state() -> dict:
+    """Retorna todos os modelos com metadados de selecao para o Antigravity IDE."""
+    models = list_models()
+    curated = db.get_setting("antigravity_models_curated", "0") == "1"
+    conn = db.connect()
+    try:
+        cred_provs = {
+            r["provider_id"]
+            for r in conn.execute("SELECT DISTINCT provider_id FROM credentials WHERE enabled=1").fetchall()
+        }
+        enabled_provs = {
+            r["id"]: dict(r)
+            for r in conn.execute("SELECT id, enabled, auth_type, base_url FROM providers").fetchall()
+        }
+    finally:
+        conn.close()
+
+    selected_count = 0
+    free_count = 0
+    exportable_count = 0
+    for m in models:
+        pinfo = enabled_provs.get(m["provider_id"], {})
+        auth_none = (pinfo.get("auth_type") or "bearer").lower() == "none"
+        has_cred = (m["provider_id"] in cred_provs) or auth_none
+        prov_enabled = bool(pinfo.get("enabled", 0))
+        has_url = bool((pinfo.get("base_url") or "").strip())
+        m["provider_has_credential"] = has_cred
+        m["provider_enabled"] = prov_enabled
+        if not curated:
+            # Modo padrao anterior: todos os modelos ativos/disponiveis de fornecedores com credencial eram exportados
+            effective_in_ag = bool(
+                prov_enabled and has_cred and has_url and m["provider_id"] != "ollama"
+                and m.get("enabled") and m.get("availability_status") != "unavailable"
+                and m.get("chat_compatible")
+            )
+            m["effective_in_antigravity"] = effective_in_ag
+        else:
+            m["effective_in_antigravity"] = bool(m.get("show_in_antigravity"))
+        if m["effective_in_antigravity"]:
+            selected_count += 1
+            if (prov_enabled and has_cred and has_url and m["provider_id"] != "ollama"
+                    and m.get("enabled") and m.get("availability_status") != "unavailable"
+                    and m.get("chat_compatible")):
+                exportable_count += 1
+        if m.get("is_free"):
+            free_count += 1
+    return {
+        "curated": curated,
+        "selected_count": selected_count,
+        "exportable_count": exportable_count,
+        "free_count": free_count,
+        "total_count": len(models),
+        "models": models,
+    }
+
+
+def _seed_curated_from_current(conn) -> None:
+    """Ao entrar no modo curado pela primeira vez sem selecao previa, preserva modelos ja marcados."""
+    db.set_setting_conn(conn, "antigravity_models_curated", "1", "ui")
+
+
+def set_antigravity_models(model_ids: list[str], show: bool) -> dict:
+    """Adiciona (show=True) ou remove (show=False) modelos da listagem do Antigravity IDE."""
+    ids = [str(x).strip() for x in (model_ids or []) if str(x).strip()]
+    if not ids:
+        return {"ok": True, "updated": 0}
+    ts = db.now_iso()
+    conn = db.connect()
+    try:
+        was_curated = db.get_setting_conn(conn, "antigravity_models_curated", "0") == "1"
+        if not was_curated and not show:
+            # Se o usuario removeu um modelo enquanto ainda estava no modo padrao,
+            # primeiro materializa os modelos atualmente exportados como selecionados
+            # para que apenas o modelo escolhido seja removido (sem sumir os demais).
+            cred_provs = [
+                r["provider_id"]
+                for r in conn.execute("SELECT DISTINCT provider_id FROM credentials WHERE enabled=1").fetchall()
+            ]
+            if cred_provs:
+                ph = ",".join("?" for _ in cred_provs)
+                conn.execute(
+                    """UPDATE models SET show_in_antigravity=1
+                       WHERE provider_id IN (%s) AND enabled=1 AND availability_status != 'unavailable'""" % ph,
+                    cred_provs,
+                )
+        _seed_curated_from_current(conn)
+        placeholders = ",".join("?" for _ in ids)
+        cur = conn.execute(
+            "UPDATE models SET show_in_antigravity=?, updated_at=? WHERE id IN (%s)" % placeholders,
+            [1 if show else 0, ts, *ids],
+        )
+        conn.commit()
+        return {"ok": True, "updated": cur.rowcount, "show": bool(show)}
+    finally:
+        conn.close()
+
+
+def enable_free_models_in_antigravity(
+    provider_id: str | None = None,
+    only_with_credentials: bool = True,
+) -> dict:
+    """Libera os modelos gratuitos (free) para aparecerem na listagem do Antigravity IDE."""
+    models = list_models({"provider": provider_id} if provider_id else None)
+    conn = db.connect()
+    try:
+        cred_provs = {
+            r["provider_id"]
+            for r in conn.execute("SELECT DISTINCT provider_id FROM credentials WHERE enabled=1").fetchall()
+        }
+        auth_none_provs = {
+            r["id"]
+            for r in conn.execute("SELECT id FROM providers WHERE lower(auth_type)='none'").fetchall()
+        }
+        eligible_ids: list[str] = []
+        for m in models:
+            if not m.get("is_free") or not m.get("chat_compatible"):
+                continue
+            if not m.get("enabled") or m.get("availability_status") == "unavailable":
+                continue
+            if only_with_credentials and (m["provider_id"] not in cred_provs and m["provider_id"] not in auth_none_provs):
+                continue
+            eligible_ids.append(m["id"])
+        ts = db.now_iso()
+        _seed_curated_from_current(conn)
+        updated = 0
+        if eligible_ids:
+            placeholders = ",".join("?" for _ in eligible_ids)
+            cur = conn.execute(
+                "UPDATE models SET show_in_antigravity=1, updated_at=? WHERE id IN (%s)" % placeholders,
+                [ts, *eligible_ids],
+            )
+            updated = cur.rowcount
+        conn.commit()
+        return {"ok": True, "added": updated, "provider_id": provider_id or ""}
+    finally:
+        conn.close()
+
+
+def clear_antigravity_models() -> dict:
+    """Limpa todos os modelos selecionados para o Antigravity IDE (entra em modo curado vazio)."""
+    ts = db.now_iso()
+    conn = db.connect()
+    try:
+        _seed_curated_from_current(conn)
+        cur = conn.execute("UPDATE models SET show_in_antigravity=0, updated_at=? WHERE show_in_antigravity=1", (ts,))
+        conn.commit()
+        return {"ok": True, "removed": cur.rowcount}
+    finally:
+        conn.close()
