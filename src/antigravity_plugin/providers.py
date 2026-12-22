@@ -301,6 +301,10 @@ def list_providers() -> list[dict]:
             r["provider_id"]: r["n"]
             for r in conn.execute("SELECT provider_id, COUNT(*) n FROM credentials GROUP BY provider_id").fetchall()
         }
+        active_cred_provs = {
+            r["provider_id"]
+            for r in conn.execute("SELECT DISTINCT provider_id FROM credentials WHERE enabled=1").fetchall()
+        }
         model_counts = {
             r["provider_id"]: (r["total"], r["active"])
             for r in conn.execute(
@@ -318,7 +322,9 @@ def list_providers() -> list[dict]:
             d["credential_count"] = int(cred_counts.get(d["id"], 0))
             mc = model_counts.get(d["id"], (0, 0))
             d["model_count"] = int(mc[0] or 0)
-            d["active_model_count"] = int(mc[1] or 0)
+            auth_none = (d.get("auth_type") or "bearer").lower() == "none"
+            has_cred = auth_none or (d["id"] in active_cred_provs)
+            d["active_model_count"] = int(mc[1] or 0) if has_cred else 0
             result.append(d)
         return result
     finally:
@@ -794,6 +800,32 @@ def validate_credential(credential_id: str) -> dict:
     return result
 
 
+def validate_problematic_credentials() -> dict:
+    """Revalida todas as credenciais com estado de erro/problema."""
+    conn = db.connect()
+    try:
+        rows = conn.execute(
+            """SELECT id FROM credentials
+               WHERE LOWER(COALESCE(status, '')) NOT IN ('valid', 'untested', '')
+               ORDER BY provider_id, priority ASC"""
+        ).fetchall()
+    finally:
+        conn.close()
+    checked = 0
+    recovered = 0
+    still_bad = 0
+    results = []
+    for r in rows:
+        res = validate_credential(r["id"])
+        checked += 1
+        if res.get("status") == STATE_VALID:
+            recovered += 1
+        else:
+            still_bad += 1
+        results.append(res)
+    return {"ok": True, "checked": checked, "recovered": recovered, "still_bad": still_bad, "results": results}
+
+
 # ---------------------------------------------------------------------------
 # Modelos
 # ---------------------------------------------------------------------------
@@ -1195,10 +1227,14 @@ def list_models(filters: dict | None = None) -> list[dict]:
     try:
         rows = conn.execute(
             """SELECT m.*, p.name AS provider_name, p.provider_type AS provider_type, p.base_url AS provider_base_url,
-                      p.api_format AS api_format
+                      p.api_format AS api_format, p.auth_type AS provider_auth_type, p.enabled AS provider_enabled
                FROM models m JOIN providers p ON p.id = m.provider_id
                ORDER BY p.name COLLATE NOCASE, m.display_name COLLATE NOCASE"""
         ).fetchall()
+        active_cred_provs = {
+            r["provider_id"]
+            for r in conn.execute("SELECT DISTINCT provider_id FROM credentials WHERE enabled=1").fetchall()
+        }
         prefs = conn.execute("SELECT primary_model_id FROM model_preferences WHERE primary_model_id IS NOT NULL").fetchall()
         preferred_ids = {r["primary_model_id"] for r in prefs}
         # fallbacks tambem contam como modelos de contingencia
@@ -1219,18 +1255,25 @@ def list_models(filters: dict | None = None) -> list[dict]:
         d["capabilities"] = db.json_load(d.get("capabilities"), [])
         d["pricing_metadata"] = db.json_load(d.get("pricing_metadata"), {})
         d["source_metadata"] = db.json_load(d.get("source_metadata"), {})
-        d["is_free"] = is_free_model(d)
-        d["show_in_antigravity"] = bool(d.get("show_in_antigravity"))
-        d["chat_compatible"] = not bool(chat_incompatibility_reason(d))
         d["is_preferred"] = d["id"] in preferred_ids
         d["is_local"] = d.get("provider_type") == "local" or d["provider_id"] == "ollama"
         d["is_free"] = is_free_model(d)
         d["show_in_antigravity"] = bool(d.get("show_in_antigravity"))
         d["chat_compatible"] = not bool(chat_incompatibility_reason(d))
+        auth_none = (d.get("provider_auth_type") or "bearer").lower() == "none"
+        has_cred = auth_none or (d["provider_id"] in active_cred_provs)
+        d["provider_has_credential"] = has_cred
+        d["catalog_availability_status"] = d.get("availability_status") or "available"
+        if not has_cred:
+            d["availability_status"] = "unavailable"
+            d["unavailable_reason"] = "sem_token"
+        else:
+            d["unavailable_reason"] = ""
         if q:
             hay = _norm(" ".join([d.get("display_name", ""), d.get("external_model_id", ""),
                                   d.get("provider_name", ""), d.get("description", ""),
-                                  " ".join(d["capabilities"])]))
+                                  " ".join(d["capabilities"]),
+                                  "sem token" if not has_cred else "com token"]))
             if q not in hay:
                 continue
         if provider and d["provider_id"] != provider:
@@ -1259,7 +1302,7 @@ def get_model(model_id: str) -> dict | None:
         row = conn.execute(
             """SELECT m.*, p.name AS provider_name, p.provider_type AS provider_type,
                       p.base_url AS provider_base_url, p.models_url AS provider_models_url,
-                      p.api_format AS provider_api_format
+                      p.api_format AS provider_api_format, p.auth_type AS provider_auth_type
                FROM models m JOIN providers p ON p.id=m.provider_id WHERE m.id=?""",
             (model_id,),
         ).fetchone()
@@ -1272,6 +1315,17 @@ def get_model(model_id: str) -> dict | None:
         d["is_free"] = is_free_model(d)
         d["show_in_antigravity"] = bool(d.get("show_in_antigravity"))
         d["chat_compatible"] = not bool(chat_incompatibility_reason(d))
+        # credenciais associadas (mascaradas)
+        d["credentials"] = list_credentials(d["provider_id"])
+        auth_none = (d.get("provider_auth_type") or "bearer").lower() == "none"
+        has_cred = auth_none or any(int(c.get("enabled") or 0) == 1 for c in d["credentials"])
+        d["provider_has_credential"] = has_cred
+        d["catalog_availability_status"] = d.get("availability_status") or "available"
+        if not has_cred:
+            d["availability_status"] = "unavailable"
+            d["unavailable_reason"] = "sem_token"
+        else:
+            d["unavailable_reason"] = ""
         cfg = conn.execute("SELECT * FROM model_configurations WHERE model_id=?", (model_id,)).fetchone()
         if not cfg:
             ts = db.now_iso()
@@ -1286,8 +1340,6 @@ def get_model(model_id: str) -> dict | None:
         for jf in ("payload", "headers", "token_limits", "advanced_parameters"):
             c[jf] = db.json_load(c.get(jf), {})
         d["config"] = c
-        # credenciais associadas (mascaradas)
-        d["credentials"] = list_credentials(d["provider_id"])
         return d
     finally:
         conn.close()
@@ -1612,7 +1664,7 @@ def enable_free_models_in_antigravity(
         for m in models:
             if not m.get("is_free") or not m.get("chat_compatible"):
                 continue
-            if not m.get("enabled") or m.get("availability_status") == "unavailable":
+            if not m.get("enabled") or m.get("catalog_availability_status", m.get("availability_status")) == "unavailable":
                 continue
             if only_with_credentials and (m["provider_id"] not in cred_provs and m["provider_id"] not in auth_none_provs):
                 continue

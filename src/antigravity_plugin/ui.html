@@ -392,7 +392,10 @@ function tagCaps(caps){return (caps||[]).map(c=>'<span class="tag">'+esc(c)+'</s
 function statusTag(m){
   const st=m.availability_status||"";
   if(st==="available") return '<span class="tag v">disponível</span>';
-  if(st==="unavailable") return '<span class="tag e">indisponível</span>';
+  if(st==="unavailable"){
+    const extra=(m.unavailable_reason==="sem_token" || m.provider_has_credential===false)?' <span class="tag w">sem token</span>':'';
+    return '<span class="tag e">indisponível</span>'+extra;
+  }
   return '<span class="tag w">'+esc(st||"—")+'</span>';
 }
 function statusCred(st){
@@ -580,7 +583,10 @@ function renderProviders(){
     <div class="cred-issues" id="cred-issues-box">
       <div class="cred-issues-head">
         <span>Tokens com problema para corrigir (${problemCreds.length})</span>
-        <span class="small">exibe 4 linhas por vez · role para ver todos</span>
+        <div class="row" style="gap:8px">
+          <span class="small">exibe 4 linhas por vez · role para ver todos</span>
+          <button class="btn sm sec" data-tip="Checar novamente todos os tokens com problema" onclick="validateAllProblemCreds()">${ico("refresh")} Checar todos</button>
+        </div>
       </div>
       <div class="cred-issues-list">${problemCreds.map(({prov, cred})=>`
         <div class="cred-issue-row">
@@ -589,7 +595,7 @@ function renderProviders(){
             <span class="small">${esc(cred.last_error_message_safe||"")}</span>
           </div>
           <div class="row" style="gap:4px">
-            <button class="btn sm sec ico" data-tip="Validar token novamente" aria-label="Validar token" onclick="validateCred('${esc(cred.id)}','${esc(prov.id)}')">${ico("shield")}</button>
+            <button class="btn sm sec ico" data-tip="Checar / validar token novamente" aria-label="Checar token novamente" onclick="validateCred('${esc(cred.id)}','${esc(prov.id)}')">${ico("refresh")}</button>
             <button class="btn sm ico" data-tip="Trocar / substituir token" aria-label="Trocar token" onclick="replaceCred('${esc(cred.id)}','${esc(prov.id)}')">${ico("key")}</button>
             <button class="btn sm sec ico" data-tip="Ver fornecedor na lista" aria-label="Ver fornecedor" onclick="focusProviderSearch(${JSON.stringify(prov.name).replace(/"/g,'&quot;')})">${ico("eye")}</button>
             <button class="btn sm danger ico" data-tip="Excluir este token" aria-label="Excluir token" onclick="deleteCred('${esc(cred.id)}','${esc(prov.id)}')">${ico("trash")}</button>
@@ -734,7 +740,17 @@ async function addCred(pid){
   }catch(e){}
 }
 async function validateCred(cid, pid){
-  try{const v=await api("POST","/api/credentials/"+encodeURIComponent(cid)+"/validate",{}); toast("Validação: "+v.status+" — "+v.message, v.status==="valid"?"ok":"err"); await loadProviders();}catch(e){}
+  try{const v=await api("POST","/api/credentials/"+encodeURIComponent(cid)+"/validate",{}); toast("Validação: "+v.status+" — "+v.message, v.status==="valid"?"ok":"err"); await loadProviders(); await refreshAll();}catch(e){}
+}
+async function validateAllProblemCreds(){
+  try{
+    toast("Checando todos os tokens com problema...");
+    const r=await api("POST","/api/credentials/validate-problematic",{});
+    if(!r.checked){ toast("Nenhum token com problema encontrado."); }
+    else { toast("Checagem concluída: "+r.recovered+" recuperado(s), "+r.still_bad+" ainda com erro de "+r.checked+" verificado(s).", r.recovered>0?"ok":"warn"); }
+    await loadProviders();
+    await refreshAll();
+  }catch(e){}
 }
 async function toggleCred(cid, enabled, pid){try{await api("PATCH","/api/credentials/"+encodeURIComponent(cid),{enabled:!!enabled}); await loadProviders(true);}catch(e){}}
 async function replaceCred(cid, pid){
@@ -981,7 +997,7 @@ function renderAntigravityModels(){
   const d=state.agModels; if(!d) return;
   const all=d.models||[];
   const selected=all.filter(m=>m.effective_in_antigravity);
-  const available=all.filter(m=>!m.effective_in_antigravity && m.enabled && m.availability_status!=="unavailable" && m.chat_compatible!==false);
+  const available=all.filter(m=>!m.effective_in_antigravity && m.enabled && (m.catalog_availability_status||m.availability_status)!=="unavailable" && m.chat_compatible!==false);
   const provOpts=(state.providers||[]).map(p=>`<option value="${esc(p.id)}" ${state.agAddProvider===p.id?"selected":""}>${esc(p.name)}</option>`).join("");
 
   const selRows=selected.map(m=>`

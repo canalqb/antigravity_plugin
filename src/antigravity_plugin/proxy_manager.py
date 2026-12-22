@@ -789,7 +789,13 @@ def status_snapshot() -> dict:
             "credentials": conn.execute("SELECT COUNT(*) n FROM credentials").fetchone()["n"],
             "models": conn.execute("SELECT COUNT(*) n FROM models").fetchone()["n"],
             "models_active": conn.execute("SELECT COUNT(*) n FROM models WHERE enabled=1").fetchone()["n"],
-            "models_available": conn.execute("SELECT COUNT(*) n FROM models WHERE availability_status='available'").fetchone()["n"],
+            "models_available": conn.execute(
+                """SELECT COUNT(*) n FROM models m
+                   JOIN providers p ON p.id = m.provider_id
+                   WHERE m.availability_status='available' AND m.enabled=1 AND p.enabled=1
+                     AND (LOWER(COALESCE(p.auth_type, 'bearer'))='none'
+                          OR EXISTS (SELECT 1 FROM credentials c WHERE c.provider_id=p.id AND c.enabled=1))"""
+            ).fetchone()["n"],
             "models_local": conn.execute(
                 "SELECT COUNT(*) n FROM models m JOIN providers p ON p.id=m.provider_id WHERE p.provider_type='local'"
             ).fetchone()["n"],

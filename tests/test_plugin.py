@@ -217,6 +217,7 @@ class ModelSyncPreferenceTests(PluginTestBase):
         pid = "custom-sync"
         providers.create_provider({"id": pid, "name": "Sync Teste", "base_url": "https://sync.test/v1",
                                    "models_url": "https://sync.test/v1/models", "provider_type": "custom"})
+        providers.add_credential(pid, "t1", "sk-sync-1111")
         batch1 = [
             {"external_model_id": "m/a", "display_name": "A", "description": "", "capabilities": ["text"],
              "context_window": 1000, "input_limit": None, "output_limit": 100,
@@ -611,6 +612,37 @@ class ModelSyncPreferenceTests(PluginTestBase):
         self.assertEqual(providers.get_model(m["id"])["availability_status"], "available")
         self.assertEqual(providers.get_model(m["id"])["tested"], 1)
         self.assertTrue(any("Modelo recuperado" in n["title"] for n in notifications.list_notifications()))
+
+    def test_models_without_active_token_are_unavailable_and_bulk_recheck(self):
+        from antigravity_plugin import providers, proxy_manager
+        # Sem token em openrouter: modelo aparece como unavailable (sem_token) e nao conta em models_available
+        m_or = providers.create_custom_model("openrouter", {"external_model_id": "deepseek/r1:free"})
+        # Local (ollama, auth_type='none'): disponivel mesmo sem token
+        m_ol = providers.create_custom_model("ollama", {"external_model_id": "llama3:8b"})
+
+        listed = {m["id"]: m for m in providers.list_models()}
+        self.assertEqual(listed[m_or["id"]]["availability_status"], "unavailable")
+        self.assertEqual(listed[m_or["id"]]["unavailable_reason"], "sem_token")
+        self.assertEqual(listed[m_ol["id"]]["availability_status"], "available")
+        self.assertEqual(proxy_manager.status_snapshot()["counts"]["models_available"], 1)
+
+        # Ao adicionar token ativo em openrouter, modelo vira available automaticamente
+        c = providers.add_credential("openrouter", "or1", "sk-or-OK-1111")
+        listed2 = {m["id"]: m for m in providers.list_models()}
+        self.assertEqual(listed2[m_or["id"]]["availability_status"], "available")
+        self.assertEqual(proxy_manager.status_snapshot()["counts"]["models_available"], 2)
+
+        # Ao desativar o token, volta a ficar unavailable
+        providers.update_credential(c["id"], {"enabled": False})
+        self.assertEqual(providers.get_model(m_or["id"])["availability_status"], "unavailable")
+
+        # Revalidacao em lote de tokens com problema
+        providers._update_credential_result(c["id"], providers.STATE_UNKNOWN, "410", "erro antigo")
+        with mock.patch.object(providers, "http_request", return_value=(200, {"data": {}}, {})):
+            res = providers.validate_problematic_credentials()
+        self.assertEqual(res["checked"], 1)
+        self.assertEqual(res["recovered"], 1)
+        self.assertEqual(providers.get_credential_row(c["id"])["status"], providers.STATE_VALID)
 
     def test_notifications_dedupe_and_read(self):
         from antigravity_plugin import notifications

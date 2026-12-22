@@ -343,6 +343,11 @@ class Handler(BaseHTTPRequestHandler):
                 self._after_catalog_change()
                 self._json({"ok": True})
                 return
+            if path == "/api/credentials/validate-problematic" and method == "POST":
+                res = providers.validate_problematic_credentials()
+                self._after_catalog_change()
+                self._json(res)
+                return
             if len(seg) == 4 and seg[:2] == ["api", "credentials"] and seg[3] == "validate" and method == "POST":
                 val_res = providers.validate_credential(seg[2])
                 self._after_catalog_change()
