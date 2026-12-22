@@ -518,6 +518,49 @@ class ModelSyncPreferenceTests(PluginTestBase):
             w3 = proxy_manager.write_addon_models()
         self.assertEqual(w3["count"], 0)
 
+    def test_antigravity_tab_syncs_existing_custom_models_json_entries(self):
+        from antigravity_plugin import providers
+        addon_dir = self.data / "addon-data"
+        addon_dir.mkdir(parents=True, exist_ok=True)
+        # Simula modelos ja existentes no Antigravity IDE (incluindo um via relay e um ainda ausente no banco)
+        cm_data = {
+            "models": [
+                {
+                    "name": "models/nvidia-mistralai-mistral-large-4-1t-a52b",
+                    "displayName": "Mistral Large 4 1T (recomendado)",
+                    "provider": "nvidia",
+                    "apiFormat": "openai",
+                    "apiUrl": "http://127.0.0.1:50998/relay/nvidia",
+                    "apiKey": "none",
+                    "externalModelName": "mistralai/mistral-large-4-1t-a52b",
+                    "enabled": True,
+                },
+                {
+                    "name": "models/tokenrouter-deepseek-deepseek-v4.1-flash-1214-free",
+                    "displayName": "deepseek/deepseek-v4.1-flash-1214-free",
+                    "provider": "custom",
+                    "apiFormat": "openai",
+                    "apiUrl": "https://api.tokenrouter.com/v1",
+                    "apiKey": "local-gcm:FAKE",
+                    "externalModelName": "deepseek/deepseek-v4.1-flash-1214-free",
+                    "enabled": True,
+                },
+            ]
+        }
+        (addon_dir / "custom_models.json").write_text(json.dumps(cm_data), encoding="utf-8")
+
+        st = providers.list_antigravity_models_state()
+        self.assertEqual(st["in_file_count"], 2)
+        self.assertEqual(st["synced_imported"], 2)
+        in_file = [m for m in st["models"] if m.get("in_antigravity_file")]
+        self.assertEqual(len(in_file), 2)
+        exts = {m["external_model_id"] for m in in_file}
+        self.assertIn("mistralai/mistral-large-4-1t-a52b", exts)
+        self.assertIn("deepseek/deepseek-v4.1-flash-1214-free", exts)
+        # Devem aparecer primeiro na ordenacao da aba
+        self.assertTrue(st["models"][0]["in_antigravity_file"])
+        self.assertTrue(st["models"][1]["in_antigravity_file"])
+
     def test_unavailable_model_auto_retest_hourly_and_recovery(self):
         from datetime import datetime, timedelta, timezone
         from antigravity_plugin import db, notifications, providers, routing

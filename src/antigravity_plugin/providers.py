@@ -1469,7 +1469,13 @@ def reset_model_config(model_id: str) -> dict:
 # Curadoria de modelos exibidos no Antigravity IDE (custom_models.json)
 # ---------------------------------------------------------------------------
 def list_antigravity_models_state() -> dict:
-    """Retorna todos os modelos com metadados de selecao para o Antigravity IDE."""
+    """Retorna todos os modelos sincronizados com o custom_models.json real do Antigravity IDE."""
+    from . import proxy_manager
+
+    sync_info = proxy_manager.sync_antigravity_models_from_file()
+    in_file_ids: set[str] = sync_info.get("matched_ids") or set()
+    display_by_id: dict[str, str] = sync_info.get("display_by_id") or {}
+
     models = list_models()
     curated = db.get_setting("antigravity_models_curated", "0") == "1"
     conn = db.connect()
@@ -1488,6 +1494,7 @@ def list_antigravity_models_state() -> dict:
     selected_count = 0
     free_count = 0
     exportable_count = 0
+    in_file_count = 0
     for m in models:
         pinfo = enabled_provs.get(m["provider_id"], {})
         auth_none = (pinfo.get("auth_type") or "bearer").lower() == "none"
@@ -1496,28 +1503,46 @@ def list_antigravity_models_state() -> dict:
         has_url = bool((pinfo.get("base_url") or "").strip())
         m["provider_has_credential"] = has_cred
         m["provider_enabled"] = prov_enabled
+        m["in_antigravity_file"] = m["id"] in in_file_ids
+        if m["id"] in display_by_id:
+            m["antigravity_display_name"] = display_by_id[m["id"]]
+        if m["in_antigravity_file"]:
+            in_file_count += 1
         if not curated:
-            # Modo padrao anterior: todos os modelos ativos/disponiveis de fornecedores com credencial eram exportados
             effective_in_ag = bool(
-                prov_enabled and has_cred and has_url and m["provider_id"] != "ollama"
-                and m.get("enabled") and m.get("availability_status") != "unavailable"
-                and m.get("chat_compatible")
+                m["in_antigravity_file"] or (
+                    prov_enabled and has_cred and has_url and m["provider_id"] != "ollama"
+                    and m.get("enabled") and m.get("availability_status") != "unavailable"
+                    and m.get("chat_compatible")
+                )
             )
             m["effective_in_antigravity"] = effective_in_ag
         else:
-            m["effective_in_antigravity"] = bool(m.get("show_in_antigravity"))
+            m["effective_in_antigravity"] = bool(m.get("show_in_antigravity") or m["in_antigravity_file"])
         if m["effective_in_antigravity"]:
             selected_count += 1
-            if (prov_enabled and has_cred and has_url and m["provider_id"] != "ollama"
+            if (prov_enabled and has_cred and has_url
                     and m.get("enabled") and m.get("availability_status") != "unavailable"
                     and m.get("chat_compatible")):
                 exportable_count += 1
         if m.get("is_free"):
             free_count += 1
+    # Coloca primeiro os modelos que estao literalmente no custom_models.json do Antigravity
+    models.sort(
+        key=lambda x: (
+            0 if x.get("in_antigravity_file") else 1,
+            0 if x.get("effective_in_antigravity") else 1,
+            (x.get("provider_name") or "").lower(),
+            (x.get("display_name") or "").lower(),
+        )
+    )
     return {
         "curated": curated,
         "selected_count": selected_count,
         "exportable_count": exportable_count,
+        "in_file_count": in_file_count,
+        "addon_file_path": sync_info.get("path", ""),
+        "synced_imported": int(sync_info.get("imported") or 0),
         "free_count": free_count,
         "total_count": len(models),
         "models": models,

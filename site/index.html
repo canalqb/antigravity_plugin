@@ -841,8 +841,8 @@ function renderAntigravityModels(){
   const provOpts=(state.providers||[]).map(p=>`<option value="${esc(p.id)}" ${state.agAddProvider===p.id?"selected":""}>${esc(p.name)}</option>`).join("");
 
   const selRows=selected.map(m=>`
-    <tr data-search="${esc(agSearchText(m))}">
-      <td><strong>${esc(m.display_name)}</strong> ${m.is_free?'<span class="tag v">free</span>':''}<div class="small mono">${esc(m.external_model_id)}</div></td>
+    <tr data-search="${esc(agSearchText(m)+(m.in_antigravity_file?" no antigravity ativo":" aguardando token"))}">
+      <td><strong>${esc(m.antigravity_display_name||m.display_name)}</strong> ${m.in_antigravity_file?'<span class="tag v">no Antigravity</span>':'<span class="tag w">aguardando token</span>'} ${m.is_free?'<span class="tag b">free</span>':''}<div class="small mono">${esc(m.external_model_id)}</div></td>
       <td>${esc(m.provider_name)} ${m.provider_has_credential?'<span class="tag v">com token</span>':'<span class="tag w">sem token</span>'}</td>
       <td>${tagCaps(m.capabilities)}</td>
       <td class="small">${m.context_window?Number(m.context_window).toLocaleString("pt-BR"):"—"}</td>
@@ -865,17 +865,19 @@ function renderAntigravityModels(){
     </div>
     <div class="hint warn"><strong>Nota importante — feche o Antigravity IDE antes de alterar:</strong> para evitar erros, travamentos ou conflitos na leitura do arquivo <span class="mono">custom_models.json</span>, faça a adição, liberação ou remoção dos modelos abaixo com o <strong>Antigravity IDE fechado</strong>. Após concluir suas alterações, abra o Antigravity novamente.</div>
     <div class="grid">
-      <div class="card"><div class="lbl">Na listagem do Antigravity</div><div class="num">${d.selected_count}</div><div class="small">${d.exportable_count} pronto(s) para exportar com token</div></div>
+      <div class="card"><div class="lbl">Ativos no Antigravity</div><div class="num">${d.in_file_count!=null?d.in_file_count:d.exportable_count}</div><div class="small">lidos de <span class="mono">custom_models.json</span></div></div>
+      <div class="card"><div class="lbl">Selecionados no painel</div><div class="num">${d.selected_count}</div><div class="small">${d.exportable_count} pronto(s) com token ativo</div></div>
       <div class="card"><div class="lbl">Modelos Free no catálogo</div><div class="num">${d.free_count}</div><div class="small">de ${d.total_count} modelo(s) cadastrado(s)</div></div>
     </div>
     <div class="card" style="margin-bottom:14px">
       <div class="row">
         <button class="btn" onclick="agEnableFree(true)">Liberar modelos Free (com token)</button>
         <button class="btn sec" onclick="agEnableFree(false)">Liberar todos os modelos Free</button>
+        <button class="btn sec" onclick="agSyncFromFile()">Sincronizar com o Antigravity</button>
         <button class="btn sec" onclick="agApplyNow()">Aplicar agora no Antigravity</button>
         <button class="btn danger" onclick="agClearAll()">Limpar listagem</button>
       </div>
-      <div class="small" style="margin-top:8px">Use os botões acima para liberar os modelos gratuitos de uma vez ou adicione/remova individualmente nas tabelas abaixo. Cada alteração já atualiza o <span class="mono">custom_models.json</span> automaticamente.</div>
+      <div class="small" style="margin-top:8px">Esta aba sincroniza automaticamente com <span class="mono">${esc(d.addon_file_path||"custom_models.json")}</span>: todos os modelos customizados já presentes no Antigravity aparecem no topo marcados como <strong>no Antigravity</strong>. Os modelos nativos da própria conta Google (Gemini/Claude integrados ao IDE) são gerenciados pelo próprio Antigravity.</div>
     </div>
 
     <h2 class="sec">Participando da listagem do Antigravity (<span id="ag-sel-count">${selected.length}</span>)</h2>
@@ -963,6 +965,14 @@ async function agApplyNow(){
     const r=await api("POST","/api/antigravity-models/apply",{});
     const w=r.addon_write||{};
     toast(w.ok?("Aplicado: "+w.count+" modelo(s) gravado(s) em custom_models.json"):("Aviso: "+(w.message||"complemento não encontrado")), w.ok?"ok":"err");
+    await loadAntigravityModels();
+  }catch(e){}
+}
+async function agSyncFromFile(){
+  try{
+    const r=await api("POST","/api/antigravity-models/sync",{});
+    const imp=r.synced_imported?(" ("+r.synced_imported+" importado(s) do Antigravity)"):"";
+    toast("Sincronizado: "+(r.in_file_count||0)+" modelo(s) lido(s) de custom_models.json"+imp,"ok");
     await loadAntigravityModels();
   }catch(e){}
 }

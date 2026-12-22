@@ -413,6 +413,16 @@ class Handler(BaseHTTPRequestHandler):
                 write_res = self._after_catalog_change()
                 self._json({"ok": bool(write_res.get("ok")), "addon_write": write_res})
                 return
+            if path == "/api/antigravity-models/sync" and method == "POST":
+                state = providers.list_antigravity_models_state()
+                self._json({
+                    "ok": True,
+                    "in_file_count": state.get("in_file_count", 0),
+                    "selected_count": state.get("selected_count", 0),
+                    "synced_imported": state.get("synced_imported", 0),
+                    "addon_file_path": state.get("addon_file_path", ""),
+                })
+                return
             if path == "/api/preferences" and method == "POST":
                 pref = routing.set_preference(
                     data.get("task_type") or "general",

@@ -205,15 +205,16 @@ def _build_addon_model_list() -> tuple[list[dict], list[str]]:
     """Monta a lista de modelos para o custom_models.json e as chaves em texto puro (a cifrar)."""
     conn = db.connect()
     try:
+        curated = db.get_setting_conn(conn, "antigravity_models_curated", "0") == "1"
         prov_rows = conn.execute(
-            "SELECT * FROM providers WHERE enabled=1 AND provider_type IN ('cloud','gateway','custom')"
+            "SELECT * FROM providers WHERE enabled=1 AND provider_type IN ('cloud','gateway','custom','local')"
         ).fetchall()
         entries: list[dict] = []
         plaintext_keys: list[str] = []
         used_names: set[str] = set()
         for prov_row in prov_rows:
             prov = db.row_to_dict(prov_row)
-            if prov["id"] == "ollama":
+            if prov["id"] == "ollama" and not curated:
                 continue
             base_url = (prov.get("base_url") or "").strip().rstrip("/")
             if not base_url:
@@ -234,7 +235,6 @@ def _build_addon_model_list() -> tuple[list[dict], list[str]]:
                 continue
             use_relay = (cred_count >= 2) and not auth_none
             relay_url = "http://127.0.0.1:%d/relay/%s" % (get_web_port(), prov["id"])
-            curated = db.get_setting_conn(conn, "antigravity_models_curated", "0") == "1"
             curated_clause = " AND m.show_in_antigravity=1" if curated else ""
             models = conn.execute(
                 """SELECT m.*,
@@ -293,7 +293,7 @@ def _build_addon_model_list() -> tuple[list[dict], list[str]]:
                     "provider": "nvidia" if prov["id"] == "nvidia" else "custom",
                     "apiFormat": prov.get("api_format") or "openai",
                     "apiUrl": api_url,
-                    "apiKey": "none" if model_uses_relay else "",
+                    "apiKey": "none" if (model_uses_relay or auth_none) else "",
                     "externalModelName": external_model_name,
                     "enabled": True,
                     "timeout": int(m.get("cfg_timeout") or 1800000),
@@ -303,10 +303,10 @@ def _build_addon_model_list() -> tuple[list[dict], list[str]]:
                     "supportsThinking": bool("reasoning" in [c.lower() for c in caps] or "thinking" in [c.lower() for c in caps]),
                     "encrypted": False,
                 }
-                if model_uses_relay:
+                if model_uses_relay or auth_none:
                     entry["allowUnauthorized"] = True
                 entries.append(entry)
-                plaintext_keys.append("" if model_uses_relay else secret)
+                plaintext_keys.append("" if (model_uses_relay or auth_none) else secret)
         return entries, plaintext_keys
     finally:
         conn.close()
@@ -416,8 +416,11 @@ def set_port(new_port: int, origin: str = "tray") -> dict:
 # ---------------------------------------------------------------------------
 # Migracao do custom_models.json existente (complemento) para o banco
 # ---------------------------------------------------------------------------
-def _provider_for_url(api_url: str) -> str:
-    u = (api_url or "").lower()
+def _provider_for_url(api_url: str, entry: dict | None = None, known_providers: list[dict] | None = None) -> str:
+    u = (api_url or "").strip().lower()
+    m_relay = re.search(r"/relay/([a-z0-9_-]+)", u)
+    if m_relay:
+        return m_relay.group(1)
     if "integrate.api.nvidia.com" in u:
         return "nvidia"
     if "api.tokenrouter.com" in u:
@@ -426,9 +429,158 @@ def _provider_for_url(api_url: str) -> str:
         return "openrouter"
     if "huggingface.co" in u:
         return "huggingface"
-    if "11434" in u or "localhost" in u or "127.0.0.1" in u:
+    if "11434" in u or ("localhost" in u and "/relay/" not in u) or ("127.0.0.1" in u and "/relay/" not in u):
         return "ollama"
+    if known_providers and u:
+        u_clean = u.rstrip("/")
+        for p in known_providers:
+            bu = (p.get("base_url") or "").strip().lower().rstrip("/")
+            if bu and (u_clean == bu or u_clean.startswith(bu + "/")):
+                return str(p["id"])
+    if isinstance(entry, dict):
+        ep = (entry.get("provider") or "").strip().lower()
+        if ep and ep != "custom":
+            if known_providers is None or any(p.get("id") == ep for p in known_providers):
+                return ep
+        name = str(entry.get("name") or "")
+        if name.startswith("models/") and known_providers:
+            rest = name[len("models/"):]
+            for p in sorted(known_providers, key=lambda x: -len(str(x.get("id") or ""))):
+                pid = str(p.get("id") or "")
+                if pid and rest.startswith(_slug(pid) + "-"):
+                    return pid
     return ""
+
+
+def read_addon_models() -> tuple[list[dict], Path]:
+    """Le os modelos atualmente presentes em custom_models.json (sem expor apiKey)."""
+    src = _addon_data_dir() / "custom_models.json"
+    if not src.exists():
+        return [], src
+    try:
+        raw = src.read_text(encoding="utf-8-sig", errors="replace")
+        data = json.loads(raw)
+    except Exception:
+        return [], src
+    items = data.get("models") if isinstance(data, dict) else (data if isinstance(data, list) else [])
+    if not isinstance(items, list):
+        return [], src
+    out: list[dict] = []
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        clean = dict(it)
+        clean.pop("apiKey", None)
+        out.append(clean)
+    return out, src
+
+
+def sync_antigravity_models_from_file() -> dict:
+    """Sincroniza o custom_models.json do Antigravity IDE para o banco do plugin.
+
+    - Todo modelo ativo em custom_models.json e importado (se ausente no banco) e marcado com
+      show_in_antigravity=1 para aparecer fielmente na aba 'Modelos no Antigravity'.
+    - Devolve o conjunto de model_ids presentes no arquivo e metadados por modelo.
+    """
+    entries, src = read_addon_models()
+    if not entries:
+        return {"path": str(src), "file_count": 0, "matched_ids": set(), "display_by_id": {}, "imported": 0}
+    conn = db.connect()
+    matched_ids: set[str] = set()
+    display_by_id: dict[str, str] = {}
+    imported = 0
+    try:
+        prov_rows = [db.row_to_dict(r) for r in conn.execute("SELECT id, name, base_url FROM providers").fetchall()]
+        known_pids = {p["id"] for p in prov_rows}
+        ts = db.now_iso()
+        for entry in entries:
+            if entry.get("enabled") is False:
+                continue
+            api_url = str(entry.get("apiUrl") or "")
+            pid = _provider_for_url(api_url, entry=entry, known_providers=prov_rows)
+            if not pid or pid not in known_pids:
+                base = _slug(api_url.replace("https://", "").replace("http://", "").split("/")[0] or "custom")
+                cid = "custom-" + base
+                if cid not in known_pids:
+                    nm = str(entry.get("provider") or ("Custom %s" % base))
+                    conn.execute(
+                        """INSERT OR IGNORE INTO providers (id, name, provider_type, base_url, models_url, auth_type,
+                           auth_header, auth_prefix, api_format, enabled, sync_enabled, builtin, notes, created_at, updated_at)
+                           VALUES (?,?,?,?,?,?,?,?,?,1,0,0,?,?,?)""",
+                        (cid, nm, "custom", api_url.rstrip("/"),
+                         (api_url.rstrip("/") + "/models") if api_url.strip() else "",
+                         "none" if entry.get("allowUnauthorized") else "bearer",
+                         "Authorization", "Bearer ", str(entry.get("apiFormat") or "openai"),
+                         "Sincronizado do custom_models.json do Antigravity", ts, ts),
+                    )
+                    known_pids.add(cid)
+                    prov_rows.append({"id": cid, "name": nm, "base_url": api_url.rstrip("/")})
+                pid = cid
+
+            ext = str(entry.get("externalModelName") or "").strip()
+            if not ext:
+                nm = str(entry.get("name") or "")
+                ext = nm.replace("models/", "", 1).strip()
+            if not ext:
+                continue
+
+            row = conn.execute(
+                "SELECT id, show_in_antigravity FROM models WHERE provider_id=? AND external_model_id=?",
+                (pid, ext),
+            ).fetchone()
+            if not row:
+                # Tenta casar por model_parameter em model_configurations dentro do mesmo fornecedor
+                row = conn.execute(
+                    """SELECT m.id, m.show_in_antigravity FROM models m
+                       JOIN model_configurations c ON c.model_id = m.id
+                       WHERE m.provider_id=? AND c.model_parameter=?""",
+                    (pid, ext),
+                ).fetchone()
+            if not row:
+                # Importa modelo presente no Antigravity que ainda nao estava no banco do plugin
+                mid = db.new_id("mdl")
+                caps = ["text"]
+                if entry.get("supportsVision"):
+                    caps.append("vision")
+                if entry.get("supportsThinking"):
+                    caps.append("reasoning")
+                conn.execute(
+                    """INSERT INTO models (id, provider_id, external_model_id, display_name, description, capabilities,
+                       context_window, output_limit, availability_status, source_metadata, first_seen_at, last_seen_at,
+                       enabled, show_in_antigravity, created_at, updated_at)
+                       VALUES (?,?,?,?,?,?,?,?,'available',?,?,?,1,1,?,?)""",
+                    (mid, pid, ext, str(entry.get("displayName") or ext), str(entry.get("description") or ""),
+                     json.dumps(sorted(set(caps))), entry.get("contextWindow"), entry.get("maxOutputTokens"),
+                     json.dumps({"manual": True, "synced_from": "antigravity"}), ts, ts, ts, ts),
+                )
+                conn.execute(
+                    """INSERT OR IGNORE INTO model_configurations (id, model_id, invoke_url, model_parameter, timeout, updated_at)
+                       VALUES (?,?,?,?,?,?)""",
+                    (db.new_id("cfg"), mid, "", ext, int(entry.get("timeout") or 1800000), ts),
+                )
+                imported += 1
+            else:
+                mid = row["id"]
+                if not int(row["show_in_antigravity"] or 0):
+                    conn.execute("UPDATE models SET show_in_antigravity=1, enabled=1 WHERE id=?", (mid,))
+            matched_ids.add(mid)
+            if entry.get("displayName"):
+                display_by_id[mid] = str(entry["displayName"])
+
+        # Se o usuario ainda nao tinha ativado o modo curado mas ja existe custom_models.json,
+        # alinha automaticamente com o que ja esta no Antigravity.
+        if matched_ids and db.get_setting_conn(conn, "antigravity_models_curated", "0") != "1":
+            db.set_setting_conn(conn, "antigravity_models_curated", "1", "sync_antigravity")
+        conn.commit()
+        return {
+            "path": str(src),
+            "file_count": len(matched_ids),
+            "matched_ids": matched_ids,
+            "display_by_id": display_by_id,
+            "imported": imported,
+        }
+    finally:
+        conn.close()
 
 
 def import_existing_addon() -> dict:
