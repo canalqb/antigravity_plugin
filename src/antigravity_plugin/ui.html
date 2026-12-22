@@ -137,6 +137,14 @@ a.btn{display:inline-block;text-decoration:none}
 .cred-list{max-height:430px;overflow-y:auto;margin-top:8px;padding-right:4px}
 .hint{background:#e9f7ee;border-left:4px solid var(--verde);padding:10px 12px;border-radius:8px;color:var(--texto2);font-size:13px;margin-bottom:12px;line-height:1.55}
 .hint.warn{background:#fff8e1;border-left-color:var(--aviso);color:#6b5300}
+.cred-issues{background:#fff;border:1px solid var(--borda);border-left:4px solid var(--erro);border-radius:8px;margin-bottom:12px;overflow:hidden}
+.cred-issues.ok{border-left-color:var(--verde)}
+.cred-issues-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 12px;background:#fdf6f6;border-bottom:1px solid var(--borda);font-size:12.5px;font-weight:600;color:var(--erro)}
+.cred-issues.ok .cred-issues-head{background:#f3faf5;color:var(--verde-esc);border-bottom:none}
+.cred-issues-list{max-height:136px;overflow-y:auto}
+.cred-issue-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;min-height:34px;border-bottom:1px solid #f2f2f2;font-size:12.5px;flex-wrap:wrap}
+.cred-issue-row:last-child{border-bottom:none}
+.cred-issue-info{flex:1;min-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .searchbox{flex:1;min-width:220px}
 .notif{border-left:4px solid var(--info);background:#fff;border-radius:8px;padding:10px 12px;margin-bottom:8px;border-top:1px solid var(--borda);border-right:1px solid var(--borda);border-bottom:1px solid var(--borda)}
@@ -491,15 +499,60 @@ function renderProviders(){
       <div class="cred-list">${credHtml}</div>
     </div>`;
   }).join("");
+  const okStates=new Set(["valid","untested",""]);
+  const problemCreds=[];
+  for(const p of state.providers){
+    for(const c of (state.creds[p.id]||[])){
+      const st=(c.status||"").toLowerCase();
+      if(!okStates.has(st)){
+        problemCreds.push({prov:p, cred:c});
+      }
+    }
+  }
+  const issuesBox = problemCreds.length ? `
+    <div class="cred-issues" id="cred-issues-box">
+      <div class="cred-issues-head">
+        <span>Tokens com problema para corrigir (${problemCreds.length})</span>
+        <span class="small">exibe 4 linhas por vez · role para ver todos</span>
+      </div>
+      <div class="cred-issues-list">${problemCreds.map(({prov, cred})=>`
+        <div class="cred-issue-row">
+          <div class="cred-issue-info" title="${esc((cred.last_error_message_safe||cred.status||""))}">
+            <strong>${esc(prov.name)}</strong> · ${esc(cred.label)} <span class="mono">${esc(cred.secret_mask||"")}</span> ${statusCred(cred.status)}
+            <span class="small">${esc(cred.last_error_message_safe||"")}</span>
+          </div>
+          <div class="row" style="gap:4px">
+            <button class="btn sm sec" onclick="validateCred('${esc(cred.id)}','${esc(prov.id)}')">Validar</button>
+            <button class="btn sm" onclick="replaceCred('${esc(cred.id)}','${esc(prov.id)}')">Trocar token</button>
+            <button class="btn sm sec" onclick="focusProviderSearch(${JSON.stringify(prov.name).replace(/"/g,'&quot;')})">Ver</button>
+          </div>
+        </div>`).join("")}
+      </div>
+    </div>` : `
+    <div class="cred-issues ok" id="cred-issues-box">
+      <div class="cred-issues-head">
+        <span>Nenhum token com problema no momento</span>
+        <span class="small">Todos os tokens validados estão saudáveis.</span>
+      </div>
+    </div>`;
   el.innerHTML = `
     <div class="row between" style="margin-bottom:12px">
       <h2 class="sec" style="margin:0">Fornecedores e credenciais</h2>
       <button class="btn" onclick="openProviderModal()">+ Novo fornecedor Custom</button>
     </div>
     <div class="hint">Todos os fornecedores conhecidos já estão cadastrados. Clique em <strong>Adicionar token</strong> para liberar os modelos de cada um; para endpoints que dependem de configuração (ex.: Cloudflare com ACCOUNT_ID, Portkey, LiteLLM), use <strong>Editar fornecedor</strong>. As listas exibem até 5 itens por vez e rolam; use a pesquisa para filtrar qualquer palavra de qualquer coluna.</div>
+    ${issuesBox}
     <div class="toolbar"><input id="prov-search" class="searchbox" placeholder="Filtrar fornecedores e tokens (qualquer palavra)..." value="${esc(state.provSearch)}" oninput="state.provSearch=this.value; filterProviders()"><span class="small" id="prov-count"></span></div>
     <div class="providers-wrap"><div class="providers" id="prov-list">${cards}</div></div>`;
   filterProviders();
+}
+function focusProviderSearch(name){
+  state.provSearch=name||"";
+  const inp=document.getElementById("prov-search");
+  if(inp) inp.value=state.provSearch;
+  filterProviders();
+  const wrap=document.querySelector(".providers-wrap");
+  if(wrap) wrap.scrollTop=0;
 }
 function filterProviders(){
   const q=state.provSearch||"";
