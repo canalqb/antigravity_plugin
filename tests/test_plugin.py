@@ -614,27 +614,52 @@ class ModelSyncPreferenceTests(PluginTestBase):
         self.assertTrue(any("Modelo recuperado" in n["title"] for n in notifications.list_notifications()))
 
     def test_models_without_active_token_are_unavailable_and_bulk_recheck(self):
-        from antigravity_plugin import providers, proxy_manager
-        # Sem token em openrouter: modelo aparece como unavailable (sem_token) e nao conta em models_available
+        from antigravity_plugin import providers, proxy_manager, routing
+        # Dois fornecedores sem token: openrouter exige auth (401); llm7 funciona sem token (200)
         m_or = providers.create_custom_model("openrouter", {"external_model_id": "deepseek/r1:free"})
-        # Local (ollama, auth_type='none'): disponivel mesmo sem token
-        m_ol = providers.create_custom_model("ollama", {"external_model_id": "llama3:8b"})
+        m_llm7 = providers.create_custom_model("llm7", {"external_model_id": "gpt-free-open"})
+        # Antes da primeira checagem, ambos ainda estao 'available' (nao assume indisponivel sem checar)
+        self.assertEqual(providers.get_model(m_or["id"])["availability_status"], "available")
+        self.assertEqual(providers.get_model(m_llm7["id"])["availability_status"], "available")
 
-        listed = {m["id"]: m for m in providers.list_models()}
-        self.assertEqual(listed[m_or["id"]]["availability_status"], "unavailable")
-        self.assertEqual(listed[m_or["id"]]["unavailable_reason"], "sem_token")
-        self.assertEqual(listed[m_ol["id"]]["availability_status"], "available")
-        self.assertEqual(proxy_manager.status_snapshot()["counts"]["models_available"], 1)
+        # Primeira checagem ao ligar: openrouter devolve 401 -> indisponivel (sem_token); llm7 devolve 200 -> ativo!
+        def fake_http(method, url, headers=None, body=None, timeout=60.0):
+            if "openrouter.ai" in url:
+                err = providers.HttpError(401, '{"error":{"message":"No auth credentials found"}}')
+                err.payload = {"error": {"message": "No auth credentials found"}}
+                raise err
+            return 200, {"choices": [{"message": {"content": "ok-sem-token"}}]}, {}
 
-        # Ao adicionar token ativo em openrouter, modelo vira available automaticamente
+        with mock.patch.object(providers, "http_request", side_effect=fake_http):
+            chk = routing.check_tokenless_providers()
+        self.assertEqual(chk["checked_providers"], 2)
+        self.assertEqual(chk["tokenless_ok"], 1)
+        self.assertEqual(chk["marked_unavailable"], 1)
+
+        or_after = providers.get_model(m_or["id"])
+        llm7_after = providers.get_model(m_llm7["id"])
+        self.assertEqual(or_after["availability_status"], "unavailable")
+        self.assertEqual(or_after["unavailable_reason"], "sem_token")
+        self.assertEqual(llm7_after["availability_status"], "available")
+        self.assertEqual(llm7_after["tested"], 1)
+
+        # Modelo que funcionou sem token e exportado no custom_models.json com apiKey="none"
+        addon = self.tmp / "addon"
+        (addon / "scripts").mkdir(parents=True)
+        (addon / "dist").mkdir(parents=True)
+        (addon / "scripts" / "desktop-service.mjs").write_text("// dummy", encoding="utf-8")
+        (addon / "dist" / "standaloneService.js").write_text("// dummy", encoding="utf-8")
+        self.db.set_setting("addon_path", str(addon), "test")
+        w = proxy_manager.write_addon_models()
+        self.assertTrue(w["ok"])
+        exported = json.loads((self.data / "addon-data" / "custom_models.json").read_text(encoding="utf-8"))["models"]
+        self.assertEqual([e["externalModelName"] for e in exported], ["gpt-free-open"])
+        self.assertEqual(exported[0]["apiKey"], "none")
+        self.assertTrue(exported[0]["allowUnauthorized"])
+
+        # Ao adicionar token ativo em openrouter, o modelo 'sem_token' volta a ficar available automaticamente
         c = providers.add_credential("openrouter", "or1", "sk-or-OK-1111")
-        listed2 = {m["id"]: m for m in providers.list_models()}
-        self.assertEqual(listed2[m_or["id"]]["availability_status"], "available")
-        self.assertEqual(proxy_manager.status_snapshot()["counts"]["models_available"], 2)
-
-        # Ao desativar o token, volta a ficar unavailable
-        providers.update_credential(c["id"], {"enabled": False})
-        self.assertEqual(providers.get_model(m_or["id"])["availability_status"], "unavailable")
+        self.assertEqual(providers.get_model(m_or["id"])["availability_status"], "available")
 
         # Revalidacao em lote de tokens com problema
         providers._update_credential_result(c["id"], providers.STATE_UNKNOWN, "410", "erro antigo")

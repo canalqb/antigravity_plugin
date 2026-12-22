@@ -393,7 +393,7 @@ function statusTag(m){
   const st=m.availability_status||"";
   if(st==="available") return '<span class="tag v">disponível</span>';
   if(st==="unavailable"){
-    const extra=(m.unavailable_reason==="sem_token" || m.provider_has_credential===false)?' <span class="tag w">sem token</span>':'';
+    const extra=(m.unavailable_reason==="sem_token" || m.test_status==="sem_token")?' <span class="tag w">sem token</span>':'';
     return '<span class="tag e">indisponível</span>'+extra;
   }
   return '<span class="tag w">'+esc(st||"—")+'</span>';

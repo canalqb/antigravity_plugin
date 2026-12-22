@@ -384,6 +384,11 @@ class Handler(BaseHTTPRequestHandler):
                 res = routing.retest_unavailable_models(force=force)
                 self._json(res)
                 return
+            if path == "/api/models/check-tokenless" and method == "POST":
+                res = routing.check_tokenless_providers()
+                self._after_catalog_change()
+                self._json(res)
+                return
             if len(seg) == 4 and seg[:2] == ["api", "models"] and seg[3] == "test" and method == "POST":
                 res = routing.test_model(seg[2])
                 self._after_catalog_change()
@@ -545,8 +550,19 @@ def make_server(host: str = "127.0.0.1", port: int | None = None) -> ThreadingHT
 
 
 def _unavailable_retest_loop(stop_event: threading.Event, poll_seconds: float = 60.0) -> None:
-    """Thread leve em segundo plano: verifica a cada minuto se algum modelo indisponivel ja completou 1h."""
-    # Aguarda 60s apos o boot antes da primeira verificacao para nao competir com a inicializacao
+    """Thread leve em segundo plano:
+    1) Ao ligar, realiza a primeira checagem de fornecedores sem token (mantendo ativos os que
+       funcionam sem token e marcando os que exigem autenticacao como indisponiveis/sem_token).
+    2) A cada minuto verifica se algum modelo indisponivel ja completou 1h para re-teste automatico.
+    """
+    if stop_event.wait(3.0):
+        return
+    try:
+        res = routing.check_tokenless_providers()
+        if res.get("tokenless_ok") or res.get("marked_unavailable"):
+            proxy_manager.write_addon_models()
+    except Exception:
+        pass
     if stop_event.wait(poll_seconds):
         return
     while not stop_event.is_set():

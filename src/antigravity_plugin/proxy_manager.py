@@ -231,11 +231,11 @@ def _build_addon_model_list() -> tuple[list[dict], list[str]]:
                 except Exception:
                     secret = ""
             auth_none = (prov.get("auth_type") or "bearer").lower() == "none"
-            if not secret and not auth_none:
-                continue
+            tokenless_tested_only = (not secret) and (not auth_none)
             use_relay = (cred_count >= 2) and not auth_none
             relay_url = "http://127.0.0.1:%d/relay/%s" % (get_web_port(), prov["id"])
             curated_clause = " AND m.show_in_antigravity=1" if curated else ""
+            tokenless_clause = " AND m.tested=1 AND m.test_status='ok'" if tokenless_tested_only else ""
             models = conn.execute(
                 """SELECT m.*,
                           c.invoke_url AS cfg_invoke_url,
@@ -243,8 +243,8 @@ def _build_addon_model_list() -> tuple[list[dict], list[str]]:
                           c.timeout AS cfg_timeout
                    FROM models m LEFT JOIN model_configurations c ON c.model_id = m.id
                    WHERE m.provider_id=? AND m.enabled=1 AND m.availability_status != 'unavailable'
-                     AND COALESCE(c.enabled, 1)=1%s
-                   ORDER BY m.display_name COLLATE NOCASE""" % curated_clause,
+                     AND COALESCE(c.enabled, 1)=1%s%s
+                   ORDER BY m.display_name COLLATE NOCASE""" % (curated_clause, tokenless_clause),
                 (prov["id"],),
             ).fetchall()
             for mrow in models:
@@ -293,7 +293,7 @@ def _build_addon_model_list() -> tuple[list[dict], list[str]]:
                     "provider": "nvidia" if prov["id"] == "nvidia" else "custom",
                     "apiFormat": prov.get("api_format") or "openai",
                     "apiUrl": api_url,
-                    "apiKey": "none" if (model_uses_relay or auth_none) else "",
+                    "apiKey": "none" if (model_uses_relay or auth_none or tokenless_tested_only) else "",
                     "externalModelName": external_model_name,
                     "enabled": True,
                     "timeout": int(m.get("cfg_timeout") or 1800000),
@@ -303,10 +303,10 @@ def _build_addon_model_list() -> tuple[list[dict], list[str]]:
                     "supportsThinking": bool("reasoning" in [c.lower() for c in caps] or "thinking" in [c.lower() for c in caps]),
                     "encrypted": False,
                 }
-                if model_uses_relay or auth_none:
+                if model_uses_relay or auth_none or tokenless_tested_only:
                     entry["allowUnauthorized"] = True
                 entries.append(entry)
-                plaintext_keys.append("" if (model_uses_relay or auth_none) else secret)
+                plaintext_keys.append("" if (model_uses_relay or auth_none or tokenless_tested_only) else secret)
         return entries, plaintext_keys
     finally:
         conn.close()
@@ -790,11 +790,7 @@ def status_snapshot() -> dict:
             "models": conn.execute("SELECT COUNT(*) n FROM models").fetchone()["n"],
             "models_active": conn.execute("SELECT COUNT(*) n FROM models WHERE enabled=1").fetchone()["n"],
             "models_available": conn.execute(
-                """SELECT COUNT(*) n FROM models m
-                   JOIN providers p ON p.id = m.provider_id
-                   WHERE m.availability_status='available' AND m.enabled=1 AND p.enabled=1
-                     AND (LOWER(COALESCE(p.auth_type, 'bearer'))='none'
-                          OR EXISTS (SELECT 1 FROM credentials c WHERE c.provider_id=p.id AND c.enabled=1))"""
+                "SELECT COUNT(*) n FROM models WHERE availability_status='available' AND enabled=1"
             ).fetchone()["n"],
             "models_local": conn.execute(
                 "SELECT COUNT(*) n FROM models m JOIN providers p ON p.id=m.provider_id WHERE p.provider_type='local'"

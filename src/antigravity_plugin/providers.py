@@ -33,13 +33,15 @@ STATE_NETWORK = "network_error"
 STATE_TIMEOUT = "timeout"
 STATE_UNKNOWN = "unknown_error"
 
+STATE_NO_TOKEN = "sem_token"
+
 ACTION_STATES = {STATE_INVALID_TOKEN, STATE_EXPIRED, STATE_NO_CREDITS, STATE_QUOTA, STATE_BUDGET}
 # Falhas proprias do modelo/endpoint (justificam marcar modelo como indisponivel).
-MODEL_FAILURE_STATES = {STATE_MODEL_UNAVAILABLE, STATE_UNSUPPORTED_API, STATE_MODEL_NO_ACCESS}
+MODEL_FAILURE_STATES = {STATE_MODEL_UNAVAILABLE, STATE_UNSUPPORTED_API, STATE_MODEL_NO_ACCESS, STATE_NO_TOKEN}
 # Falhas de credencial/rede/config que nao devem trancar modelos permanentemente apos troca de token.
 RECOVERABLE_MODEL_TEST_STATES = {
     STATE_INVALID_TOKEN, STATE_EXPIRED, STATE_NO_CREDITS, STATE_QUOTA, STATE_BUDGET,
-    STATE_RATE_LIMITED, STATE_CONFIG_ERROR, STATE_NETWORK, STATE_TIMEOUT, STATE_UNKNOWN, "error",
+    STATE_RATE_LIMITED, STATE_CONFIG_ERROR, STATE_NETWORK, STATE_TIMEOUT, STATE_UNKNOWN, STATE_NO_TOKEN, "error",
 }
 
 
@@ -322,9 +324,7 @@ def list_providers() -> list[dict]:
             d["credential_count"] = int(cred_counts.get(d["id"], 0))
             mc = model_counts.get(d["id"], (0, 0))
             d["model_count"] = int(mc[0] or 0)
-            auth_none = (d.get("auth_type") or "bearer").lower() == "none"
-            has_cred = auth_none or (d["id"] in active_cred_provs)
-            d["active_model_count"] = int(mc[1] or 0) if has_cred else 0
+            d["active_model_count"] = int(mc[1] or 0)
             result.append(d)
         return result
     finally:
@@ -1264,8 +1264,10 @@ def list_models(filters: dict | None = None) -> list[dict]:
         has_cred = auth_none or (d["provider_id"] in active_cred_provs)
         d["provider_has_credential"] = has_cred
         d["catalog_availability_status"] = d.get("availability_status") or "available"
-        if not has_cred:
-            d["availability_status"] = "unavailable"
+        # Nao forca indisponibilidade antes da primeira checagem: modelos que funcionam sem token
+        # podem existir e continuar ativos; apos a checagem sem token falhar (test_status='sem_token'),
+        # ficam marcados como unavailable com motivo 'sem_token'.
+        if d.get("test_status") == STATE_NO_TOKEN and d.get("availability_status") == "unavailable":
             d["unavailable_reason"] = "sem_token"
         else:
             d["unavailable_reason"] = ""
@@ -1321,8 +1323,7 @@ def get_model(model_id: str) -> dict | None:
         has_cred = auth_none or any(int(c.get("enabled") or 0) == 1 for c in d["credentials"])
         d["provider_has_credential"] = has_cred
         d["catalog_availability_status"] = d.get("availability_status") or "available"
-        if not has_cred:
-            d["availability_status"] = "unavailable"
+        if d.get("test_status") == STATE_NO_TOKEN and d.get("availability_status") == "unavailable":
             d["unavailable_reason"] = "sem_token"
         else:
             d["unavailable_reason"] = ""
