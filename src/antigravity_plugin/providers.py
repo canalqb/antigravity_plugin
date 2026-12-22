@@ -239,6 +239,8 @@ def classify_error(status: int | None, body_text: str = "") -> tuple[str, str]:
         return STATE_MODEL_NO_ACCESS, "Acesso negado ao modelo/recurso (HTTP 403)"
     if status == 404:
         return STATE_MODEL_UNAVAILABLE, "Modelo ou endpoint nao encontrado (HTTP 404)"
+    if status == 410:
+        return STATE_MODEL_UNAVAILABLE, "Modelo descontinuado no fornecedor (HTTP 410)"
     if status == 408:
         return STATE_TIMEOUT, "Tempo esgotado no servidor (HTTP 408)"
     if status in (413, 422):

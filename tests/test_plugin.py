@@ -124,6 +124,9 @@ class ProviderCredentialTests(PluginTestBase):
         self.assertEqual(state, providers.STATE_MODEL_NO_ACCESS)
         self.assertIn("management key", msg.lower())
         self.assertIn("api key", msg.lower())
+        state, msg = providers.classify_error(410, '{"error":{"message":"The model has reached its end of life and is no longer available."}}')
+        self.assertEqual(state, providers.STATE_MODEL_UNAVAILABLE)
+        self.assertIn("410", msg)
 
     def test_degraded_model_does_not_poison_credentials_or_retry_tokens(self):
         from antigravity_plugin import providers, routing
