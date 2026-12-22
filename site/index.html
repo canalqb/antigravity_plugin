@@ -159,7 +159,7 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
   <span class="pill" id="hdr-service">serviço: —</span>
   <span class="pill" id="hdr-port">porta: —</span>
   <span class="pill" id="hdr-origin">origem: —</span>
-  <span class="pill" id="hdr-unread">0 notificações</span>
+  <span class="pill" id="hdr-unread" style="cursor:pointer" title="Abrir Central de Notificações" onclick="showTab('notifications')">0 notificações</span>
   <span class="pill" id="hdr-tray">systray: —</span>
 </header>
 <div id="tray-banner" class="tray-banner hidden"></div>
@@ -194,7 +194,28 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
 <script>
 "use strict";
 const LOCAL_HOST = (location.hostname === "127.0.0.1" || location.hostname === "localhost") && location.protocol !== "file:";
-const API_BASE = LOCAL_HOST ? "" : (localStorage.getItem("apc_api_base") || "http://127.0.0.1:50998");
+function resolveApiBase(){
+  if(LOCAL_HOST) return "";
+  try{
+    const qs=new URLSearchParams(location.search);
+    const p=parseInt(qs.get("api_port")||"", 10);
+    if(Number.isInteger(p) && p>=1024 && p<=65535){
+      const base="http://127.0.0.1:"+p;
+      localStorage.setItem("apc_api_base", base);
+      qs.delete("api_port");
+      const rest=qs.toString();
+      const cleanUrl=location.pathname+(rest?("?"+rest):"")+(location.hash||"");
+      history.replaceState(null, "", cleanUrl);
+      return base;
+    }
+  }catch(e){}
+  try{
+    const saved=localStorage.getItem("apc_api_base");
+    if(saved && /^https?:\/\/(127\.0\.0\.1|localhost):\d{2,5}\/?$/i.test(saved)) return saved.replace(/\/+$/,"");
+  }catch(e){}
+  return "http://127.0.0.1:50998";
+}
+let API_BASE = resolveApiBase();
 const state = {status:null, providers:[], models:[], agModels:null, agSelectedSearch:"", agAddSearch:"", agAddProvider:"", agOnlyFree:true, agOnlyWithCred:true, prefs:{preferences:[], task_types:[]}, notifications:[], settings:{}, about:null, probe:null, creds:{}, provSearch:"", notifSearch:"", prefSearch:"", filters:{q:"",provider:"",capability:"",status:"",local:"",active:""}};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function toast(msg, kind){
@@ -322,7 +343,10 @@ function renderHeader(){
   const svc=document.getElementById("hdr-service");
   svc.textContent="serviço: "+(s.service_running?("rodando"):(s.service.status||"parado"));
   svc.className="pill "+(s.service_running?"ok":"err");
-  document.getElementById("hdr-port").textContent="porta: "+s.port;
+  const bind=s.bind_address||"127.0.0.1";
+  const hdrPort=document.getElementById("hdr-port");
+  hdrPort.textContent="porta: "+s.port;
+  hdrPort.title="Proxy do Antigravity IDE em "+bind+":"+s.port+" · API local do plugin em "+bind+":"+s.web_port;
   const u=document.getElementById("hdr-unread");
   u.textContent=s.counts.notifications_unread+" notificação(ões)";
   u.className="pill "+(s.counts.notifications_unread?"warn":"");
@@ -330,8 +354,8 @@ function renderHeader(){
   if(tr){ tr.textContent="systray: "+(s.tray_running?"ativo":"não carregado"); tr.className="pill "+(s.tray_running?"ok":"warn"); }
   const og=document.getElementById("hdr-origin");
   if(og){
-    if(LOCAL_HOST){ og.textContent="origem: UI local (127.0.0.1)"; og.className="pill"; og.title="Esta página foi aberta pelo servidor local do plugin."; }
-    else { og.textContent="origem: "+location.hostname+" (web)"; og.className="pill ok"; og.title="HTML/JS vindos do GitHub via Cloudflare Pages; os dados são lidos da API local 127.0.0.1:50998."; }
+    if(LOCAL_HOST){ og.textContent="origem: UI local ("+bind+":"+s.web_port+")"; og.className="pill"; og.title="Esta página foi aberta pelo servidor local do plugin em "+bind+":"+s.web_port+"."; }
+    else { og.textContent="origem: "+location.hostname+" (web)"; og.className="pill ok"; og.title="HTML/JS vindos de "+location.hostname+"; os dados são lidos da API local "+bind+":"+s.web_port+" configurada na systray."; }
   }
   renderTrayBanner();
   syncStickyOffsets();
@@ -360,6 +384,10 @@ async function renderOverview(){
   const c=s.counts;
   const svc=s.service||{};
   const el=document.getElementById("tab-overview");
+  const bind=s.bind_address||"127.0.0.1";
+  const proxyEndpoint=svc.endpoint||("http://"+bind+":"+s.port);
+  const apiEndpoint="http://"+bind+":"+s.web_port;
+  const siteUrl=s.site_url||"https://antigravity.canalqb.com.br/";
   el.innerHTML = `
   <div class="grid">
     <div class="card"><div class="lbl">Fornecedores</div><div class="num">${c.providers}</div></div>
@@ -367,13 +395,13 @@ async function renderOverview(){
     <div class="card"><div class="lbl">Modelos disponíveis</div><div class="num">${c.models_available}</div><div class="small">${c.models} cadastrados · ${c.models_active} ativos</div></div>
     <div class="card"><div class="lbl">Modelos locais</div><div class="num">${c.models_local}</div><div class="small">Ollama / offline</div></div>
     <div class="card"><div class="lbl">Modelo preferido</div><div class="num" style="font-size:16px">${esc(s.preferred_model||"—")}</div><div class="small">${c.models_preferred} preferência(s) por finalidade</div></div>
-    <div class="card"><div class="lbl">Porta de acesso</div><div class="num">${s.port}</div><div class="small">${esc(s.bind_address)} · UI em ${s.web_port}</div></div>
+    <div class="card"><div class="lbl">Porta de acesso (systray)</div><div class="num">${s.port}</div><div class="small">${esc(bind)} · API local em ${s.web_port}</div></div>
   </div>
   <div class="card">
     <div class="row between">
       <div><h3>Proxy local do Antigravity IDE (obrigatório neste computador)</h3>
-      <div class="small">Estado: <strong>${esc(svc.status||"desconhecido")}</strong> · PID ${esc(svc.pid||"—")} · Endpoint ${esc(svc.endpoint||("http://127.0.0.1:"+s.port))}</div>
-      <div class="small">O Antigravity IDE instalado neste PC conecta em <span class="mono">http://127.0.0.1:${esc(s.port)}</span>; os tokens ficam protegidos localmente (DPAPI) e nunca vão para a internet. A página e as atualizações do plugin vêm de <span class="mono">${esc(s.site_url||"https://antigravity.canalqb.com.br/")}</span> (GitHub + Cloudflare Pages); esta interface lê os dados da API local <span class="mono">127.0.0.1:${esc(s.web_port)}</span>.</div>
+      <div class="small">Estado: <strong>${esc(svc.status||"desconhecido")}</strong> · PID ${esc(svc.pid||"—")} · Proxy IDE: <span class="mono">${esc(proxyEndpoint)}</span> · API local: <span class="mono">${esc(apiEndpoint)}</span></div>
+      <div class="small">O Antigravity IDE instalado neste PC conecta na porta configurada na systray (<span class="mono">${esc(proxyEndpoint)}</span>); os tokens ficam protegidos localmente (DPAPI) e nunca vão para a internet. A interface web vem de <span class="mono">${esc(siteUrl)}</span> e conversa com a API local em <span class="mono">${esc(apiEndpoint)}</span>.</div>
       <div class="small">Última sincronização: ${fmtDate(s.last_sync)}</div></div>
       <div class="row">
         <button class="btn sec" onclick="svcAction('start')">Iniciar</button>
@@ -1332,7 +1360,7 @@ function showOnboarding(){
       <li><strong>Se o plugin já está instalado mas o ícone da systray não está carregado:</strong> abra o Menu Iniciar e clique em <strong>Antigravity plugin canalqb</strong>, ou volte para esta página e clique em <em>Carregar ícone na systray</em> (aparece quando o plugin local já está respondendo). Se o plugin ainda não responde, instale/configurar pelo link <strong>Baixar INSTALADOR.ps1</strong> acima e repita os passos.</li>
       <li><strong>Use o ícone:</strong> clique com o botão <strong>esquerdo</strong> para abrir a interface; clique com o botão <strong>direito</strong> para o menu (Configurações, Alterar porta de acesso — padrão <strong>50999</strong>, Serviço, Atualizar catálogos, Notificações, Sair etc.).</li>
       <li><strong>Cadastre os tokens:</strong> na aba <em>Fornecedores</em>, clique em <em>Adicionar token</em> em cada fornecedor (o link <em>Obter token</em> leva direto à página da chave). O token alimenta automaticamente todos os modelos do fornecedor.</li>
-      <li><strong>Volte para esta página</strong> e clique em <em>Já instalei — conectar agora</em>. Esta página se comunicará com o plugin no seu computador (API local em <span class="mono">127.0.0.1:50998</span>).</li>
+      <li><strong>Volte para esta página</strong> e clique em <em>Já instalei — conectar agora</em>. Esta página se comunicará com o plugin no seu computador (API local em <span class="mono">${esc(API_BASE||"http://127.0.0.1:50998")}</span>).</li>
     </ol>
     <h2>Alternativa: clonar o repositório</h2>
     <pre>${esc(cmd2)}</pre>
@@ -1348,7 +1376,7 @@ function showOnboarding(){
       <button class="btn" onclick="retryConnect()">Já instalei — conectar agora</button>
       <span class="small" id="ob-status">Verificando o plugin local a cada 5 segundos...</span>
     </div>
-    <div class="small" style="margin-top:10px">A página tenta conectar em <span class="mono">http://127.0.0.1:50998</span> (API local do plugin). Se você usa outra porta para a interface, defina em <code>localStorage.apc_api_base</code>.</div>
+    <div class="small" style="margin-top:10px">A página tenta conectar em <span class="mono">${esc(API_BASE||"http://127.0.0.1:50998")}</span> (API local do plugin). Se você usa outra porta para a interface na systray, passe <code>?api_port=PORTA</code> na URL ou defina em <code>localStorage.apc_api_base</code>.</div>
   </div></div>`;
   el.style.display = "block";
   clearInterval(window.__obTimer);

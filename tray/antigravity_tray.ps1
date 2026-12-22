@@ -125,21 +125,26 @@ $script:IconPath = Join-Path $AppRoot 'assets\tray.ico'
 
 function Get-UiUrl {
     $st = $script:Status
+    $webPort = 50998
+    if ($st -and $st.web_port) { $webPort = [int]$st.web_port }
     if ($st -and $st.site_url -and ([string]$st.site_url).Trim().Length -gt 0) {
-        return ([string]$st.site_url).Trim()
+        $base = ([string]$st.site_url).Trim()
+        if ($base.Contains('#')) { $base = $base.Substring(0, $base.IndexOf('#')) }
+        $sep = if ($base.Contains('?')) { '&' } else { '?' }
+        return ($base.TrimEnd('/') + '/' + $sep + "api_port=$webPort")
     }
-    $port = 50998
-    if ($st -and $st.web_port) { $port = [int]$st.web_port }
-    return "http://127.0.0.1:$port/"
+    return "http://127.0.0.1:$webPort/"
 }
 
 function Open-Ui {
     param([string]$Page = '')
     [void](Invoke-Cli -CliArgs @('ensure-server'))
+    $fresh = Invoke-CliJson -CliArgs @('status', '--json')
+    if ($fresh) { $script:Status = $fresh }
     $url = Get-UiUrl
     if ($Page) {
         if ($url.Contains('#')) { $url = $url.Substring(0, $url.IndexOf('#')) }
-        $url = $url.TrimEnd('/') + '/#tab-' + $Page
+        $url = $url + '#tab-' + $Page
     }
     try { Start-Process $url } catch { }
 }
