@@ -7,7 +7,7 @@ import os
 import sys
 import webbrowser
 
-from . import db, notifications, paths, probe_support, providers, proxy_manager, routing, server, startup
+from . import db, notifications, paths, probe_support, providers, proxy_manager, routing, server, startup, updater
 
 
 def _out(obj, as_json: bool) -> None:
@@ -52,6 +52,17 @@ def cmd_init(args) -> int:
         result["addon_write"] = proxy_manager.write_addon_models()
     _out(result, args.json)
     return 0
+
+
+def cmd_update(args) -> int:
+    if args.mark_current:
+        res = updater.mark_current()
+    elif args.check:
+        res = updater.check_update()
+    else:
+        res = updater.apply_update(progress_file=args.progress_file or None, force=bool(args.force))
+    _out(res, args.json)
+    return 0 if res.get("ok") else 1
 
 
 def cmd_status(args) -> int:
@@ -255,6 +266,14 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("write-addon")
     s.add_argument("--json", action="store_true", default=False)
     s.set_defaults(func=cmd_write_addon)
+
+    s = sub.add_parser("update")
+    s.add_argument("--check", action="store_true", default=False)
+    s.add_argument("--mark-current", action="store_true", default=False)
+    s.add_argument("--force", action="store_true", default=False)
+    s.add_argument("--progress-file", default="")
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_update)
 
     return p
 

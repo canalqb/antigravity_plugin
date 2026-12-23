@@ -482,6 +482,8 @@ try {
     $j = $res.Out | ConvertFrom-Json
     Write-Ok ("Plugin inicializado (porta $($j.port)); modelos/credenciais migrados do complemento quando existiam.")
 } catch { Write-Ok 'Plugin inicializado.' }
+# marca o commit atual do GitHub como baseline para a atualizacao automatica da systray
+try { [void](Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('update', '--mark-current', '--json')) } catch { }
 
 # --- 7. Iniciar com o Windows + atalhos + Aplicativos instalados -----------
 Write-Step '7/9 Registrando Iniciar com o Windows, atalhos e desinstalador'

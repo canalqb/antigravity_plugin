@@ -285,6 +285,121 @@ function Sync-Catalogs {
     Update-TrayState
 }
 
+function Restart-WebServer {
+    try {
+        Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'pythonw?\.exe' -and $_.CommandLine -match 'antigravity_plugin\s+serve' } | ForEach-Object {
+            try { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } catch { }
+        }
+    } catch { }
+    Start-Sleep -Milliseconds 600
+    [void](Invoke-Cli -CliArgs @('ensure-server'))
+}
+
+function Show-UpdateModal {
+    $form = New-Object System.Windows.Forms.Form
+    $form.Text = "$ProductName - Atualizando"
+    $form.ClientSize = New-Object System.Drawing.Size(420, 132)
+    $form.StartPosition = 'CenterScreen'
+    $form.FormBorderStyle = 'FixedDialog'
+    $form.MaximizeBox = $false
+    $form.MinimizeBox = $false
+    $form.TopMost = $true
+    $form.ShowInTaskbar = $false
+    $lbl = New-Object System.Windows.Forms.Label
+    $lbl.Location = New-Object System.Drawing.Point(16, 14)
+    $lbl.Size = New-Object System.Drawing.Size(388, 40)
+    $lbl.Text = 'Verificando atualizacoes...'
+    $form.Controls.Add($lbl)
+    $bar = New-Object System.Windows.Forms.ProgressBar
+    $bar.Location = New-Object System.Drawing.Point(16, 60)
+    $bar.Size = New-Object System.Drawing.Size(388, 26)
+    $bar.Minimum = 0; $bar.Maximum = 100; $bar.Value = 0
+    $form.Controls.Add($bar)
+    $pct = New-Object System.Windows.Forms.Label
+    $pct.Location = New-Object System.Drawing.Point(16, 92)
+    $pct.Size = New-Object System.Drawing.Size(388, 22)
+    $pct.TextAlign = 'MiddleCenter'
+    $pct.Text = '0%'
+    $form.Controls.Add($pct)
+    $form.Show()
+    [System.Windows.Forms.Application]::DoEvents()
+    return @{ Form = $form; Label = $lbl; Bar = $bar; Pct = $pct }
+}
+
+function Invoke-UpdateFlow {
+    param([switch]$Silent)
+    $progressFile = Join-Path $DataDir 'update-progress.json'
+    Remove-Item -LiteralPath $progressFile -Force -ErrorAction SilentlyContinue
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $script:PythonExe
+    $psi.Arguments = '-m antigravity_plugin update --json --progress-file "' + $progressFile + '"'
+    $psi.WorkingDirectory = $AppRoot
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.EnvironmentVariables['PYTHONPATH'] = (Join-Path $AppRoot 'src')
+    $proc = New-Object System.Diagnostics.Process
+    $proc.StartInfo = $psi
+    $ui = $null
+    try {
+        [void]$proc.Start()
+        $ui = Show-UpdateModal
+        $lastPct = -1
+        while (-not $proc.HasExited) {
+            if (Test-Path -LiteralPath $progressFile) {
+                try {
+                    $j = Get-Content -LiteralPath $progressFile -Raw -Encoding UTF8 | ConvertFrom-Json
+                    $pct = [int]$j.percent
+                    if ($pct -lt 0) { $pct = 0 }
+                    if ($pct -gt 100) { $pct = 100 }
+                    if ($pct -ne $lastPct) {
+                        $lastPct = $pct
+                        $ui.Bar.Value = $pct
+                        $ui.Pct.Text = ("{0}%" -f $pct)
+                        if ($j.status) { $ui.Label.Text = [string]$j.status }
+                    }
+                } catch { }
+            }
+            [System.Windows.Forms.Application]::DoEvents()
+            Start-Sleep -Milliseconds 120
+        }
+        $out = $proc.StandardOutput.ReadToEnd()
+        $err = $proc.StandardError.ReadToEnd()
+    } catch {
+        Write-TrayLog ("Erro ao iniciar atualizacao: " + $_.Exception.Message)
+        if ($ui) { try { $ui.Form.Close(); $ui.Form.Dispose() } catch { } }
+        if (-not $Silent) { Show-Balloon -Title "$ProductName - atualizacao" -Message 'Nao foi possivel iniciar a atualizacao.' }
+        return
+    }
+    try { $ui.Bar.Value = 100; $ui.Pct.Text = '100%'; [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 700 } catch { }
+    try { $ui.Form.Close(); $ui.Form.Dispose() } catch { }
+    $res = $null
+    try { $res = $out | ConvertFrom-Json } catch { }
+    if ($res -and $res.ok -and $res.updated) {
+        Write-TrayLog ("Atualizacao aplicada: " + [string]$res.commit)
+        Show-Balloon -Title "$ProductName - atualizado" -Message 'Atualizacao concluida. Reiniciando o servico...'
+        Set-Service 'restart'
+        Restart-WebServer
+        $vbs = Join-Path $AppRoot 'tray\launch_tray.vbs'
+        if (Test-Path -LiteralPath $vbs) {
+            try { Start-Process -FilePath 'cmd.exe' -WindowStyle Hidden -ArgumentList '/c', ('timeout /t 2 /nobreak >nul & wscript "' + $vbs + '"') } catch { }
+        }
+        try { if ($script:NotifyIcon) { $script:NotifyIcon.Visible = $false; $script:NotifyIcon.Dispose() } } catch { }
+        [Environment]::Exit(0)
+        return
+    }
+    if ($res -and $res.ok -and -not $res.updated) {
+        if (-not $Silent) { Show-Balloon -Title "$ProductName" -Message ([string]$res.message) }
+    } elseif ($res -and $res.error) {
+        Write-TrayLog ("Falha na atualizacao: " + [string]$res.error)
+        if (-not $Silent) { Show-Balloon -Title "$ProductName - atualizacao" -Message ("Falha: " + [string]$res.error) }
+    } else {
+        Write-TrayLog ("Resposta inesperada do atualizador. err=" + $err)
+    }
+    Update-TrayState
+}
+
 function Set-Service([string]$Action) {
     $res = Invoke-CliJson -CliArgs @('service', $Action, '--json')
     Update-TrayState
@@ -352,6 +467,11 @@ try {
     $item = New-Object System.Windows.Forms.ToolStripMenuItem
     $item.Text = 'Atualizar catalogos agora'
     $item.Add_Click({ Sync-Catalogs })
+    [void]$script:Menu.Items.Add($item)
+
+    $item = New-Object System.Windows.Forms.ToolStripMenuItem
+    $item.Text = 'Atualizar sistema agora (GitHub)'
+    $item.Add_Click({ Invoke-UpdateFlow })
     [void]$script:Menu.Items.Add($item)
 
     $item = New-Object System.Windows.Forms.ToolStripMenuItem
@@ -435,6 +555,23 @@ try {
         } catch { }
     })
     $timer.Start()
+
+    # Atualizacao automatica: verifica apos 15s e depois a cada 6 horas
+    $script:NextUpdateCheck = (Get-Date).AddSeconds(15)
+    $updTimer = New-Object System.Windows.Forms.Timer
+    $updTimer.Interval = 60000
+    $updTimer.Add_Tick({
+        try {
+            if ((Get-Date) -lt $script:NextUpdateCheck) { return }
+            $script:NextUpdateCheck = (Get-Date).AddHours(6)
+            $chk = Invoke-CliJson -CliArgs @('update', '--check', '--json') -TimeoutMs 30000
+            if ($chk -and $chk.ok -and $chk.update_available) {
+                Write-TrayLog ("Nova atualizacao disponivel: " + [string]$chk.remote)
+                Invoke-UpdateFlow
+            }
+        } catch { }
+    })
+    $updTimer.Start()
 
     [System.Windows.Forms.Application]::Run()
 } catch {
