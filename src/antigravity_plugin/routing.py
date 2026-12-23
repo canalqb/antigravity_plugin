@@ -433,17 +433,22 @@ def test_model(model_id: str) -> dict:
     res = invoke(model_id, messages=[{"role": "user", "content": "ping"}], max_tokens=32,
                  allow_failover=False, origin="test")
     status = "ok" if res.get("ok") else (res.get("status") or "error")
-    # Somente falhas do proprio modelo/endpoint marcam availability_status='unavailable';
-    # falhas de credencial/cota/rede preservam o modelo visivel (mas exibem test_status).
-    if res.get("ok"):
-        availability = "available"
-    elif status in providers.MODEL_FAILURE_STATES:
-        availability = "unavailable"
-    else:
-        availability = "available"
     ts = db.now_iso()
     conn = db.connect()
     try:
+        prev = conn.execute("SELECT availability_status FROM models WHERE id=?", (model_id,)).fetchone()
+        prev_availability = prev["availability_status"] if prev else "available"
+        # Somente falhas do proprio modelo/endpoint marcam availability_status='unavailable';
+        # falhas de credencial/cota/rede preservam o estado (um modelo ja indisponivel nao volta
+        # a ficar disponivel so porque o re-teste falhou por timeout/rede).
+        if res.get("ok"):
+            availability = "available"
+        elif status in providers.MODEL_FAILURE_STATES:
+            availability = "unavailable"
+        elif status == providers.STATE_TIMEOUT and prev_availability == "unavailable":
+            availability = "unavailable"
+        else:
+            availability = "available"
         conn.execute(
             "UPDATE models SET tested=?, test_status=?, availability_status=?, last_verified_at=?, updated_at=? WHERE id=?",
             (1 if res.get("ok") else 0, status[:80], availability, ts, ts, model_id),
@@ -682,6 +687,52 @@ def test_preference_model(task_type: str = "general") -> dict:
     return invoke(pref["primary_model_id"], task_type=task_type, origin="test_preference")
 
 
+def apply_relay_model_payload(provider_id: str, raw_body: bytes | None,
+                              model_id_hint: str | None = None) -> bytes | None:
+    """Mescla o payload extra configurado no modelo (model_configurations.payload) no corpo JSON do relay."""
+    if not raw_body or not raw_body.strip():
+        return raw_body
+    try:
+        body = json.loads(raw_body.decode("utf-8"))
+    except Exception:
+        return raw_body
+    if not isinstance(body, dict):
+        return raw_body
+    model_name = body.get("model")
+    conn = db.connect()
+    try:
+        extra = None
+        if model_id_hint:
+            row = conn.execute(
+                """SELECT c.payload FROM model_configurations c JOIN models m ON m.id=c.model_id
+                   WHERE m.id=? AND m.provider_id=? LIMIT 1""",
+                (model_id_hint, provider_id),
+            ).fetchone()
+            if row is not None:
+                extra = db.json_load(row["payload"], {})
+                if not isinstance(extra, dict):
+                    extra = {}
+        if extra is None:
+            if not isinstance(model_name, str) or not model_name.strip():
+                return raw_body
+            row = conn.execute(
+                """SELECT c.payload FROM model_configurations c JOIN models m ON m.id=c.model_id
+                   WHERE m.provider_id=? AND (m.external_model_id=? OR c.model_parameter=?)
+                   ORDER BY CASE WHEN m.external_model_id=? THEN 0 ELSE 1 END LIMIT 1""",
+                (provider_id, model_name, model_name, model_name),
+            ).fetchone()
+            if row is None:
+                return raw_body
+            extra = db.json_load(row["payload"], {})
+        if not isinstance(extra, dict) or not extra:
+            return raw_body
+        merged = dict(body)
+        merged.update(extra)
+        return json.dumps(merged, ensure_ascii=False).encode("utf-8")
+    finally:
+        conn.close()
+
+
 def relay_upstream_open(
     provider_id: str,
     subpath: str,
@@ -706,6 +757,12 @@ def relay_upstream_open(
 
     clean_sub = "/" + subpath.lstrip("/") if subpath else ""
     target_url = base + clean_sub
+    model_hint = ""
+    for hk, hv in incoming_headers.items():
+        if hk.lower() == "x-cqb-model-id" and hv:
+            model_hint = str(hv).strip()
+            break
+    raw_body = apply_relay_model_payload(provider_id, raw_body, model_id_hint=model_hint or None)
     creds = _ordered_credentials(provider_id, policy="auto")
     auth_none = (provider.get("auth_type") or "bearer").lower() == "none"
     if auth_none:
@@ -717,7 +774,7 @@ def relay_upstream_open(
     skip_hdrs = {
         "host", "content-length", "connection", "keep-alive", "transfer-encoding",
         "proxy-authenticate", "proxy-authorization", "te", "trailer", "upgrade",
-        "authorization", "x-api-key", "accept-encoding",
+        "authorization", "x-api-key", "accept-encoding", "x-cqb-model-id",
     }
     base_extra: dict[str, str] = {}
     for k, v in incoming_headers.items():

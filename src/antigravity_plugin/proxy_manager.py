@@ -306,6 +306,9 @@ def _build_addon_model_list() -> tuple[list[dict], list[str]]:
                 }
                 if model_uses_relay or auth_none or tokenless_tested_only:
                     entry["allowUnauthorized"] = True
+                if model_uses_relay:
+                    # Identifica a variante exata (ex.: thinking enabled/disabled) no relay sem alterar o model upstream.
+                    entry["customHeaders"] = {"X-CQb-Model-Id": m["id"]}
                 entries.append(entry)
                 plaintext_keys.append("" if (model_uses_relay or auth_none or tokenless_tested_only) else secret)
         return entries, plaintext_keys

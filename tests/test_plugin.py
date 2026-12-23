@@ -146,6 +146,31 @@ class ProviderCredentialTests(PluginTestBase):
         self.assertNotEqual(providers.get_credential_row(c2["id"])["status"], providers.STATE_MODEL_UNAVAILABLE)
         self.assertEqual(providers.get_model(m["id"])["test_status"], providers.STATE_MODEL_UNAVAILABLE)
 
+    def test_relay_merges_configured_model_payload(self):
+        from antigravity_plugin import providers, routing
+        m = providers.create_custom_model("tokenrouter", {"external_model_id": "teste/modelo-payload",
+                                                         "display_name": "Payload Teste"})
+        raw = b'{"model":"teste/modelo-payload","messages":[{"role":"user","content":"oi"}]}'
+        self.assertEqual(routing.apply_relay_model_payload("tokenrouter", raw), raw)
+        providers.update_model_config(m["id"], {"payload": {"thinking": {"type": "disabled"}}})
+        merged = json.loads(routing.apply_relay_model_payload("tokenrouter", raw).decode("utf-8"))
+        self.assertEqual(merged["messages"], [{"role": "user", "content": "oi"}])
+        self.assertEqual(merged["thinking"], {"type": "disabled"})
+
+    def test_unavailable_model_keeps_unavailable_after_timeout(self):
+        from antigravity_plugin import providers, routing
+        providers.add_credential("nvidia", "c1", "nvapi-AAAA1111", priority=1)
+        m = providers.create_custom_model("nvidia", {"external_model_id": "nvidia/modelo-timeout",
+                                                    "display_name": "Timeout"})
+        conn = self.db.connect()
+        conn.execute("UPDATE models SET availability_status='unavailable' WHERE id=?", (m["id"],))
+        conn.commit(); conn.close()
+        with mock.patch.object(providers, "http_request", side_effect=TimeoutError("Tempo esgotado")):
+            res = routing.test_model(m["id"])
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["status"], providers.STATE_TIMEOUT)
+        self.assertEqual(providers.get_model(m["id"])["availability_status"], "unavailable")
+
     def test_video_detector_reports_incompatible_api_without_calling_provider(self):
         from antigravity_plugin import providers, routing
         providers.add_credential("nvidia", "c1", "nvapi-AAAA1111", priority=1)
