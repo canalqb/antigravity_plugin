@@ -26,6 +26,10 @@ def _out(obj, as_json: bool) -> None:
 
 def cmd_init(args) -> int:
     db.init_db()
+    try:
+        providers.ensure_fresh_antigravity_defaults()
+    except Exception:
+        pass
     if args.addon_path:
         db.set_setting("addon_path", os.path.abspath(args.addon_path), "init")
     if args.addon_data_dir:

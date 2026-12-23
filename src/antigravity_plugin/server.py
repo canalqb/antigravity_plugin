@@ -376,6 +376,10 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if len(seg) == 4 and seg[:2] == ["api", "providers"] and seg[3] == "sync" and method == "POST":
                 res = providers.sync_provider(seg[2])
+                try:
+                    providers.ensure_fresh_antigravity_defaults()
+                except Exception:
+                    pass
                 write_res = self._after_catalog_change()
                 res["addon_write"] = write_res
                 self._json(res)
@@ -390,6 +394,7 @@ class Handler(BaseHTTPRequestHandler):
                 sync_res = None
                 try:
                     sync_res = providers.sync_provider(seg[2])
+                    providers.ensure_fresh_antigravity_defaults()
                 except Exception as exc:
                     sync_res = {"provider_id": seg[2], "status": "error", "error": type(exc).__name__}
                 write_res = self._after_catalog_change()
@@ -404,6 +409,7 @@ class Handler(BaseHTTPRequestHandler):
                 if any(k in data for k in ("token", "secret", "enabled")) or data.get("validate"):
                     try:
                         sync_res = providers.sync_provider(cred.get("provider_id") or seg[2])
+                        providers.ensure_fresh_antigravity_defaults()
                     except Exception as exc:
                         sync_res = {"status": "error", "error": type(exc).__name__}
                 write_res = self._after_catalog_change()
@@ -544,6 +550,11 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(res)
                 else:
                     res = providers.sync_all()
+                    try:
+                        providers.ensure_fresh_antigravity_defaults()
+                        res["addon_write"] = self._after_catalog_change()
+                    except Exception:
+                        pass
                     self._json(res)
                 return
             if path == "/api/notifications/read" and method == "POST":

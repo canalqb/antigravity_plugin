@@ -320,7 +320,8 @@ DEFAULT_SETTINGS = {
     "installed_version": "",
     "last_sync_summary": "",
     "addon_conversion_done": "0",
-    "antigravity_models_curated": "0",
+    "antigravity_models_curated": "1",
+    "antigravity_auto_defaults_done": "0",
     "site_url": "https://antigravity.canalqb.com.br/",
 }
 

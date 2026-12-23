@@ -251,6 +251,9 @@ def _build_addon_model_list() -> tuple[list[dict], list[str]]:
                 m = db.row_to_dict(mrow)
                 if providers.chat_incompatibility_reason(m):
                     continue
+                if (m.get("test_status") and not m.get("tested")
+                        and m.get("test_status") not in ("ok", "sem_token")):
+                    continue
                 caps = db.json_load(m.get("capabilities"), [])
                 ext = m["external_model_id"]
                 ext_param = (m.get("cfg_model_parameter") or "").strip()

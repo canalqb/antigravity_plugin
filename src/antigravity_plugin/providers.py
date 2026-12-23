@@ -1572,6 +1572,91 @@ def reset_model_config(model_id: str) -> dict:
 # ---------------------------------------------------------------------------
 # Curadoria de modelos exibidos no Antigravity IDE (custom_models.json)
 # ---------------------------------------------------------------------------
+AUTO_RECOMMENDED_ANTIGRAVITY = (
+    ("nvidia", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"),
+    ("nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b"),
+    ("nvidia", "nvidia/nemotron-3.5-super-vl-120b-a12b"),
+    ("nvidia", "poolside/laguna-xs-2.1"),
+    ("nvidia", "qwen/qwen4-35b-a3b"),
+    ("nvidia", "thinkingmachines/inkling-2-mini"),
+    ("nvidia", "thinkingmachines/inkling-2-small"),
+    ("tokenrouter", "deepseek/deepseek-v4.1-flash-1214-free"),
+    ("ollama", "dolphin3:8b"),
+)
+
+
+def ensure_thinking_variants() -> int:
+    """Garante a duplicata thinking=disabled do DeepSeek free (original thinking=enabled mantem o nome)."""
+    real = "deepseek/deepseek-v4.1-flash-1214-free"
+    alias = real + "--thinking-disabled"
+    conn = db.connect()
+    try:
+        orig = conn.execute(
+            "SELECT id FROM models WHERE provider_id='tokenrouter' AND external_model_id=?", (real,)
+        ).fetchone()
+        if not orig:
+            return 0
+        created = 0
+        dup = conn.execute(
+            "SELECT id FROM models WHERE provider_id='tokenrouter' AND external_model_id=?", (alias,)
+        ).fetchone()
+        ts = db.now_iso()
+        if not dup:
+            mid = db.new_id("mdl")
+            conn.execute(
+                """INSERT INTO models (id, provider_id, external_model_id, display_name, description, capabilities,
+                   context_window, output_limit, availability_status, source_metadata, first_seen_at, last_seen_at,
+                   enabled, show_in_antigravity, created_at, updated_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (mid, "tokenrouter", alias, real + " (thinking=disabled)",
+                 "DeepSeek V4.1 Flash 1214 Free com thinking desabilitado (respostas mais rapidas).",
+                 json.dumps(["text"]), 1048576, 65536, "available", json.dumps({"manual": True}), ts, ts, 1, 1, ts, ts),
+            )
+            conn.execute(
+                """INSERT INTO model_configurations (id, model_id, model_parameter, payload, timeout, updated_at)
+                   VALUES (?,?,?,?,?,?)""",
+                (db.new_id("cfg"), mid, real, json.dumps({"thinking": {"type": "disabled"}}), 1800000, ts),
+            )
+            created = 1
+        conn.commit()
+        return created
+    finally:
+        conn.close()
+
+
+def ensure_fresh_antigravity_defaults() -> dict:
+    """Instalacao nova: modo curado + selecao automatica dos modelos saudaveis ate o usuario personalizar."""
+    created = ensure_thinking_variants()
+    conn = db.connect()
+    try:
+        done = get_setting_conn(conn, "antigravity_auto_defaults_done", "0") == "1"
+        curated = get_setting_conn(conn, "antigravity_models_curated", "1")
+        changed = 0
+        if not done:
+            if curated != "1":
+                set_setting_conn(conn, "antigravity_models_curated", "1", "init")
+                curated = "1"
+            ts = db.now_iso()
+            for provider_id, ext in AUTO_RECOMMENDED_ANTIGRAVITY:
+                cur = conn.execute(
+                    """UPDATE models SET show_in_antigravity=1, updated_at=?
+                       WHERE provider_id=? AND external_model_id=? AND enabled=1
+                         AND COALESCE(availability_status,'available')!='unavailable' AND show_in_antigravity=0""",
+                    (ts, provider_id, ext),
+                )
+                changed += cur.rowcount
+            cur = conn.execute(
+                """UPDATE models SET show_in_antigravity=1, updated_at=?
+                   WHERE provider_id='tokenrouter' AND external_model_id=? AND show_in_antigravity=0""",
+                (ts, "deepseek/deepseek-v4.1-flash-1214-free--thinking-disabled"),
+            )
+            changed += cur.rowcount
+        conn.commit()
+        return {"curated": curated == "1", "selected": changed, "thinking_variants_created": created, "auto_defaults_done": done}
+    finally:
+        conn.close()
+
+
 def list_antigravity_models_state() -> dict:
     """Retorna todos os modelos sincronizados com o custom_models.json real do Antigravity IDE."""
     from . import proxy_manager
@@ -1656,6 +1741,7 @@ def list_antigravity_models_state() -> dict:
 def _seed_curated_from_current(conn) -> None:
     """Ao entrar no modo curado pela primeira vez sem selecao previa, preserva modelos ja marcados."""
     db.set_setting_conn(conn, "antigravity_models_curated", "1", "ui")
+    db.set_setting_conn(conn, "antigravity_auto_defaults_done", "1", "ui")
 
 
 def set_antigravity_models(model_ids: list[str], show: bool) -> dict:

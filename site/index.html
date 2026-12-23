@@ -1037,12 +1037,12 @@ function renderAntigravityModels(){
     </div>
     <div class="hint warn"><strong>Arraste os modelos da lista da direita para a lista da esquerda</strong> para inserir no Antigravity automaticamente (e arraste de volta ou clique em × para remover). As alterações são gravadas na hora em <span class="mono">custom_models.json</span>. Feche o Antigravity IDE antes de alterar para evitar conflitos.</div>
     <div class="ag-dnd-wrap">
-      <section class="ag-pane ag-dropzone" id="ag-drop-left" aria-label="Modelos inseridos no Antigravity" ondragover="agDragOver(event)" ondragleave="agDragLeave(event)" ondrop="agDropLeft(event)">
+      <section class="ag-pane ag-dropzone" id="ag-drop-left" aria-label="Modelos inseridos no Antigravity" ondragenter="event.preventDefault()" ondragover="agDragOver(event)" ondragleave="agDragLeave(event)" ondrop="agDropLeft(event)">
         <h2>No Antigravity (<span id="ag-sel-count">${selected.length}</span>)</h2>
         <div class="toolbar" style="margin-bottom:8px"><input id="ag-sel-search" class="searchbox" placeholder="Filtrar modelos no Antigravity..." value="${esc(state.agSelectedSearch)}" oninput="state.agSelectedSearch=this.value; filterAgSelected()"><span class="small" id="ag-sel-info"></span></div>
         <div class="ag-list" id="ag-sel-rows">${selected.map(selItem).join("")||'<div class="ag-empty">Nenhum modelo no Antigravity ainda. Arraste modelos da lista da direita para cá.</div>'}</div>
       </section>
-      <section class="ag-pane ag-dropzone" id="ag-drop-right" aria-label="Modelos disponíveis" ondragover="agDragOver(event)" ondragleave="agDragLeave(event)" ondrop="agDropRight(event)">
+      <section class="ag-pane ag-dropzone" id="ag-drop-right" aria-label="Modelos disponíveis" ondragenter="event.preventDefault()" ondragover="agDragOver(event)" ondragleave="agDragLeave(event)" ondrop="agDropRight(event)">
         <h2>Modelos disponíveis (<span id="ag-add-count">${available.length}</span>)</h2>
         <div class="toolbar" style="margin-bottom:8px;flex-wrap:wrap">
           <input id="ag-add-search" class="searchbox" placeholder="Pesquisar modelo (nome, id, fornecedor...)" value="${esc(state.agAddSearch)}" oninput="state.agAddSearch=this.value; filterAgAvailable()">
@@ -1085,7 +1085,11 @@ async function agDropLeft(ev){
   let id=AG_DND.dragId, from=AG_DND.dragFrom;
   try{id=ev.dataTransfer.getData("text/plain")||id;}catch(e){}
   AG_DND.dragId=null; AG_DND.dragFrom=null;
-  if(!id || from!=="right") return;
+  if(!id || (from && from!=="right")) return;
+  if(from!=="right"){
+    const inRight=!!document.querySelector('#ag-add-rows .ag-item[data-id="'+String(id).replace(/"/g,'')+'"]');
+    if(!inRight) return;
+  }
   await agAddModel(id);
 }
 async function agDropRight(ev){
@@ -1095,7 +1099,11 @@ async function agDropRight(ev){
   let id=AG_DND.dragId, from=AG_DND.dragFrom;
   try{id=ev.dataTransfer.getData("text/plain")||id;}catch(e){}
   AG_DND.dragId=null; AG_DND.dragFrom=null;
-  if(!id || from!=="left") return;
+  if(!id || (from && from!=="left")) return;
+  if(from!=="left"){
+    const inLeft=!!document.querySelector('#ag-sel-rows .ag-item[data-id="'+String(id).replace(/"/g,'')+'"]');
+    if(!inLeft) return;
+  }
   await agRemoveModel(id);
 }
 function filterAgSelected(){
