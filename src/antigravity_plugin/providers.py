@@ -1298,6 +1298,55 @@ def list_models(filters: dict | None = None) -> list[dict]:
     return out
 
 
+def resolve_gateway_model(model_ref: str) -> dict | None:
+    """Resolve um modelo para o gateway OpenAI unificado (/v1) por external_model_id ou id interno."""
+    ref = (model_ref or "").strip()
+    if not ref:
+        return None
+    conn = db.connect()
+    try:
+        row = conn.execute(
+            """SELECT m.id, m.provider_id, m.external_model_id, m.display_name,
+                      p.name AS provider_name, p.auth_type AS provider_auth_type
+               FROM models m JOIN providers p ON p.id=m.provider_id
+               WHERE (m.external_model_id=? OR m.id=?)
+                 AND m.enabled=1 AND COALESCE(m.availability_status,'available')!='unavailable'
+                 AND p.enabled=1
+               ORDER BY CASE WHEN LOWER(COALESCE(p.auth_type,'bearer'))='none'
+                               OR EXISTS (SELECT 1 FROM credentials c WHERE c.provider_id=p.id AND c.enabled=1 AND COALESCE(c.secret,'')<>'')
+                             THEN 0 ELSE 1 END, m.updated_at DESC
+               LIMIT 1""",
+            (ref, ref),
+        ).fetchone()
+        return db.row_to_dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def list_gateway_models() -> list[dict]:
+    """Lista modelos utilizaveis no gateway OpenAI unificado."""
+    conn = db.connect()
+    try:
+        rows = conn.execute(
+            """SELECT m.id, m.provider_id, m.external_model_id, m.display_name, m.capabilities,
+                      m.context_window, m.output_limit, m.updated_at, p.name AS provider_name
+               FROM models m JOIN providers p ON p.id=m.provider_id
+               WHERE m.enabled=1 AND COALESCE(m.availability_status,'available')!='unavailable'
+                 AND p.enabled=1
+                 AND (LOWER(COALESCE(p.auth_type,'bearer'))='none'
+                      OR EXISTS (SELECT 1 FROM credentials c WHERE c.provider_id=p.id AND c.enabled=1 AND COALESCE(c.secret,'')<>''))
+               ORDER BY p.id, m.external_model_id"""
+        ).fetchall()
+        out = []
+        for r in rows:
+            d = db.row_to_dict(r)
+            d["capabilities"] = db.json_load(d.get("capabilities"), [])
+            out.append(d)
+        return out
+    finally:
+        conn.close()
+
+
 def get_model(model_id: str) -> dict | None:
     conn = db.connect()
     try:

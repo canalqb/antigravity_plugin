@@ -1,0 +1,68 @@
+{
+  "canalqb_thumbnails": {
+    "arquivo": "post-antigravity-plugin-canalqb-modelos-de-ia-sem-complicacao-thumbnails.json",
+    "post": "Antigravity plugin canalqb: modelos de IA sem complicação",
+    "tema": "Painel visual simples para usar vários modelos de inteligência artificial no editor",
+    "palavra_chave": "Antigravity plugin canalqb",
+    "expressao": "Determinação focada, autoridade acolhedora",
+    "cor_destaque": "#28a745",
+    "contexto_visual": "Brasil contemporâneo + casual urbano brasileiro + época atual",
+    "formato_16x9": {
+      "modelo": "imagen-3.0-generate-002",
+      "aspectRatio": "16:9",
+      "resolucao": "1920x1080",
+      "uso": "YouTube thumbnail principal, capa do post, compartilhamento horizontal",
+      "prompt": "Thumbnail profissional 16:9, 1920x1080 px. Fundo claro gradiente branco para cinza claríssimo com textura tech sutil. À esquerda: pessoa fotorrealista fictícia e adulta, expressão 'Determinação focada, autoridade acolhedora', vestimenta casual urbana brasileira contemporânea, olhar direto, busto. À direita: título 'Antigravity plugin canalqb: modelos de IA sem complicação' em tipografia bold, palavra de impacto em #28a745. Elemento visual de um painel flutuante com cartões de modelos de inteligência artificial integrado. Logotipo @CanalQb no canto inferior direito em #28a745.",
+      "negativePrompt": "fundo escuro, texto ilegível, rosto distorcido, cartoon, anime, dark mode, fantasia, estereótipo cultural, menor de idade, criança, adolescente, pessoa real identificável, celebridade, político, logotipo de terceiros, personagem protegido, conteúdo sexualizado, sangue"
+    },
+    "formato_9x16": {
+      "modelo": "imagen-3.0-generate-002",
+      "aspectRatio": "9:16",
+      "resolucao": "1080x1920",
+      "uso": "Shorts, Stories/Reels, TikTok",
+      "prompt": "Thumbnail profissional 9:16, 1080x1920 px. Fundo claro gradiente branco para cinza claríssimo com textura tech sutil. No topo: título 'Antigravity plugin canalqb: modelos de IA sem complicação' em tipografia bold com destaque em #28a745. Abaixo: pessoa fotorrealista fictícia e adulta, expressão 'Determinação focada, autoridade acolhedora', vestimenta casual urbana brasileira contemporânea, olhar direto, busto. Elemento visual de painel com cartões de modelos de inteligência artificial. Logotipo @CanalQb no canto inferior em #28a745.",
+      "negativePrompt": "fundo escuro, texto ilegível, rosto distorcido, cartoon, anime, dark mode, fantasia, estereótipo cultural, menor de idade, criança, adolescente, pessoa real identificável, celebridade, político, logotipo de terceiros, personagem protegido, conteúdo sexualizado, sangue"
+    },
+    "formato_1x1": {
+      "modelo": "imagen-3.0-generate-002",
+      "aspectRatio": "1:1",
+      "resolucao": "1080x1080",
+      "uso": "Grade YouTube, Instagram feed, Twitter/X",
+      "prompt": "Thumbnail profissional 1:1, 1080x1080 px. Fundo claro gradiente branco para cinza claríssimo com textura tech sutil. À esquerda: pessoa fotorrealista fictícia e adulta, expressão 'Determinação focada, autoridade acolhedora', vestimenta casual urbana brasileira contemporânea, olhar direto, busto. À direita: título 'Antigravity plugin canalqb: modelos de IA sem complicação' em tipografia bold, palavra de impacto em #28a745. Elemento visual de painel flutuante com cartões de modelos de IA. Logotipo @CanalQb no canto inferior direito em #28a745.",
+      "negativePrompt": "fundo escuro, texto ilegível, rosto distorcido, cartoon, anime, dark mode, fantasia, estereótipo cultural, menor de idade, criança, adolescente, pessoa real identificável, celebridade, político, logotipo de terceiros, personagem protegido, conteúdo sexualizado, sangue"
+    },
+    "formato_4x5": {
+      "modelo": "imagen-3.0-generate-002",
+      "aspectRatio": "4:5",
+      "resolucao": "1080x1350",
+      "uso": "Instagram feed vertical, Facebook feed (margem de segurança de 60 px)",
+      "prompt": "Thumbnail profissional 4:5, 1080x1350 px, com margem de segurança de 60 px. Fundo claro gradiente branco para cinza claríssimo com textura tech sutil. No topo: título 'Antigravity plugin canalqb: modelos de IA sem complicação' em tipografia bold, destaque em #28a745. No centro: pessoa fotorrealista fictícia e adulta, expressão 'Determinação focada, autoridade acolhedora', vestimenta casual urbana brasileira contemporânea, olhar direto, busto. Elemento visual de painel com cartões de modelos de inteligência artificial. Logotipo @CanalQb no canto inferior em #28a745.",
+      "negativePrompt": "fundo escuro, texto ilegível, rosto distorcido, cartoon, anime, dark mode, fantasia, estereótipo cultural, menor de idade, criança, adolescente, pessoa real identificável, celebridade, político, logotipo de terceiros, personagem protegido, conteúdo sexualizado, sangue"
+    },
+    "formato_191x1": {
+      "modelo": "imagen-3.0-generate-002",
+      "aspectRatio": "1.91:1",
+      "resolucao": "1200x628",
+      "uso": "Open Graph (Facebook, LinkedIn, messengers)",
+      "prompt": "Thumbnail profissional 1.91:1, 1200x628 px. Fundo claro gradiente branco para cinza claríssimo com textura tech sutil. À esquerda: pessoa fotorrealista fictícia e adulta, expressão 'Determinação focada, autoridade acolhedora', vestimenta casual urbana brasileira contemporânea, olhar direto, busto. À direita: título 'Antigravity plugin canalqb: modelos de IA sem complicação' em tipografia bold, palavra de impacto em #28a745. Elemento visual de painel flutuante com cartões de modelos de IA. Logotipo @CanalQb no canto inferior direito em #28a745.",
+      "negativePrompt": "fundo escuro, texto ilegível, rosto distorcido, cartoon, anime, dark mode, fantasia, estereótipo cultural, menor de idade, criança, adolescente, pessoa real identificável, celebridade, político, logotipo de terceiros, personagem protegido, conteúdo sexualizado, sangue"
+    },
+    "formato_2x3": {
+      "modelo": "imagen-3.0-generate-002",
+      "aspectRatio": "2:3",
+      "resolucao": "1000x1500",
+      "uso": "Pinterest Pin (título grande no topo)",
+      "prompt": "Thumbnail profissional 2:3, 1000x1500 px. Fundo claro gradiente branco para cinza claríssimo com textura tech sutil. No topo, em destaque: título grande 'Antigravity plugin canalqb: modelos de IA sem complicação' em tipografia bold, palavra de impacto em #28a745. Abaixo: pessoa fotorrealista fictícia e adulta, expressão 'Determinação focada, autoridade acolhedora', vestimenta casual urbana brasileira contemporânea, olhar direto, busto. Elemento visual de painel com cartões de modelos de inteligência artificial. Logotipo @CanalQb no canto inferior em #28a745.",
+      "negativePrompt": "fundo escuro, texto ilegível, rosto distorcido, cartoon, anime, dark mode, fantasia, estereótipo cultural, menor de idade, criança, adolescente, pessoa real identificável, celebridade, político, logotipo de terceiros, personagem protegido, conteúdo sexualizado, sangue"
+    },
+    "instrucoes": {
+      "plataforma": "Google Gemini Imagen API ou AI Studio",
+      "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict",
+      "formatos_obrigatorios": "16:9, 9:16, 1:1, 4:5, 1.91:1, 2:3",
+      "nota_fundo": "Fundo SEMPRE claro.",
+      "nota_expressao": "A expressão segue a intenção emocional do título e é magnética (foco e acolhimento).",
+      "nota_cultural": "Contexto brasileiro contemporâneo com vestimenta casual urbana autêntica e respeitosa.",
+      "nota_consistencia": "Mesmas pessoas, cores, contexto_visual e expressão em todos os formatos."
+    }
+  }
+}

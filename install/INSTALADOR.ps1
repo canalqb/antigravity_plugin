@@ -557,6 +557,8 @@ Write-Host '============================================================' -Foreg
 Write-Host "  Instalacao : $InstallDir"
 Write-Host "  Dados      : $DataDir"
 Write-Host "  Interface  : http://127.0.0.1:50998/"
+Write-Host "  Gateway IA : http://127.0.0.1:50998/v1  (OpenAI compativel: WorkBuddyAI e editores VSCode-style)" -ForegroundColor Cyan
+Write-Host "  Editores   : aba 'Editores de IA' detecta WorkBuddyAI e editores VSCode-style instalados" -ForegroundColor Cyan
 Write-Host "  Proxy IDE  : http://127.0.0.1:$Port"
 Write-Host "  LEIA-ME    : $(Join-Path $InstallDir 'LEIA-ME.txt')"
 Write-Host ''

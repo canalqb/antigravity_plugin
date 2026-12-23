@@ -689,7 +689,7 @@ def test_preference_model(task_type: str = "general") -> dict:
 
 def apply_relay_model_payload(provider_id: str, raw_body: bytes | None,
                               model_id_hint: str | None = None) -> bytes | None:
-    """Mescla o payload extra configurado no modelo (model_configurations.payload) no corpo JSON do relay."""
+    """Mescla o payload extra configurado no modelo e reescreve `model` para o parametro real do upstream."""
     if not raw_body or not raw_body.strip():
         return raw_body
     try:
@@ -701,33 +701,33 @@ def apply_relay_model_payload(provider_id: str, raw_body: bytes | None,
     model_name = body.get("model")
     conn = db.connect()
     try:
-        extra = None
+        row = None
         if model_id_hint:
             row = conn.execute(
-                """SELECT c.payload FROM model_configurations c JOIN models m ON m.id=c.model_id
+                """SELECT c.payload, c.model_parameter, m.external_model_id
+                   FROM model_configurations c JOIN models m ON m.id=c.model_id
                    WHERE m.id=? AND m.provider_id=? LIMIT 1""",
                 (model_id_hint, provider_id),
             ).fetchone()
-            if row is not None:
-                extra = db.json_load(row["payload"], {})
-                if not isinstance(extra, dict):
-                    extra = {}
-        if extra is None:
+        if row is None:
             if not isinstance(model_name, str) or not model_name.strip():
                 return raw_body
             row = conn.execute(
-                """SELECT c.payload FROM model_configurations c JOIN models m ON m.id=c.model_id
+                """SELECT c.payload, c.model_parameter, m.external_model_id
+                   FROM model_configurations c JOIN models m ON m.id=c.model_id
                    WHERE m.provider_id=? AND (m.external_model_id=? OR c.model_parameter=?)
                    ORDER BY CASE WHEN m.external_model_id=? THEN 0 ELSE 1 END LIMIT 1""",
                 (provider_id, model_name, model_name, model_name),
             ).fetchone()
-            if row is None:
-                return raw_body
-            extra = db.json_load(row["payload"], {})
-        if not isinstance(extra, dict) or not extra:
+        if row is None:
             return raw_body
+        extra = db.json_load(row["payload"], {})
         merged = dict(body)
-        merged.update(extra)
+        if isinstance(extra, dict):
+            merged.update(extra)
+        real = (row["model_parameter"] or row["external_model_id"] or "").strip()
+        if real:
+            merged["model"] = real
         return json.dumps(merged, ensure_ascii=False).encode("utf-8")
     finally:
         conn.close()

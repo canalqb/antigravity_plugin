@@ -95,29 +95,14 @@ class Handler(BaseHTTPRequestHandler):
         return parts[index] if len(parts) > index else ""
 
     # ------------------------------------------------------------------ RELAY (multi-token failover)
-    def _handle_relay(self, method: str) -> None:
-        parsed = urllib.parse.urlparse(self.path)
-        parts = [urllib.parse.unquote(p) for p in parsed.path.split("/") if p]
-        if len(parts) < 2 or parts[0] != "relay":
-            self._json({"error": "Rota de relay invalida"}, 404)
-            return
-        provider_id = parts[1]
-        subpath = "/".join(parts[2:])
-        if parsed.query:
-            subpath = (subpath + "?" + parsed.query) if subpath else ("?" + parsed.query)
-        raw_body = None
-        if method in ("POST", "PUT", "PATCH"):
-            try:
-                length = int(self.headers.get("Content-Length") or 0)
-            except ValueError:
-                length = 0
-            if length > 20 * 1024 * 1024:
-                self._json({"error": "Corpo muito grande"}, 413)
-                return
-            raw_body = self.rfile.read(length) if length > 0 else b""
+    def _relay_reply(self, provider_id: str, subpath: str, method: str,
+                     raw_body: bytes | None, timeout: float = 180.0,
+                     extra_headers: dict[str, str] | None = None) -> None:
         incoming = {k: v for k, v in self.headers.items()}
+        if extra_headers:
+            incoming.update(extra_headers)
         status, resp_hdrs, stream_resp, err_body = routing.relay_upstream_open(
-            provider_id, subpath, method, raw_body, incoming
+            provider_id, subpath, method, raw_body, incoming, timeout=timeout
         )
         skip_resp = {"transfer-encoding", "connection", "keep-alive", "content-encoding"}
         if stream_resp is not None:
@@ -157,6 +142,74 @@ class Handler(BaseHTTPRequestHandler):
                     break
             self._send(status, body, ct)
 
+    def _handle_relay(self, method: str) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        parts = [urllib.parse.unquote(p) for p in parsed.path.split("/") if p]
+        if len(parts) < 2 or parts[0] != "relay":
+            self._json({"error": "Rota de relay invalida"}, 404)
+            return
+        provider_id = parts[1]
+        subpath = "/".join(parts[2:])
+        if parsed.query:
+            subpath = (subpath + "?" + parsed.query) if subpath else ("?" + parsed.query)
+        raw_body = None
+        if method in ("POST", "PUT", "PATCH"):
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = 0
+            if length > 20 * 1024 * 1024:
+                self._json({"error": "Corpo muito grande"}, 413)
+                return
+            raw_body = self.rfile.read(length) if length > 0 else b""
+        self._relay_reply(provider_id, subpath, method, raw_body)
+
+    # ------------------------------------------------------------------ GATEWAY OpenAI unificado (/v1)
+    def _handle_v1_models(self) -> None:
+        data = []
+        seen = set()
+        for m in providers.list_gateway_models():
+            mid = m.get("external_model_id") or m.get("id")
+            if not mid or mid in seen:
+                continue
+            seen.add(mid)
+            data.append({
+                "id": mid,
+                "object": "model",
+                "created": 0,
+                "owned_by": m.get("provider_id"),
+                "name": m.get("display_name") or mid,
+                "context_window": m.get("context_window"),
+                "capabilities": m.get("capabilities") or [],
+            })
+        self._json({"object": "list", "data": data})
+
+    def _handle_v1_chat(self) -> None:
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length > 20 * 1024 * 1024:
+            self._json({"error": {"message": "Corpo muito grande", "type": "invalid_request_error"}}, 413)
+            return
+        raw_body = self.rfile.read(length) if length > 0 else b""
+        try:
+            body = json.loads(raw_body.decode("utf-8"))
+        except Exception:
+            self._json({"error": {"message": "JSON invalido", "type": "invalid_request_error"}}, 400)
+            return
+        ref = body.get("model") if isinstance(body, dict) else None
+        if not isinstance(ref, str) or not ref.strip():
+            self._json({"error": {"message": "Campo model obrigatorio", "type": "invalid_request_error"}}, 400)
+            return
+        m = providers.resolve_gateway_model(ref)
+        if not m:
+            self._json({"error": {"message": "Modelo nao encontrado ou indisponivel: %s" % ref,
+                                  "type": "invalid_request_error", "code": "model_not_found"}}, 404)
+            return
+        self._relay_reply(m["provider_id"], "chat/completions", "POST", raw_body, timeout=600.0,
+                          extra_headers={"X-CQb-Model-Id": m["id"]})
+
     # ------------------------------------------------------------------ GET
     def do_GET(self) -> None:  # noqa: N802
         try:
@@ -177,6 +230,9 @@ class Handler(BaseHTTPRequestHandler):
                     self._send(200, p.read_bytes(), "image/x-icon")
                     return
                 raise ApiError(404, "icone ausente")
+            if path == "/v1/models":
+                self._handle_v1_models()
+                return
             if path == "/api/status":
                 self._json(proxy_manager.status_snapshot())
                 return
@@ -203,6 +259,10 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/antigravity-models":
                 self._json(providers.list_antigravity_models_state())
+                return
+            if path == "/api/editors":
+                from . import editors
+                self._json(editors.editors_state())
                 return
             if path.startswith("/api/models/") and path.count("/") == 3:
                 self._json(providers.get_model(self._seg(path, 2)))
@@ -294,6 +354,9 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/relay/"):
                 self._handle_relay(method)
                 return
+            if path == "/v1/chat/completions" and method == "POST":
+                self._handle_v1_chat()
+                return
             data = self._read_json() if method in ("POST", "PATCH", "PUT") else {}
             seg = [urllib.parse.unquote(p) for p in path.split("/") if p]
             # /api/providers...
@@ -324,19 +387,35 @@ class Handler(BaseHTTPRequestHandler):
                 result = None
                 if data.get("validate", True):
                     result = providers.validate_credential(cred["id"])
+                sync_res = None
+                try:
+                    sync_res = providers.sync_provider(seg[2])
+                except Exception as exc:
+                    sync_res = {"provider_id": seg[2], "status": "error", "error": type(exc).__name__}
                 write_res = self._after_catalog_change()
-                self._json({"credential": cred, "validation": result, "addon_write": write_res}, 201)
+                self._json({"credential": cred, "validation": result, "sync": sync_res, "addon_write": write_res}, 201)
                 return
             if len(seg) == 3 and seg[:2] == ["api", "credentials"] and method in ("PATCH", "PUT"):
                 cred = providers.update_credential(seg[2], data)
                 val_res = None
                 if data.get("validate"):
                     val_res = providers.validate_credential(seg[2])
+                sync_res = None
+                if any(k in data for k in ("token", "secret", "enabled")) or data.get("validate"):
+                    try:
+                        sync_res = providers.sync_provider(cred.get("provider_id") or seg[2])
+                    except Exception as exc:
+                        sync_res = {"status": "error", "error": type(exc).__name__}
                 write_res = self._after_catalog_change()
+                out = dict(cred)
                 if data.get("validate"):
-                    self._json({"credential": cred, "validation": val_res, "addon_write": write_res})
-                else:
-                    self._json(cred)
+                    out = {"credential": cred, "validation": val_res, "addon_write": write_res}
+                if sync_res is not None:
+                    if isinstance(out, dict) and "credential" in out:
+                        out["sync"] = sync_res
+                    else:
+                        out = {"credential": cred, "sync": sync_res, "addon_write": write_res}
+                self._json(out)
                 return
             if len(seg) == 3 and seg[:2] == ["api", "credentials"] and method == "DELETE":
                 providers.delete_credential(seg[2])
@@ -392,6 +471,20 @@ class Handler(BaseHTTPRequestHandler):
             if len(seg) == 4 and seg[:2] == ["api", "models"] and seg[3] == "test" and method == "POST":
                 res = routing.test_model(seg[2])
                 self._after_catalog_change()
+                self._json(res)
+                return
+            if path == "/api/workbuddy-models/add" and method == "POST":
+                from . import editors
+                ids = data.get("model_ids") or ([data["model_id"]] if data.get("model_id") else [])
+                res = editors.set_workbuddy_models(ids, True)
+                res["state"] = editors.workbuddy_state()
+                self._json(res)
+                return
+            if path == "/api/workbuddy-models/remove" and method == "POST":
+                from . import editors
+                ids = data.get("model_ids") or ([data["model_id"]] if data.get("model_id") else [])
+                res = editors.set_workbuddy_models(ids, False)
+                res["state"] = editors.workbuddy_state()
                 self._json(res)
                 return
             if path == "/api/antigravity-models/add" and method == "POST":
