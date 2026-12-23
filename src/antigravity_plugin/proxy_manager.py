@@ -297,6 +297,7 @@ def _build_addon_model_list() -> tuple[list[dict], list[str]]:
                     "externalModelName": external_model_name,
                     "enabled": True,
                     "timeout": int(m.get("cfg_timeout") or 1800000),
+                    "idleTimeout": 600000,
                     "contextWindow": ctx,
                     "maxOutputTokens": out_lim,
                     "supportsVision": bool("vision" in [c.lower() for c in caps] or "image" in [c.lower() for c in caps]),
