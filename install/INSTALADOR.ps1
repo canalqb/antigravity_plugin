@@ -124,6 +124,29 @@ function Write-Info([string]$Msg) { Write-Host "  [info] $Msg" -ForegroundColor 
 function Write-Aviso([string]$Msg) { Write-Host "  [aviso] $Msg" -ForegroundColor Yellow; Write-Log "[aviso] $Msg" }
 function Fail([string]$Msg) { Write-Host "  [ERRO] $Msg" -ForegroundColor Red; Write-Log "[ERRO] $Msg"; exit 1 }
 
+# Executa comando nativo (git/npm/node/winget) sem que o stderr vire erro terminante no PowerShell 5.1
+# quando $ErrorActionPreference='Stop'. Retorna o exit code.
+function Invoke-Native {
+    param(
+        [Parameter(Mandatory = $true)][string]$FilePath,
+        [string[]]$Arguments = @(),
+        [string]$WorkDir = ''
+    )
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $pushed = $false
+    try {
+        if ($WorkDir) { Push-Location -LiteralPath $WorkDir; $pushed = $true }
+        & $FilePath @Arguments 2>&1 | ForEach-Object { Write-Host $_ }
+        $code = $LASTEXITCODE
+        if ($null -eq $code) { $code = 0 }
+        return [int]$code
+    } finally {
+        if ($pushed) { Pop-Location }
+        $ErrorActionPreference = $prevEap
+    }
+}
+
 function Test-Cmd([string]$Name) { return [bool](Get-Command $Name -ErrorAction SilentlyContinue) }
 
 function Refresh-Path {
@@ -152,7 +175,7 @@ function Invoke-Winget([string]$Id, [string]$Friendly) {
     if ($NoDeps) { Write-Aviso "$Friendly ausente e -NoDeps foi usado."; return $false }
     if (-not (Test-Cmd 'winget')) { Write-Aviso "$Friendly ausente e winget nao esta disponivel. Instale manualmente."; return $false }
     Write-Info "Instalando $Friendly via winget ($Id)..."
-    & winget install --id $Id -e --accept-package-agreements --accept-source-agreements --silent 2>&1 | Out-Host
+    [void](Invoke-Native -FilePath 'winget' -Arguments @('install', '--id', $Id, '-e', '--accept-package-agreements', '--accept-source-agreements', '--silent'))
     Refresh-Path
     return $true
 }
@@ -224,7 +247,7 @@ function Stop-TrayProcesses {
 function Stop-AddonService([string]$NodeExe, [string]$AddonDir) {
     $svc = Join-Path $AddonDir 'scripts\desktop-service.mjs'
     if ((Test-Path -LiteralPath $svc) -and $NodeExe) {
-        try { & $NodeExe $svc stop 2>&1 | Out-Host } catch { }
+        try { [void](Invoke-Native -FilePath $NodeExe -Arguments @($svc, 'stop')) } catch { }
     }
 }
 
@@ -267,7 +290,7 @@ if ($Uninstall) {
     # restaura IDE (com o IDE fechado)
     if ($nodeExe) {
         $svc = Join-Path $addonDir 'scripts\ide.mjs'
-        if (Test-Path -LiteralPath $svc) { try { & $nodeExe $svc restore 2>&1 | Out-Host } catch { } }
+        if (Test-Path -LiteralPath $svc) { try { [void](Invoke-Native -FilePath $nodeExe -Arguments @($svc, 'restore')) } catch { } }
     }
     # registro Run e Aplicativos instalados
     try {
@@ -368,23 +391,24 @@ if (-not $AddonPath) {
 }
 $addonNeedsBuild = -not (Test-Path -LiteralPath (Join-Path $AddonPath 'dist\standaloneService.js'))
 if (-not (Test-Path -LiteralPath (Join-Path $AddonPath 'scripts\desktop-service.mjs'))) {
+    if (Test-Path -LiteralPath $AddonPath) {
+        Write-Info "Removendo pasta incompleta do complemento em $AddonPath ..."
+        try { Remove-Item -LiteralPath $AddonPath -Recurse -Force -ErrorAction SilentlyContinue } catch { }
+    }
     Write-Info "Clonando https://github.com/vahapogut/antigravity-add-model.git em $AddonPath ..."
     $pai = Split-Path -Parent $AddonPath
     if ($pai -and -not (Test-Path $pai)) { New-Item -ItemType Directory -Path $pai -Force | Out-Null }
-    & git clone https://github.com/vahapogut/antigravity-add-model.git $AddonPath 2>&1 | Out-Host
-    if ($LASTEXITCODE -ne 0) { Fail 'git clone do complemento falhou. Verifique a internet e tente novamente.' }
+    $cloneCode = Invoke-Native -FilePath 'git' -Arguments @('clone', 'https://github.com/vahapogut/antigravity-add-model.git', $AddonPath)
+    if ($cloneCode -ne 0) { Fail 'git clone do complemento falhou. Verifique a internet e tente novamente.' }
     $addonNeedsBuild = $true
 }
 if ($Repair -or $addonNeedsBuild -or -not (Test-Path (Join-Path $AddonPath 'node_modules'))) {
-    Push-Location $AddonPath
-    try {
-        Write-Info 'Instalando dependencias do complemento (npm ci --ignore-scripts)...'
-        & npm ci --ignore-scripts 2>&1 | Out-Host
-        if ($LASTEXITCODE -ne 0) { Fail 'npm ci do complemento falhou.' }
-        Write-Info 'Compilando o complemento (npm run build)...'
-        & npm run build 2>&1 | Out-Host
-        if ($LASTEXITCODE -ne 0) { Fail 'npm run build do complemento falhou.' }
-    } finally { Pop-Location }
+    Write-Info 'Instalando dependencias do complemento (npm ci --ignore-scripts)...'
+    $npmCode = Invoke-Native -FilePath 'npm' -Arguments @('ci', '--ignore-scripts') -WorkDir $AddonPath
+    if ($npmCode -ne 0) { Fail 'npm ci do complemento falhou.' }
+    Write-Info 'Compilando o complemento (npm run build)...'
+    $buildCode = Invoke-Native -FilePath 'npm' -Arguments @('run', 'build') -WorkDir $AddonPath
+    if ($buildCode -ne 0) { Fail 'npm run build do complemento falhou.' }
 }
 if (-not (Test-Path (Join-Path $AddonPath 'dist\standaloneService.js'))) { Fail 'Compilacao do complemento ausente.' }
 Write-Ok "Complemento pronto em $AddonPath"
@@ -409,10 +433,10 @@ if ($ideResources) {
         if ($Repair -or -not (Test-Path -LiteralPath (Join-Path $env:APPDATA 'Antigravity IDE\User\settings.json'))) {
             Write-Info 'Executando ide.mjs apply...'
         }
-        & $nodeExe 'scripts\ide.mjs' check 2>&1 | Out-Host
-        if ($LASTEXITCODE -ne 0) { Fail 'ide.mjs check recusou a versao instalada do Antigravity IDE.' }
-        & $nodeExe 'scripts\ide.mjs' apply --port $Port 2>&1 | Out-Host
-        if ($LASTEXITCODE -ne 0) { Fail 'ide.mjs apply falhou. Feche o Antigravity IDE e rode novamente.' }
+        $checkCode = Invoke-Native -FilePath $nodeExe -Arguments @('scripts\ide.mjs', 'check') -WorkDir $AddonPath
+        if ($checkCode -ne 0) { Fail 'ide.mjs check recusou a versao instalada do Antigravity IDE.' }
+        $applyCode = Invoke-Native -FilePath $nodeExe -Arguments @('scripts\ide.mjs', 'apply', '--port', $Port) -WorkDir $AddonPath
+        if ($applyCode -ne 0) { Fail 'ide.mjs apply falhou. Feche o Antigravity IDE e rode novamente.' }
         Write-Ok "IDE apontando para http://127.0.0.1:$Port"
     } finally { Pop-Location }
 } else {
