@@ -68,7 +68,24 @@ def _http_get(url: str, timeout: float = 20.0, accept: str = "application/json")
     return urllib.request.urlopen(req, timeout=timeout)
 
 
+REFS_URL = "https://github.com/%s.git/info/refs?service=git-upload-pack" % REPO
+
+
 def remote_commit(timeout: float = 15.0) -> dict:
+    """Obtem o commit atual da branch main via info/refs (sem rate limit de API) com fallback na API."""
+    sha = ""
+    try:
+        req = urllib.request.Request(REFS_URL, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read().decode("utf-8", errors="ignore")
+        import re as _re
+        m = _re.search(r"([0-9a-f]{40})\s+refs/heads/%s\b" % BRANCH, raw)
+        if m:
+            sha = m.group(1)
+    except Exception:
+        sha = ""
+    if sha:
+        return {"sha": sha, "message": "Atualizacao disponivel no GitHub", "date": "", "url": ""}
     with _http_get(COMMIT_API, timeout=timeout) as r:
         data = json.loads(r.read().decode("utf-8", errors="replace"))
     commit = (data.get("commit") or {})
