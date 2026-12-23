@@ -787,6 +787,7 @@ def relay_upstream_open(
     last_body = b'{"error":{"message":"Falha ao conectar ao fornecedor"}}'
     failed_labels: list[tuple[str, str]] = []
 
+    transient_statuses = {408, 425, 429, 500, 502, 503, 504}
     for cred in creds[:MAX_TOKEN_ATTEMPTS]:
         secret = ""
         if cred.get("secret"):
@@ -796,36 +797,50 @@ def relay_upstream_open(
                 secret = ""
         headers = providers._provider_headers(provider, secret, extra=base_extra)
         headers.setdefault("User-Agent", providers.USER_AGENT)
-        try:
-            resp = http_pool.open_pooled_request(
-                method.upper(), target_url, headers=headers, body=raw_body, timeout=timeout
-            )
-        except (TimeoutError, ConnectionError, OSError) as exc:
-            last_status = 504 if "timed out" in str(exc).lower() else 502
-            last_body = json.dumps({"error": {"message": str(exc)}}).encode("utf-8")
-            return last_status, last_headers, None, last_body
-
-        if 200 <= resp.status < 300:
-            # Evita escrita redundante no SQLite quando o token ja esta marcado como valid
-            if cred.get("id") and cred.get("status") != providers.STATE_VALID:
-                _update_cred_after_call(cred["id"], providers.STATE_VALID, "Chamada via relay bem-sucedida", str(resp.status))
-            if failed_labels:
-                notifications.notify(
-                    title="Failover de token em %s" % provider["name"],
-                    message_safe="%s atingiu %s; requisicao alternada automaticamente para %s." % (
-                        failed_labels[0][0], failed_labels[0][1], cred.get("label") or "proximo token"),
-                    severity="info",
-                    provider_id=provider_id,
-                    credential_id=cred.get("id"),
+        resp = None
+        err_bytes = b""
+        for attempt in range(3):
+            try:
+                resp = http_pool.open_pooled_request(
+                    method.upper(), target_url, headers=headers, body=raw_body, timeout=timeout
                 )
-            resp_hdrs = {k: v for k, v in resp.headers.items()}
-            return int(resp.status), resp_hdrs, resp, None
+            except (TimeoutError, ConnectionError, OSError) as exc:
+                last_status = 504 if "timed out" in str(exc).lower() else 502
+                last_body = json.dumps({"error": {"message": str(exc)}}).encode("utf-8")
+                resp = None
+                if attempt < 2:
+                    time.sleep(0.5 * (2 ** attempt))
+                    continue
+                return last_status, last_headers, None, last_body
 
-        # Resposta HTTP >= 300: le corpo de erro e fecha (devolvendo conexao ao pool se possivel)
-        try:
-            err_bytes = resp.read()
-        finally:
-            resp.close()
+            if 200 <= resp.status < 300:
+                # Evita escrita redundante no SQLite quando o token ja esta marcado como valid
+                if cred.get("id") and cred.get("status") != providers.STATE_VALID:
+                    _update_cred_after_call(cred["id"], providers.STATE_VALID, "Chamada via relay bem-sucedida", str(resp.status))
+                if failed_labels:
+                    notifications.notify(
+                        title="Failover de token em %s" % provider["name"],
+                        message_safe="%s atingiu %s; requisicao alternada automaticamente para %s." % (
+                            failed_labels[0][0], failed_labels[0][1], cred.get("label") or "proximo token"),
+                        severity="info",
+                        provider_id=provider_id,
+                        credential_id=cred.get("id"),
+                    )
+                resp_hdrs = {k: v for k, v in resp.headers.items()}
+                return int(resp.status), resp_hdrs, resp, None
+
+            # Resposta HTTP >= 300: le corpo de erro e fecha (devolvendo conexao ao pool se possivel)
+            try:
+                err_bytes = resp.read()
+            finally:
+                resp.close()
+            if int(resp.status) in transient_statuses and attempt < 2:
+                time.sleep(0.5 * (2 ** attempt))
+                continue
+            break
+
+        if resp is None:
+            return last_status, last_headers, None, last_body
         err_text = err_bytes.decode("utf-8", errors="replace")
         try:
             err_payload = json.loads(err_text) if err_text else None
