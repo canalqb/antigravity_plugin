@@ -725,7 +725,7 @@ def _validation_url(provider: dict) -> str:
     return provider.get("models_url") or (provider.get("base_url", "").rstrip("/") + "/models")
 
 
-def validate_credential(credential_id: str) -> dict:
+def validate_credential(credential_id: str, notify_problem: bool = True) -> dict:
     """Valida a credencial com chamada leve e atualiza o estado."""
     row = get_credential_row(credential_id)
     if not row:
@@ -788,7 +788,7 @@ def validate_credential(credential_id: str) -> dict:
         _update_credential_result(credential_id, STATE_UNKNOWN, "unknown", result["message"])
 
     state = result["status"]
-    if state in ACTION_STATES:
+    if state in ACTION_STATES and notify_problem:
         notifications.notify(
             title="%s: credencial '%s' exige acao" % (provider["name"], row["label"]),
             message_safe="%s (token %s). %s" % (provider["name"], row["secret_mask"] or security.mask_secret(""), result["message"]),

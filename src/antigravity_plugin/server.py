@@ -575,6 +575,22 @@ class Handler(BaseHTTPRequestHandler):
                 deleted = notifications.clear_all()
                 self._json({"ok": True, "deleted": deleted})
                 return
+            if (len(seg) == 4 and seg[:2] == ["api", "notifications"]
+                    and seg[3] == "revalidate" and method == "POST"):
+                try:
+                    nid = int(seg[2])
+                except ValueError:
+                    raise ApiError(400, "ID de notificacao invalido")
+                res = notifications.revalidate_notification(nid, origin="manual")
+                if not res.get("found"):
+                    raise ApiError(404, "Notificacao nao encontrada")
+                if res.get("resolved"):
+                    try:
+                        self._after_catalog_change()
+                    except Exception:
+                        pass
+                self._json(res)
+                return
             if len(seg) == 3 and seg[:2] == ["api", "notifications"] and method == "DELETE":
                 try:
                     nid = int(seg[2])
@@ -658,6 +674,8 @@ def _unavailable_retest_loop(stop_event: threading.Event, poll_seconds: float = 
     1) Ao ligar, realiza a primeira checagem de fornecedores sem token (mantendo ativos os que
        funcionam sem token e marcando os que exigem autenticacao como indisponiveis/sem_token).
     2) A cada minuto verifica se algum modelo indisponivel ja completou 1h para re-teste automatico.
+    3) Revalida tokens de notificacoes de problema a cada 1 hora e exclui notificacoes resolvidas
+       cujo prazo automatico de 1 hora venceu.
     """
     if stop_event.wait(3.0):
         return
@@ -667,11 +685,23 @@ def _unavailable_retest_loop(stop_event: threading.Event, poll_seconds: float = 
             proxy_manager.write_addon_models()
     except Exception:
         pass
+    try:
+        rv = notifications.process_due_revalidations()
+        if rv.get("resolved"):
+            proxy_manager.write_addon_models()
+    except Exception:
+        pass
     if stop_event.wait(poll_seconds):
         return
     while not stop_event.is_set():
         try:
             routing.retest_unavailable_models(force=False)
+        except Exception:
+            pass
+        try:
+            rv = notifications.process_due_revalidations()
+            if rv.get("resolved"):
+                proxy_manager.write_addon_models()
         except Exception:
             pass
         if stop_event.wait(poll_seconds):

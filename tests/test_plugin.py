@@ -727,6 +727,126 @@ class ModelSyncPreferenceTests(PluginTestBase):
         self.assertIn(n_old_unread, remaining)
         self.assertIn(n_recent_read, remaining)
 
+    def test_problem_notification_auto_revalidates_hourly_and_creates_subnotifications(self):
+        from datetime import datetime, timedelta, timezone
+        from antigravity_plugin import db, notifications, providers
+
+        providers.add_credential("nvidia", "token-teste", "nvapi-TESTE-1234")
+        base = datetime.now(timezone.utc)
+        nid = notifications.notify(
+            "Falha de inferencia: modelo teste",
+            "NVIDIA NIM: modelo indisponivel (HTTP 404).",
+            severity="warning", provider_id="nvidia", model_id="mdl_teste",
+            action_required=True,
+        )
+        item = next(n for n in notifications.list_notifications() if n["id"] == nid)
+        self.assertEqual(item["auto_revalidate"], 1)
+        self.assertTrue(item["next_validation_at"])
+        self.assertEqual(item["events"], [])
+
+        # Antes de completar 1 hora nao executa o teste de validacao.
+        with mock.patch.object(providers, "validate_credential") as mocked:
+            early = notifications.process_due_revalidations(now=base + timedelta(minutes=30))
+        self.assertEqual(early["checked"], 0)
+        self.assertEqual(mocked.call_count, 0)
+
+        # 1a tentativa (apos 1 hora): falha e registra subnotificacoes.
+        fail = {"credential_id": "x", "status": providers.STATE_INVALID_TOKEN,
+                "message": "Token invalido (HTTP 401)"}
+        with mock.patch.object(providers, "validate_credential", return_value=fail):
+            first = notifications.process_due_revalidations(now=base + timedelta(minutes=65))
+        self.assertEqual(first["checked"], 1)
+        self.assertEqual(first["resolved"], 0)
+        self.assertEqual(first["still_pending"], 1)
+        item = next(n for n in notifications.list_notifications() if n["id"] == nid)
+        self.assertIsNone(item["resolved_at"])
+        self.assertEqual(len(item["events"]), 2)
+        self.assertIn("Teste de validação de token iniciado", item["events"][0]["message_safe"])
+        self.assertIn("ainda não validado", item["events"][1]["message_safe"])
+        self.assertIn("Próxima tentativa automática em 1 hora", item["events"][1]["message_safe"])
+
+        # 2a tentativa: sucesso, informa exclusao em 1 hora e agenda delete_after.
+        ok = {"credential_id": "x", "status": providers.STATE_VALID, "message": "Credencial valida"}
+        second_now = base + timedelta(minutes=126)
+        with mock.patch.object(providers, "validate_credential", return_value=ok):
+            second = notifications.process_due_revalidations(now=second_now)
+        self.assertEqual(second["checked"], 1)
+        self.assertEqual(second["resolved"], 1)
+        item = next(n for n in notifications.list_notifications() if n["id"] == nid)
+        self.assertTrue(item["resolved_at"])
+        self.assertEqual(item["action_required"], 0)
+        self.assertEqual(item["events"][-1]["kind"], "success")
+        self.assertIn("excluída automaticamente dentro de 1 hora", item["events"][-1]["message_safe"])
+        delete_after = item["delete_after"]
+        self.assertTrue(delete_after)
+
+        # Ainda dentro de 1 hora a notificacao permanece.
+        before = notifications.process_due_revalidations(now=second_now + timedelta(minutes=59))
+        self.assertEqual(before["deleted"], 0)
+        self.assertTrue(any(n["id"] == nid for n in notifications.list_notifications()))
+
+        # Depois de 1 hora ela e excluida automaticamente.
+        after = notifications.process_due_revalidations(now=second_now + timedelta(minutes=61))
+        self.assertEqual(after["deleted"], 1)
+        self.assertFalse(any(n["id"] == nid for n in notifications.list_notifications()))
+        conn = db.connect()
+        try:
+            orphans = conn.execute(
+                "SELECT COUNT(*) AS n FROM notification_events WHERE notification_id=?", (nid,)
+            ).fetchone()["n"]
+        finally:
+            conn.close()
+        self.assertEqual(orphans, 0)
+
+    def test_revalidation_failure_does_not_create_duplicate_notifications(self):
+        from antigravity_plugin import notifications, providers
+
+        providers.add_credential("nvidia", "token-ruim", "nvapi-RUIM-1234")
+        nid = notifications.notify(
+            "Falha de inferencia: modelo teste",
+            "NVIDIA NIM: falha ao chamar modelo.",
+            severity="warning", provider_id="nvidia", action_required=True,
+        )
+        before = len(notifications.list_notifications())
+        with mock.patch.object(
+            providers, "http_request",
+            return_value=(401, {"error": {"message": "invalid token"}}, {}),
+        ):
+            res = notifications.revalidate_notification(nid, origin="auto")
+        self.assertFalse(res["resolved"])
+        after = len(notifications.list_notifications())
+        self.assertEqual(before, after)
+        item = next(n for n in notifications.list_notifications() if n["id"] == nid)
+        self.assertTrue(any("ainda não validado" in e["message_safe"] for e in item["events"]))
+
+    def test_info_and_non_problem_notifications_are_not_auto_revalidated(self):
+        from antigravity_plugin import notifications
+
+        info_id = notifications.notify("Porta de acesso alterada", "Porta alterada de 50999 para 51000.", severity="info")
+        failover_id = notifications.notify("Failover de token em NVIDIA NIM", "Token anterior falhou; alternou automaticamente.",
+                                           severity="info", provider_id="nvidia")
+        for n in notifications.list_notifications():
+            if n["id"] in (info_id, failover_id):
+                self.assertEqual(n["auto_revalidate"], 0)
+                self.assertIsNone(n["next_validation_at"])
+
+    def test_manual_revalidate_without_credentials_registers_guidance(self):
+        from datetime import datetime, timezone
+        from antigravity_plugin import notifications
+
+        nid = notifications.notify(
+            "Falha de sincronizar fornecedor teste",
+            "Fornecedor sem token ativo.",
+            severity="warning", provider_id="nvidia", action_required=True,
+        )
+        res = notifications.revalidate_notification(nid, origin="manual", now=datetime.now(timezone.utc))
+        self.assertFalse(res["resolved"])
+        self.assertIn("não há token de acesso cadastrado", res["message"])
+        item = next(n for n in notifications.list_notifications() if n["id"] == nid)
+        self.assertEqual(len(item["events"]), 2)
+        self.assertIn("Teste de validação de token iniciado", item["events"][0]["message_safe"])
+        self.assertIn("não há token", item["events"][1]["message_safe"])
+
 
 class AddonAndPortTests(PluginTestBase):
     def test_write_addon_models_encrypted(self):

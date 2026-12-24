@@ -6,17 +6,111 @@ from datetime import datetime, timedelta, timezone
 
 from . import db
 
+REVALIDATE_INTERVAL_HOURS = 1.0
+AUTO_DELETE_HOURS = 1.0
+REVALIDATE_SUGGESTION = "Possível solução: revalidar o token de acesso."
 
-def _is_recent(created_at: str | None, minutes: int) -> bool:
-    if not created_at or minutes <= 0:
-        return False
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _parse_dt(raw: str | None) -> datetime | None:
+    if not raw:
+        return None
     try:
-        dt = datetime.fromisoformat(created_at)
+        dt = datetime.fromisoformat(raw)
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
-        return (datetime.now(timezone.utc) - dt) < timedelta(minutes=minutes)
+        return dt.astimezone(timezone.utc)
     except (ValueError, TypeError):
+        return None
+
+
+def _iso(dt: datetime) -> str:
+    return dt.astimezone(timezone.utc).isoformat(timespec="microseconds")
+
+
+def _is_recent(created_at: str | None, minutes: int) -> bool:
+    dt = _parse_dt(created_at)
+    if dt is None or minutes <= 0:
         return False
+    return (_now() - dt) < timedelta(minutes=minutes)
+
+
+def is_problem_notification(
+    title: str,
+    message_safe: str,
+    severity: str = "info",
+    provider_id: str | None = None,
+    credential_id: str | None = None,
+    model_id: str | None = None,
+    action_required: bool = False,
+) -> bool:
+    """Indica se a notificação é um problema ligado a token, modelo ou fornecedor."""
+    if (severity or "").lower() not in ("warning", "error") and not action_required:
+        return False
+    if provider_id or credential_id or model_id:
+        return True
+    blob = ((title or "") + " " + (message_safe or "")).lower()
+    return any(k in blob for k in (
+        "token", "credencial", "chave", "api key", "modelo", "model",
+        "fornecedor", "provider",
+    ))
+
+
+def _backfill_candidates(conn: sqlite3.Connection) -> None:
+    """Ativa a revalidação automática em notificações antigas ainda não resolvidas."""
+    changed = False
+    rows = conn.execute(
+        "SELECT * FROM notifications WHERE auto_revalidate=0 AND resolved_at IS NULL"
+    ).fetchall()
+    for r in rows:
+        if not is_problem_notification(
+            r["title"], r["message_safe"], r["severity"], r["provider_id"],
+            r["credential_id"], r["model_id"], bool(r["action_required"]),
+        ):
+            continue
+        created = _parse_dt(r["created_at"]) or _now()
+        next_at = _iso(created + timedelta(hours=REVALIDATE_INTERVAL_HOURS))
+        conn.execute(
+            """UPDATE notifications SET auto_revalidate=1,
+               next_validation_at=COALESCE(next_validation_at, ?) WHERE id=?""",
+            (next_at, int(r["id"])),
+        )
+        changed = True
+    rows = conn.execute(
+        """SELECT id, created_at FROM notifications
+           WHERE auto_revalidate=1 AND resolved_at IS NULL AND next_validation_at IS NULL"""
+    ).fetchall()
+    for r in rows:
+        created = _parse_dt(r["created_at"]) or _now()
+        conn.execute(
+            "UPDATE notifications SET next_validation_at=? WHERE id=?",
+            (_iso(created + timedelta(hours=REVALIDATE_INTERVAL_HOURS)), int(r["id"])),
+        )
+        changed = True
+    if changed:
+        conn.commit()
+
+
+def _add_event(notification_id: int, kind: str, message_safe: str,
+               created_at: str | None = None) -> None:
+    conn = db.connect()
+    try:
+        exists = conn.execute(
+            "SELECT 1 FROM notifications WHERE id=?", (int(notification_id),)
+        ).fetchone()
+        if not exists:
+            return
+        conn.execute(
+            """INSERT INTO notification_events(notification_id, kind, message_safe, created_at)
+               VALUES (?,?,?,?)""",
+            (int(notification_id), kind, message_safe, created_at or db.now_iso()),
+        )
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def notify(
@@ -30,6 +124,14 @@ def notify(
     dedupe_minutes: int = 10,
 ) -> int | None:
     """Registra notificacao; evita enxurrada de eventos identicos recentes."""
+    candidate = is_problem_notification(
+        title, message_safe, severity, provider_id, credential_id, model_id, action_required
+    )
+    now_dt = _now()
+    now_iso = _iso(now_dt)
+    next_validation = (
+        _iso(now_dt + timedelta(hours=REVALIDATE_INTERVAL_HOURS)) if candidate else None
+    )
     conn = db.connect()
     try:
         if dedupe_minutes > 0:
@@ -41,13 +143,23 @@ def notify(
                 (title, message_safe, provider_id, credential_id),
             ).fetchone()
             if row and _is_recent(row["created_at"], dedupe_minutes):
-                return int(row["id"])
+                nid = int(row["id"])
+                if candidate:
+                    conn.execute(
+                        """UPDATE notifications SET auto_revalidate=1,
+                           next_validation_at=COALESCE(next_validation_at, ?),
+                           resolved_at=NULL, delete_after=NULL WHERE id=?""",
+                        (next_validation, nid),
+                    )
+                    conn.commit()
+                return nid
         cur = conn.execute(
             """INSERT INTO notifications
-            (provider_id, credential_id, model_id, severity, title, message_safe, action_required, read, shown, created_at)
-            VALUES (?,?,?,?,?,?,?,0,0,?)""",
+            (provider_id, credential_id, model_id, severity, title, message_safe, action_required,
+             read, shown, auto_revalidate, next_validation_at, created_at)
+            VALUES (?,?,?,?,?,?,?,0,0,?,?,?)""",
             (provider_id, credential_id, model_id, severity, title, message_safe,
-             1 if action_required else 0, db.now_iso()),
+             1 if action_required else 0, 1 if candidate else 0, next_validation, now_iso),
         )
         conn.commit()
         return int(cur.lastrowid)
@@ -58,12 +170,28 @@ def notify(
 def list_notifications(unread_only: bool = False, limit: int = 100) -> list[dict]:
     conn = db.connect()
     try:
+        _backfill_candidates(conn)
         sql = "SELECT * FROM notifications"
         if unread_only:
             sql += " WHERE read=0"
         sql += " ORDER BY id DESC LIMIT ?"
         rows = conn.execute(sql, (int(limit),)).fetchall()
-        return db.rows_to_list(rows)
+        items = db.rows_to_list(rows)
+        if not items:
+            return []
+        ids = [int(n["id"]) for n in items]
+        placeholders = ",".join("?" for _ in ids)
+        ev_rows = conn.execute(
+            """SELECT * FROM notification_events
+               WHERE notification_id IN (%s) ORDER BY id ASC""" % placeholders,
+            ids,
+        ).fetchall()
+        events_by: dict[int, list[dict]] = {}
+        for ev in db.rows_to_list(ev_rows):
+            events_by.setdefault(int(ev["notification_id"]), []).append(ev)
+        for n in items:
+            n["events"] = events_by.get(int(n["id"]), [])
+        return items
     finally:
         conn.close()
 
@@ -101,6 +229,225 @@ def mark_shown(notification_id: int) -> None:
         conn.close()
 
 
+def _target_credentials(row: dict) -> list[str]:
+    """Descobre quais credenciais devem ser revalidadas para uma notificação."""
+    from . import providers
+    provider_id = row.get("provider_id")
+    credential_id = row.get("credential_id")
+    model_id = row.get("model_id")
+    if not provider_id and model_id:
+        model = providers.get_model(model_id)
+        if model:
+            provider_id = model.get("provider_id")
+    if credential_id:
+        return [credential_id]
+    if not provider_id:
+        return []
+    creds = [c for c in providers.list_credentials(provider_id) if c.get("enabled")]
+    if not creds:
+        return []
+    # Tenta primeiro as credenciais com estado de problema; depois as demais como contingência.
+    bad = [c for c in creds if (c.get("status") or "") not in (providers.STATE_VALID, "")]
+    ordered = bad + [c for c in creds if c not in bad]
+    return [c["id"] for c in ordered]
+
+
+def revalidate_notification(notification_id: int, origin: str = "manual",
+                            now: datetime | None = None) -> dict:
+    """Executa a validação do token ligado à notificação e registra subnotificações."""
+    now_dt = now or _now()
+    now_iso = _iso(now_dt)
+    conn = db.connect()
+    try:
+        row = conn.execute(
+            "SELECT * FROM notifications WHERE id=?", (int(notification_id),)
+        ).fetchone()
+        if not row:
+            return {"ok": False, "found": False, "notification_id": int(notification_id),
+                    "message": "Notificação não encontrada."}
+        item = db.row_to_dict(row)
+    finally:
+        conn.close()
+
+    if item.get("resolved_at"):
+        return {
+            "ok": True, "found": True, "resolved": True, "already_resolved": True,
+            "notification_id": int(notification_id), "delete_after": item.get("delete_after"),
+            "message": "Token já validado; notificação será excluída automaticamente em 1 hora.",
+        }
+
+    candidate = bool(item.get("auto_revalidate")) or is_problem_notification(
+        item.get("title") or "", item.get("message_safe") or "", item.get("severity") or "info",
+        item.get("provider_id"), item.get("credential_id"), item.get("model_id"),
+        bool(item.get("action_required")),
+    )
+    if not candidate:
+        return {"ok": False, "found": True, "resolved": False,
+                "notification_id": int(notification_id),
+                "message": "Esta notificação não está relacionada a token, modelo ou fornecedor."}
+
+    if not item.get("auto_revalidate"):
+        conn = db.connect()
+        try:
+            conn.execute(
+                "UPDATE notifications SET auto_revalidate=1 WHERE id=?",
+                (int(notification_id),),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    origem_txt = "automática" if origin == "auto" else "manual"
+    _add_event(
+        int(notification_id), "info",
+        "Teste de validação de token iniciado (%s)." % origem_txt,
+        now_iso,
+    )
+
+    from . import providers
+    cred_ids = _target_credentials(item)
+    if not cred_ids:
+        next_iso = _iso(now_dt + timedelta(hours=REVALIDATE_INTERVAL_HOURS))
+        msg = ("Token ainda não validado: não há token de acesso cadastrado para este "
+               "fornecedor. Revalide ou adicione um token na aba Fornecedores. "
+               "Próxima tentativa automática em 1 hora.")
+        _add_event(int(notification_id), "warning", msg, now_iso)
+        conn = db.connect()
+        try:
+            conn.execute(
+                """UPDATE notifications SET last_validation_at=?, next_validation_at=?
+                   WHERE id=?""",
+                (now_iso, next_iso, int(notification_id)),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        return {"ok": False, "found": True, "resolved": False,
+                "notification_id": int(notification_id), "message": msg,
+                "next_validation_at": next_iso, "validation": None}
+
+    last_res: dict | None = None
+    validated_cred: str | None = None
+    for cid in cred_ids:
+        try:
+            res = providers.validate_credential(cid, notify_problem=False)
+        except Exception as exc:
+            res = {"credential_id": cid, "status": "unknown_error",
+                   "message": "Erro ao validar credencial (%s)" % type(exc).__name__}
+        last_res = res
+        if res.get("status") == providers.STATE_VALID:
+            validated_cred = cid
+            break
+
+    if validated_cred:
+        delete_after = _iso(now_dt + timedelta(hours=AUTO_DELETE_HOURS))
+        msg = ("Token validado com sucesso. Esta notificação será excluída "
+               "automaticamente dentro de 1 hora.")
+        _add_event(int(notification_id), "success", msg, now_iso)
+        conn = db.connect()
+        try:
+            conn.execute(
+                """UPDATE notifications SET last_validation_at=?, next_validation_at=NULL,
+                   resolved_at=?, delete_after=?, action_required=0 WHERE id=?""",
+                (now_iso, now_iso, delete_after, int(notification_id)),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        return {
+            "ok": True, "found": True, "resolved": True, "already_resolved": False,
+            "notification_id": int(notification_id), "delete_after": delete_after,
+            "message": msg, "validation": last_res, "credential_id": validated_cred,
+        }
+
+    detail = ""
+    if isinstance(last_res, dict):
+        detail = str(last_res.get("message") or last_res.get("status") or "").strip()
+    detail = (": " + detail[:300]) if detail else ""
+    next_iso = _iso(now_dt + timedelta(hours=REVALIDATE_INTERVAL_HOURS))
+    msg = ("Token ainda não validado%s. Próxima tentativa automática em 1 hora." % detail)
+    _add_event(int(notification_id), "warning", msg, now_iso)
+    conn = db.connect()
+    try:
+        conn.execute(
+            """UPDATE notifications SET last_validation_at=?, next_validation_at=?
+               WHERE id=?""",
+            (now_iso, next_iso, int(notification_id)),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {"ok": False, "found": True, "resolved": False,
+            "notification_id": int(notification_id), "message": msg,
+            "next_validation_at": next_iso, "validation": last_res}
+
+
+def purge_resolved_expired(now: datetime | None = None) -> int:
+    """Exclui notificações resolvidas cujo prazo de 1 hora após a validação venceu."""
+    cutoff = _iso(now or _now())
+    conn = db.connect()
+    try:
+        rows = conn.execute(
+            """SELECT id FROM notifications
+               WHERE delete_after IS NOT NULL AND delete_after <> '' AND delete_after <= ?""",
+            (cutoff,),
+        ).fetchall()
+        ids = [int(r["id"]) for r in rows]
+        if not ids:
+            return 0
+        placeholders = ",".join("?" for _ in ids)
+        conn.execute(
+            "DELETE FROM notification_events WHERE notification_id IN (%s)" % placeholders, ids
+        )
+        cur = conn.execute(
+            "DELETE FROM notifications WHERE id IN (%s)" % placeholders, ids
+        )
+        conn.commit()
+        return cur.rowcount
+    finally:
+        conn.close()
+
+
+def process_due_revalidations(now: datetime | None = None) -> dict:
+    """Revalida notificações vencidas (a cada 1 hora) e exclui as resolvidas expiradas."""
+    now_dt = now or _now()
+    now_iso = _iso(now_dt)
+    deleted = purge_resolved_expired(now=now_dt)
+    conn = db.connect()
+    try:
+        _backfill_candidates(conn)
+        rows = conn.execute(
+            """SELECT id FROM notifications
+               WHERE auto_revalidate=1 AND resolved_at IS NULL
+                 AND (next_validation_at IS NULL OR next_validation_at = ''
+                      OR next_validation_at <= ?)
+               ORDER BY id ASC""",
+            (now_iso,),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    checked = resolved = still_pending = 0
+    results: list[dict] = []
+    for r in rows:
+        nid = int(r["id"])
+        try:
+            res = revalidate_notification(nid, origin="auto", now=now_dt)
+        except Exception as exc:
+            res = {"ok": False, "resolved": False, "notification_id": nid,
+                   "message": "Falha interna na revalidação (%s)" % type(exc).__name__}
+        checked += 1
+        if res.get("resolved") and not res.get("already_resolved"):
+            resolved += 1
+        elif not res.get("resolved"):
+            still_pending += 1
+        results.append(res)
+    return {
+        "ok": True, "checked": checked, "resolved": resolved,
+        "still_pending": still_pending, "deleted": deleted, "results": results,
+    }
+
+
 def purge_read_older_than(hours: float = 24.0) -> int:
     """Remove notificacoes ja lidas com mais de `hours` horas."""
     hours = max(0.0, float(hours))
@@ -110,20 +457,16 @@ def purge_read_older_than(hours: float = 24.0) -> int:
         rows = conn.execute("SELECT id, created_at FROM notifications WHERE read=1").fetchall()
         to_delete: list[int] = []
         for r in rows:
-            raw = r["created_at"]
-            if not raw:
-                continue
-            try:
-                dt = datetime.fromisoformat(raw)
-                if dt.tzinfo is None:
-                    dt = dt.replace(tzinfo=timezone.utc)
-                if dt < cutoff:
-                    to_delete.append(int(r["id"]))
-            except (ValueError, TypeError):
-                continue
+            dt = _parse_dt(r["created_at"])
+            if dt is not None and dt < cutoff:
+                to_delete.append(int(r["id"]))
         if not to_delete:
             return 0
         placeholders = ",".join("?" for _ in to_delete)
+        conn.execute(
+            "DELETE FROM notification_events WHERE notification_id IN (%s)" % placeholders,
+            to_delete,
+        )
         cur = conn.execute("DELETE FROM notifications WHERE id IN (%s)" % placeholders, to_delete)
         conn.commit()
         return cur.rowcount
@@ -135,6 +478,7 @@ def clear_all() -> int:
     """Remove todas as notificacoes registradas."""
     conn = db.connect()
     try:
+        conn.execute("DELETE FROM notification_events")
         cur = conn.execute("DELETE FROM notifications")
         conn.commit()
         return cur.rowcount
@@ -146,6 +490,9 @@ def delete_notification(notification_id: int) -> bool:
     """Remove uma notificacao individual pelo ID."""
     conn = db.connect()
     try:
+        conn.execute(
+            "DELETE FROM notification_events WHERE notification_id=?", (int(notification_id),)
+        )
         cur = conn.execute("DELETE FROM notifications WHERE id=?", (int(notification_id),))
         conn.commit()
         return cur.rowcount > 0

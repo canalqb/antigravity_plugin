@@ -157,7 +157,21 @@ CREATE TABLE IF NOT EXISTS notifications (
     action_required INTEGER NOT NULL DEFAULT 0,
     read INTEGER NOT NULL DEFAULT 0,
     shown INTEGER NOT NULL DEFAULT 0,
+    auto_revalidate INTEGER NOT NULL DEFAULT 0,
+    next_validation_at TEXT,
+    last_validation_at TEXT,
+    resolved_at TEXT,
+    delete_after TEXT,
     created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS notification_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    notification_id INTEGER NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'info',
+    message_safe TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(notification_id) REFERENCES notifications(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS app_settings (
@@ -383,6 +397,16 @@ def _seed_defaults() -> None:
         mcols = [r[1] for r in conn.execute("PRAGMA table_info(models)").fetchall()]
         if "show_in_antigravity" not in mcols:
             conn.execute("ALTER TABLE models ADD COLUMN show_in_antigravity INTEGER NOT NULL DEFAULT 0")
+        ncols = [r[1] for r in conn.execute("PRAGMA table_info(notifications)").fetchall()]
+        for col, ddl in (
+            ("auto_revalidate", "INTEGER NOT NULL DEFAULT 0"),
+            ("next_validation_at", "TEXT"),
+            ("last_validation_at", "TEXT"),
+            ("resolved_at", "TEXT"),
+            ("delete_after", "TEXT"),
+        ):
+            if col not in ncols:
+                conn.execute("ALTER TABLE notifications ADD COLUMN %s %s" % (col, ddl))
         conn.executescript(
             """CREATE INDEX IF NOT EXISTS idx_credentials_prov_prio
                    ON credentials(provider_id, enabled, priority, created_at);
@@ -390,6 +414,8 @@ def _seed_defaults() -> None:
                    ON models(provider_id, enabled, availability_status, show_in_antigravity);
                CREATE INDEX IF NOT EXISTS idx_notifications_read_created
                    ON notifications(read, created_at);
+               CREATE INDEX IF NOT EXISTS idx_notification_events_notif
+                   ON notification_events(notification_id, id);
                CREATE INDEX IF NOT EXISTS idx_usage_prov_ts
                    ON usage_events(provider_id, timestamp);"""
         )

@@ -162,6 +162,26 @@ a.btn{display:inline-block;text-decoration:none}
 .notif.unread{background:#f6fbf7}
 .notif.warning{border-left-color:var(--aviso)} .notif.error{border-left-color:var(--erro)} .notif.success{border-left-color:var(--verde)}
 .notif .t{font-weight:600;font-size:13px} .notif .m{font-size:12px;color:var(--texto2);margin:3px 0}
+.notif .notif-tip{margin:6px 0;padding:6px 8px;border-radius:6px;background:#fff8e1;border:1px solid #f0d58c;font-size:12px;color:#6b5200}
+.notif .notif-tip.ok{background:#edf8f0;border-color:#b7dfc2;color:#1b5e20}
+.notif-events{margin:6px 0 4px;padding-left:8px;border-left:2px solid #d9e5dd;display:flex;flex-direction:column;gap:4px}
+.notif-event{font-size:12px;color:var(--texto2);line-height:1.35}
+.notif-event .when{font-size:11px;color:#777}
+.notif-event.success{color:#1b6b35} .notif-event.warning{color:#8a5a00}
+.ag-dnd-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.ag-pane{border:1px solid var(--borda);border-radius:10px;padding:10px;background:#fff;min-width:0;transition:border-color .15s,background .15s}
+.ag-pane.ag-dropzone.ag-drag-over{border-color:#28a745;background:#f1fbf4}
+.ag-pane h2{margin:0 0 8px;font-size:1.05rem}
+.ag-list{min-height:180px;max-height:520px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px}
+.ag-item{display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid var(--borda);border-radius:8px;padding:8px;background:#fff}
+.ag-item[draggable="true"]{cursor:grab}
+.ag-item[draggable="true"]:active{cursor:grabbing}
+.ag-item.ag-dragging{opacity:.45}
+.ag-item-main{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.ag-item-side{text-align:right;white-space:nowrap}
+.ag-arrow-btn{min-width:30px;min-height:30px;padding:0;width:30px;height:30px}
+.ag-empty{border:1px dashed var(--borda);border-radius:8px;padding:18px;text-align:center;color:#777;font-size:12px}
+@media(max-width:900px){.ag-dnd-wrap{grid-template-columns:1fr}}
 .flexcol{display:flex;flex-direction:column;gap:8px}
 footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);font-size:12px;color:var(--texto2);text-align:center}
 </style>
@@ -188,7 +208,6 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
   <button data-tab="models">Modelos</button>
   <button data-tab="antigravity">Modelos no Antigravity</button>
   <button data-tab="editors" id="nav-editors" style="display:none">Editores de IA</button>
-  <button data-tab="preferred">Meu modelo preferido</button>
   <button data-tab="notifications">Notificações</button>
   <button data-tab="settings">Configurações</button>
 </nav>
@@ -200,7 +219,6 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
   <section class="tab" id="tab-models"></section>
   <section class="tab" id="tab-antigravity"></section>
   <section class="tab" id="tab-editors"></section>
-  <section class="tab" id="tab-preferred"></section>
   <section class="tab" id="tab-notifications"></section>
   <section class="tab" id="tab-settings"></section>
   <div class="ad-horizontal" aria-label="Publicidade horizontal antes do rodapé"><div class="cqb-ad" data-ad-position="footer"><span class="ad-label">Publicidade</span></div></div>
@@ -238,10 +256,12 @@ function resolveApiBase(){
   return "http://127.0.0.1:50998";
 }
 let API_BASE = resolveApiBase();
-const state = {status:null, providers:[], models:[], agModels:null, agSelectedSearch:"", agAddSearch:"", agAddProvider:"", agOnlyFree:true, agOnlyWithCred:true, prefs:{preferences:[], task_types:[]}, notifications:[], settings:{}, about:null, probe:null, creds:{}, provSearch:"", notifSearch:"", prefSearch:"", filters:{q:"",provider:"",capability:"",status:"",local:"",active:""}};
+const state = {status:null, providers:[], models:[], agModels:null, agSelectedSearch:"", agAddSearch:"", agAddProvider:"", agOnlyFree:true, agOnlyWithCred:true, notifications:[], settings:{}, about:null, probe:null, creds:{}, provSearch:"", notifSearch:"", filters:{q:"",provider:"",capability:"",status:"",local:"",active:""}};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 const ICONS = {
   plus:'<path d="M12 5v14M5 12h14"/>',
+  arrowRight:'<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>',
+  arrowLeft:'<path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/>',
   edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
   trash:'<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>',
   key:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3"/><path d="M18 5l2.5 2.5"/>',
@@ -478,7 +498,6 @@ async function renderOverview(){
     <div class="card"><div class="lbl">Credenciais</div><div class="num">${c.credentials}</div></div>
     <div class="card"><div class="lbl">Modelos disponíveis</div><div class="num">${c.models_available}</div><div class="small">${c.models} cadastrados · ${c.models_active} ativos</div></div>
     <div class="card"><div class="lbl">Modelos locais</div><div class="num">${c.models_local}</div><div class="small">Ollama / offline</div></div>
-    <div class="card"><div class="lbl">Modelo preferido</div><div class="num" style="font-size:16px">${esc(s.preferred_model||"—")}</div><div class="small">${c.models_preferred} preferência(s) por finalidade</div></div>
     <div class="card"><div class="lbl">Porta de acesso (systray)</div><div class="num">${s.port}</div><div class="small">${esc(bind)} · API local em ${s.web_port}</div></div>
   </div>
   <div class="card">
@@ -855,7 +874,7 @@ async function loadModels(){
   renderModels();
 }
 function modelSearchText(m){
-  return [m.display_name,m.external_model_id,m.provider_name,m.provider_type,m.availability_status,m.test_status||"",(m.capabilities||[]).join(" "),(m.capabilities||[]).join(","),m.context_window||"",m.output_limit||"",m.is_local?"local":"",m.enabled?"ativo":"inativo",m.tested?"testado":"não testado",m.is_preferred?"preferido":""].join(" ").toLowerCase();
+  return [m.display_name,m.external_model_id,m.provider_name,m.provider_type,m.availability_status,m.test_status||"",(m.capabilities||[]).join(" "),(m.capabilities||[]).join(","),m.context_window||"",m.output_limit||"",m.is_local?"local":"",m.enabled?"ativo":"inativo",m.tested?"testado":"não testado"].join(" ").toLowerCase();
 }
 function renderModels(){
   const el=document.getElementById("tab-models");
@@ -863,7 +882,7 @@ function renderModels(){
   const caps=["text","vision","image","audio","video","tools","reasoning","coding","embedding","rerank"];
   const rows=state.models.map(m=>`
     <tr data-search="${esc(modelSearchText(m))}">
-      <td><strong>${esc(m.display_name)}</strong> ${m.is_preferred?'<span class="tag v">preferido</span>':''}<div class="small mono">${esc(m.external_model_id)}</div></td>
+      <td><strong>${esc(m.display_name)}</strong><div class="small mono">${esc(m.external_model_id)}</div></td>
       <td>${esc(m.provider_name)} ${m.is_local?'<span class="tag b">local</span>':''}</td>
       <td>${tagCaps(m.capabilities)}</td>
       <td class="small">${m.context_window?Number(m.context_window).toLocaleString("pt-BR"):"—"}${m.output_limit?" / "+Number(m.output_limit).toLocaleString("pt-BR"):""}</td>
@@ -1028,34 +1047,21 @@ function renderAntigravityModels(){
   const provOpts=(state.providers||[]).map(p=>`<option value="${esc(p.id)}" ${state.agAddProvider===p.id?"selected":""}>${esc(p.name)}</option>`).join("");
   const selItem=(m)=>`
     <div class="ag-item" draggable="true" data-id="${esc(m.id)}" data-search="${esc(agSearchText(m)+(m.in_antigravity_file?" no antigravity ativo":" aguardando token"))}" ondragstart="agDragStart(event,'${esc(m.id)}','left')" ondragend="agDragEnd(event)">
+      <button class="btn sm danger ico ag-arrow-btn" data-tip="Remover este modelo da listagem do Antigravity IDE" aria-label="Remover modelo do Antigravity" onclick="event.stopPropagation();agRemoveModel('${esc(m.id)}')">${ico("arrowLeft")}</button>
       <div class="ag-item-main"><strong>${esc(m.antigravity_display_name||m.display_name)}</strong> ${m.in_antigravity_file?'<span class="tag v">no Antigravity</span>':'<span class="tag w">aguardando token</span>'} ${m.is_free?'<span class="tag b">free</span>':''}<div class="small mono">${esc(m.external_model_id)}</div><div class="small">${esc(m.provider_name)} ${m.provider_has_credential?'<span class="tag v">com token</span>':'<span class="tag w">sem token</span>'}</div></div>
-      <div class="ag-item-side small">${m.context_window?Number(m.context_window).toLocaleString("pt-BR"):"—"}<br><button class="btn sm danger ico" data-tip="Remover este modelo da listagem do Antigravity IDE" aria-label="Remover modelo do Antigravity" onclick="event.stopPropagation();agRemoveModel('${esc(m.id)}')">${ico("trash")}</button></div>
+      <div class="ag-item-side small">${m.context_window?Number(m.context_window).toLocaleString("pt-BR"):"—"}</div>
     </div>`;
   const availItem=(m)=>`
     <div class="ag-item" draggable="true" data-id="${esc(m.id)}" data-search="${esc(agSearchText(m))}" data-provider="${esc(m.provider_id)}" data-free="${m.is_free?1:0}" data-cred="${m.provider_has_credential?1:0}" ondragstart="agDragStart(event,'${esc(m.id)}','right')" ondragend="agDragEnd(event)">
       <div class="ag-item-main"><strong>${esc(m.display_name)}</strong> ${m.is_free?'<span class="tag v">free</span>':''}<div class="small mono">${esc(m.external_model_id)}</div><div class="small">${esc(m.provider_name)} ${m.provider_has_credential?'<span class="tag v">com token</span>':'<span class="tag w">sem token</span>'}</div></div>
-      <div class="ag-item-side small">${m.context_window?Number(m.context_window).toLocaleString("pt-BR"):"—"}<br><button class="btn sm ico" data-tip="Adicionar este modelo à listagem do Antigravity IDE" aria-label="Adicionar modelo ao Antigravity" onclick="event.stopPropagation();agAddModel('${esc(m.id)}')">${ico("plus")}</button></div>
+      <div class="ag-item-side small">${m.context_window?Number(m.context_window).toLocaleString("pt-BR"):"—"}<br><button class="btn sm ico ag-arrow-btn" data-tip="Adicionar este modelo à listagem do Antigravity IDE" aria-label="Adicionar modelo ao Antigravity" onclick="event.stopPropagation();agAddModel('${esc(m.id)}')">${ico("arrowRight")}</button></div>
     </div>`;
   el.innerHTML=`
-    <style>
-      .ag-dnd-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
-      .ag-pane{border:1px solid var(--borda);border-radius:10px;padding:10px;background:#fff;min-width:0;transition:border-color .15s,background .15s}
-      .ag-pane.ag-dropzone.ag-drag-over{border-color:#28a745;background:#f1fbf4}
-      .ag-pane h2{margin:0 0 8px;font-size:1.05rem}
-      .ag-list{min-height:180px;max-height:520px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px}
-      .ag-item{display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid var(--borda);border-radius:8px;padding:8px;background:#fff;cursor:grab}
-      .ag-item:active{cursor:grabbing}
-      .ag-item.ag-dragging{opacity:.45}
-      .ag-item-main{min-width:0;overflow-wrap:anywhere}
-      .ag-item-side{text-align:right;white-space:nowrap}
-      .ag-empty{border:1px dashed var(--borda);border-radius:8px;padding:18px;text-align:center;color:#777;font-size:12px}
-      @media(max-width:900px){.ag-dnd-wrap{grid-template-columns:1fr}}
-    </style>
     <div class="row between" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
       <h2 class="sec" style="margin:0">Modelos no Antigravity</h2>
       <span class="pill ${d.curated?'ok':'warn'}">${d.curated?'Lista personalizada ativa':'Modo padrão (todos os ativos)'}</span>
     </div>
-    <div class="hint warn"><strong>Arraste os modelos da lista da direita para a lista da esquerda</strong> para inserir no Antigravity automaticamente (e arraste de volta ou clique em × para remover). As alterações são gravadas na hora em <span class="mono">custom_models.json</span>. Feche o Antigravity IDE antes de alterar para evitar conflitos.</div>
+    <div class="hint warn"><strong>Arraste os modelos da lista da direita para a lista da esquerda</strong> para inserir no Antigravity automaticamente (ou use a seta verde para adicionar e a seta vermelha para remover). As alterações são gravadas na hora em <span class="mono">custom_models.json</span>. Feche o Antigravity IDE antes de alterar para evitar conflitos.</div>
     <div class="ag-dnd-wrap">
       <section class="ag-pane ag-dropzone" id="ag-drop-left" aria-label="Modelos inseridos no Antigravity" ondragenter="event.preventDefault()" ondragover="agDragOver(event)" ondragleave="agDragLeave(event)" ondrop="agDropLeft(event)">
         <h2>No Antigravity (<span id="ag-sel-count">${selected.length}</span>)</h2>
@@ -1229,10 +1235,10 @@ function renderEditors(){
     <div class="card" style="margin-bottom:10px"><div class="small">Endpoint OpenAI compatível: <span class="mono">${esc(gw)}</span> <button class="btn sm sec" onclick="copyText('${esc(gw)}',this)">Copiar endpoint</button></div></div>
     <div class="ag-dnd-wrap">
       <section class="ag-pane"><h2>No WorkBuddyAI (<span>${sel.length}</span>)</h2>
-        <div class="ag-list">${sel.map(m=>`<div class="ag-item"><div class="ag-item-main"><strong>${esc(m.display_name)}</strong><div class="small mono">${esc(m.external_model_id)}</div><div class="small">${esc(m.provider_name)}</div></div><div class="ag-item-side"><button class="btn sm danger ico" data-tip="Remover do WorkBuddyAI" onclick="wbRemoveModel('${esc(m.id)}')">${ico("trash")}</button></div></div>`).join("")||'<div class="ag-empty">Nenhum modelo configurado no WorkBuddyAI ainda.</div>'}</div>
+        <div class="ag-list">${sel.map(m=>`<div class="ag-item"><button class="btn sm danger ico ag-arrow-btn" data-tip="Remover do WorkBuddyAI" aria-label="Remover do WorkBuddyAI" onclick="wbRemoveModel('${esc(m.id)}')">${ico("arrowLeft")}</button><div class="ag-item-main"><strong>${esc(m.display_name)}</strong><div class="small mono">${esc(m.external_model_id)}</div><div class="small">${esc(m.provider_name)}</div></div></div>`).join("")||'<div class="ag-empty">Nenhum modelo configurado no WorkBuddyAI ainda.</div>'}</div>
       </section>
       <section class="ag-pane"><h2>Disponíveis (<span>${avail.length}</span>)</h2>
-        <div class="ag-list">${avail.map(m=>`<div class="ag-item"><div class="ag-item-main"><strong>${esc(m.display_name)}</strong><div class="small mono">${esc(m.external_model_id)}</div><div class="small">${esc(m.provider_name)}</div></div><div class="ag-item-side"><button class="btn sm ico" data-tip="Adicionar ao WorkBuddyAI" onclick="wbAddModel('${esc(m.id)}')">${ico("plus")}</button></div></div>`).join("")||'<div class="ag-empty">Todos os modelos disponíveis já estão no WorkBuddyAI.</div>'}</div>
+        <div class="ag-list">${avail.map(m=>`<div class="ag-item"><div class="ag-item-main"><strong>${esc(m.display_name)}</strong><div class="small mono">${esc(m.external_model_id)}</div><div class="small">${esc(m.provider_name)}</div></div><div class="ag-item-side"><button class="btn sm ico ag-arrow-btn" data-tip="Adicionar ao WorkBuddyAI" aria-label="Adicionar ao WorkBuddyAI" onclick="wbAddModel('${esc(m.id)}')">${ico("arrowRight")}</button></div></div>`).join("")||'<div class="ag-empty">Todos os modelos disponíveis já estão no WorkBuddyAI.</div>'}</div>
       </section>
     </div>`:`<div class="hint warn">WorkBuddyAI não detectado neste computador.</div>`;
   const appsHtml=apps.length?`
@@ -1248,87 +1254,6 @@ async function wbRemoveModel(id){
   try{ const r=await api("POST","/api/workbuddy-models/remove",{model_ids:[id]}); if(r.state) state.editors.workbuddy=r.state; renderEditors(); toast("Modelo removido do WorkBuddyAI","ok"); }catch(e){}
 }
 
-// ---------------- PREFERENCES
-async function loadPrefs(){
-  state.prefs=await api("GET","/api/preferences");
-  if(!state.models.length){try{state.models=await api("GET","/api/models");}catch(e){}}
-  renderPrefs();
-}
-function renderPrefs(){
-  const el=document.getElementById("tab-preferred");
-  const types=state.prefs.task_types||[];
-  const modelOpts=(sel)=>'<option value="">— escolha —</option>'+state.models.filter(m=>m.availability_status==="available").map(m=>`<option value="${esc(m.id)}" ${sel===m.id?"selected":""}>${esc(m.display_name)} — ${esc(m.provider_name)} (${esc(m.external_model_id)})</option>`).join("");
-  const taskOpts=types.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join("");
-  const list=(state.prefs.preferences||[]).map(p=>{
-    const prim=p.primary_model_id?((state.models.find(m=>m.id===p.primary_model_id)||{}).display_name||p.primary_model_id):"—";
-    const alts=(p.fallback_model_ids||[]).map(f=>esc((state.models.find(m=>m.id===f)||{}).display_name||f)).join(", ")||"—";
-    const st=[p.task_type,prim,alts,p.automatic_failover?"sim":"não",p.allow_cross_provider?"entre fornecedores":"mesmo fornecedor",p.updated_at||""].join(" ").toLowerCase();
-    return `<tr data-search="${esc(st)}"><td><strong>${esc(p.task_type)}</strong></td><td>${esc(prim)}</td><td class="small">${alts}</td><td>${p.automatic_failover?"sim":"não"}${p.allow_cross_provider?" / entre fornecedores":" / mesmo fornecedor"}</td><td class="small">${fmtDate(p.updated_at)}</td></tr>`;
-  }).join("");
-  el.innerHTML=`
-    <h2 class="sec">Meu modelo preferido</h2>
-    <div class="card">
-      <div class="small" style="margin-bottom:10px">Defina o modelo principal e os alternativos de contingência por finalidade. A seleção automática só troca de modelo/token quando o usuário habilitar o failover ou quando o escolhido estiver indisponível.</div>
-      <div class="form-grid">
-        <label class="f">Finalidade<select id="pr-task">${taskOpts}</select></label>
-        <label class="f">Modelo principal<select id="pr-primary">${modelOpts("")}</select></label>
-        <label class="f">Alternativos de contingência (um por linha ou vírgula)<textarea id="pr-fallbacks" placeholder="Cole os ids dos modelos alternativos"></textarea></label>
-        <label class="f">Política de credencial<select id="pr-cred"><option value="auto">Automática (prioridade + failover)</option><option value="first">Somente primeira</option></select></label>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <label class="check"><input id="pr-failover" type="checkbox" checked> failover automático</label>
-        <label class="check"><input id="pr-cross" type="checkbox" checked> permitir fallback para outro fornecedor</label>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <button class="btn" data-tip="Salvar modelo preferido e fallbacks para esta finalidade" onclick="savePref()">${ico("save")} Salvar preferência</button>
-        <button class="btn sec" data-tip="Testar o modelo principal selecionado" onclick="testPref()">${ico("play")} Testar este modelo agora</button>
-      </div>
-    </div>
-    <h2 class="sec">Preferências salvas</h2>
-    <div class="toolbar"><input id="pref-search" class="searchbox" placeholder="Filtrar preferências (qualquer palavra de qualquer coluna)..." oninput="state.prefSearch=this.value; filterPrefs()"><span class="small" id="pref-count"></span></div>
-    <div class="table-scroll"><table class="tbl"><thead><tr><th>Finalidade</th><th>Principal</th><th>Alternativos</th><th>Failover</th><th>Atualizado</th></tr></thead><tbody id="pref-rows">${list||'<tr id="pref-empty"><td colspan="5" class="small">Nenhuma preferência definida ainda.</td></tr>'}</tbody></table></div>`;
-  const sel=document.getElementById("pr-task");
-  if(sel){sel.addEventListener("change",()=>fillPrefForm(sel.value)); if(types.length) fillPrefForm(sel.value);}
-  filterPrefs();
-}
-function filterPrefs(){
-  const q=state.prefSearch||"";
-  const rows=document.querySelectorAll("#pref-rows tr[data-search]");
-  let vis=0;
-  rows.forEach(tr=>{const ok=matchText(tr.getAttribute("data-search")||"",q); tr.style.display=ok?"":"none"; if(ok) vis++;});
-  const c=document.getElementById("pref-count"); if(c) c.textContent=rows.length?((q?vis+" de ":"")+rows.length+" preferência(s) — exibe até 5 linhas por vez."):"";
-}
-function fillPrefForm(task){
-  const p=(state.prefs.preferences||[]).find(x=>x.task_type===task);
-  if(!p) return;
-  const set=(id,v)=>{const e=document.getElementById(id); if(e) e.value=v;};
-  set("pr-primary", p.primary_model_id||""); set("pr-fallbacks", (p.fallback_model_ids||[]).join("\n")); set("pr-cred", p.credential_policy||"auto");
-  const fo=document.getElementById("pr-failover"); if(fo) fo.checked=!!p.automatic_failover;
-  const cr=document.getElementById("pr-cross"); if(cr) cr.checked=!!p.allow_cross_provider;
-}
-async function savePref(){
-  try{
-    const fallbacks=document.getElementById("pr-fallbacks").value.split(/[\s,]+/).map(s=>s.trim()).filter(Boolean);
-    const body={task_type:document.getElementById("pr-task").value, primary_model_id:document.getElementById("pr-primary").value||null, fallback_model_ids:fallbacks, credential_policy:document.getElementById("pr-cred").value, automatic_failover:document.getElementById("pr-failover").checked, allow_cross_provider:document.getElementById("pr-cross").checked};
-    await api("POST","/api/preferences",body); toast("Preferência salva","ok"); await loadPrefs(); await refreshAll();
-  }catch(e){}
-}
-async function testPref(){
-  const p=document.getElementById("pr-primary").value;
-  if(!p){toast("Escolha um modelo principal primeiro","err"); return;}
-  try{
-    toast("Testando modelo preferido...");
-    const r=await api("POST","/api/models/"+encodeURIComponent(p)+"/test",{});
-    if(r.ok){
-      const via=r.credential_rotated?(" via "+(r.credential_label||"próximo token")+" (failover de "+(r.rotated_from||"anterior")+")"):"";
-      toast("OK em "+r.latency_ms+" ms"+via, "ok");
-    } else {
-      toast("Falhou: "+r.status+" — "+(r.message||""), "err");
-    }
-    await refreshAll();
-  }catch(e){}
-}
-
 // ---------------- NOTIFICATIONS
 async function loadNotifications(){
   state.notifications=await api("GET","/api/notifications");
@@ -1337,11 +1262,27 @@ async function loadNotifications(){
 function renderNotifications(){
   const el=document.getElementById("tab-notifications");
   const items=state.notifications.map(n=>{
-    const st=[n.title,n.message_safe,n.severity||"",n.read?"lida":"não lida",n.action_required?"ação necessária":"",n.created_at||""].join(" ").toLowerCase();
+    const events=n.events||[];
+    const resolved=!!n.resolved_at;
+    const canReval=!!n.auto_revalidate && !resolved;
+    const st=[n.title,n.message_safe,n.severity||"",n.read?"lida":"não lida",n.action_required?"ação necessária":"",
+      n.auto_revalidate?"revalidar token":"",resolved?"token validado":"",
+      events.map(e=>e.message_safe||"").join(" "),n.created_at||""].join(" ").toLowerCase();
+    const eventsHtml=events.length?`<div class="notif-events" aria-label="Subnotificações do teste de validação">
+      <div class="small"><strong>Subnotificações do teste de validação de token</strong></div>
+      ${events.map(ev=>`<div class="notif-event ${esc(ev.kind||"info")}"><div>${esc(ev.message_safe||"")}</div><div class="when">${fmtDate(ev.created_at)}</div></div>`).join("")}
+    </div>`:"";
+    const tip=n.auto_revalidate
+      ? (resolved
+          ? `<div class="notif-tip ok">Token validado. Esta notificação será excluída automaticamente dentro de 1 hora${n.delete_after?(" (até "+fmtDate(n.delete_after)+")"):""}.</div>`
+          : `<div class="notif-tip"><strong>Possível solução:</strong> revalidar o token de acesso. O teste automático de validação é feito a cada 1 hora.</div>`)
+      : "";
     return `<div class="notif ${n.read?"":"unread"} ${esc(n.severity||"info")}" data-search="${esc(st)}">
     <div class="row between"><div class="t">${esc(n.title)}</div><div class="small">${fmtDate(n.created_at)}</div></div>
     <div class="m">${esc(n.message_safe)}</div>
-    <div class="row" style="gap:5px">${n.action_required?'<span class="tag w">ação necessária</span>':''}${n.read?'<span class="tag">lida</span>':'<span class="tag b">não lida</span>'}${n.read?"":`<button class="btn sm sec ico" data-tip="Marcar notificação como lida" aria-label="Marcar como lida" onclick="markNotifRead(${n.id})">${ico("check")}</button>`}<button class="btn sm sec ico" data-tip="Explicar o que significa e o que fazer" aria-label="Explicar notificação" onclick="explainNotif(${n.id})">${ico("info")}</button><button class="btn sm danger ico" data-tip="Excluir esta notificação" aria-label="Excluir notificação" onclick="deleteNotif(${n.id})">${ico("trash")}</button></div>
+    ${tip}
+    ${eventsHtml}
+    <div class="row" style="gap:5px">${n.action_required?'<span class="tag w">ação necessária</span>':''}${resolved?'<span class="tag v">token validado</span>':''}${n.read?'<span class="tag">lida</span>':'<span class="tag b">não lida</span>'}${canReval?`<button class="btn sm sec" data-tip="Testar novamente a validação do token de acesso agora" onclick="revalidateNotif(${n.id})">${ico("refresh")} Revalidar token</button>`:""}${n.read?"":`<button class="btn sm sec ico" data-tip="Marcar notificação como lida" aria-label="Marcar como lida" onclick="markNotifRead(${n.id})">${ico("check")}</button>`}<button class="btn sm sec ico" data-tip="Explicar o que significa e o que fazer" aria-label="Explicar notificação" onclick="explainNotif(${n.id})">${ico("info")}</button><button class="btn sm danger ico" data-tip="Excluir esta notificação" aria-label="Excluir notificação" onclick="deleteNotif(${n.id})">${ico("trash")}</button></div>
   </div>`;}).join("");
   el.innerHTML=`<div class="row between" style="margin-bottom:10px"><h2 class="sec" style="margin:0">Central de notificações</h2><div class="row"><button class="btn sec" data-tip="Remover notificações já lidas com mais de 24 horas" onclick="purgeOldReadNotifs()">${ico("broom")} Limpar lidas (+24h)</button><button class="btn sec" data-tip="Marcar todas as notificações como lidas" onclick="markAllRead()">${ico("check")} Marcar todas como lidas</button><button class="btn danger" data-tip="Excluir permanentemente todas as notificações" onclick="clearAllNotifs()">${ico("trash")} Excluir todas</button></div></div>
     <div class="toolbar"><input id="notif-search" class="searchbox" placeholder="Filtrar notificações (título, mensagem, gravidade, data...)" value="${esc(state.notifSearch)}" oninput="state.notifSearch=this.value; filterNotifications()"><span class="small" id="notif-count"></span></div>
@@ -1357,6 +1298,18 @@ function filterNotifications(){
 }
 async function markNotifRead(id){try{await api("POST","/api/notifications/read",{id}); await loadNotifications(); await refreshAll();}catch(e){}}
 async function markAllRead(){try{await api("POST","/api/notifications/read",{all:true}); await loadNotifications(); await refreshAll();}catch(e){}}
+async function revalidateNotif(id){
+  try{
+    toast("Testando validação do token de acesso...");
+    const r=await api("POST","/api/notifications/"+encodeURIComponent(id)+"/revalidate",{});
+    if(r.resolved){
+      toast(r.already_resolved?r.message:"Token validado com sucesso. Esta notificação será excluída dentro de 1 hora.","ok");
+    } else {
+      toast(r.message||"Token ainda não validado. Nova tentativa automática em 1 hora.","err");
+    }
+    await loadNotifications(); await refreshAll();
+  }catch(e){}
+}
 async function purgeOldReadNotifs(){
   try{
     const r=await api("POST","/api/notifications/purge",{hours:24});
@@ -1433,6 +1386,9 @@ function buildNotifExplanation(n){
     action="Verifique sua conexão com a internet e tente testar o modelo novamente.";
     targetTab="models"; targetLabel="Ir para Modelos";
   }
+  if(n.auto_revalidate){
+    action += " Possível solução: revalidar o token de acesso (use o botão \"Revalidar token\" na notificação ou aguarde o teste automático a cada 1 hora).";
+  }
   return {cause, action, targetTab, targetLabel};
 }
 function explainNotif(id){
@@ -1441,6 +1397,8 @@ function explainNotif(id){
   const exp=buildNotifExplanation(n);
   const sev=n.severity==="error"?"danger":(n.severity==="warning"?"warn":"");
   const ico=n.severity==="error"?"!":(n.severity==="warning"?"!":(n.severity==="success"?"✓":"i"));
+  const evs=n.events||[];
+  const eventsHtml=evs.length?`<div class="hint" style="margin-bottom:10px"><strong>Subnotificações do teste de validação:</strong><ul class="small" style="margin:4px 0 0 18px;padding:0">${evs.map(ev=>`<li>${esc(ev.message_safe||"")} <span class="small">(${fmtDate(ev.created_at)})</span></li>`).join("")}</ul></div>`:"";
   document.getElementById("dialog-box").innerHTML=`
     <div class="dialog-head">
       <span class="dialog-ico ${sev}">${ico}</span>
@@ -1449,12 +1407,17 @@ function explainNotif(id){
     <p class="dialog-msg" style="margin-bottom:10px"><strong>Mensagem original:</strong><br>${esc(n.message_safe||"—")}</p>
     <div class="hint" style="margin-bottom:10px"><strong>O que significa:</strong> ${esc(exp.cause)}</div>
     <div class="hint ${n.action_required?'warn':''}" style="margin-bottom:12px"><strong>O que fazer:</strong> ${esc(exp.action)}</div>
-    <div class="small" style="margin-bottom:12px">Registrada em ${fmtDate(n.created_at)}${n.provider_id?(" · fornecedor: "+esc(n.provider_id)):""}</div>
+    ${eventsHtml}
+    <div class="small" style="margin-bottom:12px">Registrada em ${fmtDate(n.created_at)}${n.provider_id?(" · fornecedor: "+esc(n.provider_id)):""}${n.resolved_at?(" · token validado; exclusão automática"+(n.delete_after?(" até "+fmtDate(n.delete_after)):"")):""}</div>
     <div class="dialog-actions">
       <button type="button" class="btn sec" id="dlg-close">Fechar</button>
+      ${(n.auto_revalidate&&!n.resolved_at)?`<button type="button" class="btn sec" id="dlg-reval">${ico("refresh")} Revalidar token</button>`:""}
       ${exp.targetTab?`<button type="button" class="btn" id="dlg-go">${esc(exp.targetLabel)}</button>`:""}
     </div>`;
   document.getElementById("dlg-close").onclick=()=>closeDialog(null);
+  if(n.auto_revalidate&&!n.resolved_at){
+    document.getElementById("dlg-reval").onclick=()=>{ closeDialog(null); revalidateNotif(n.id); };
+  }
   if(exp.targetTab){
     document.getElementById("dlg-go").onclick=()=>{ closeDialog(null); showTab(exp.targetTab); };
   }
@@ -1525,7 +1488,7 @@ async function saveRetestInterval(){
 }
 
 // ---------------- TABS
-const VALID_TABS = ["overview", "providers", "models", "antigravity", "editors", "preferred", "notifications", "settings"];
+const VALID_TABS = ["overview", "providers", "models", "antigravity", "editors", "notifications", "settings"];
 function resolveInitialTab(){
   const h=(location.hash||"").toLowerCase().replace(/^#/, "");
   const clean=h.startsWith("tab-") ? h.slice(4) : h;
@@ -1555,7 +1518,6 @@ function showTab(name, updateHash){
   else if(name==="models") refreshAll(loadModels);
   else if(name==="antigravity") refreshAll(loadAntigravityModels);
   else if(name==="editors") refreshAll(loadEditors);
-  else if(name==="preferred") refreshAll(loadPrefs);
   else if(name==="notifications") refreshAll(loadNotifications);
   else if(name==="settings") refreshAll(loadSettings);
 }
