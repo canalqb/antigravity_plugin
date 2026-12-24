@@ -1112,13 +1112,13 @@ function renderAntigravityModels(){
   const available=all.filter(m=>!m.effective_in_antigravity && m.enabled && (m.catalog_availability_status||m.availability_status)!=="unavailable" && m.chat_compatible!==false);
   const provOpts=(state.providers||[]).map(p=>`<option value="${esc(p.id)}" ${state.agAddProvider===p.id?"selected":""}>${esc(p.name)}</option>`).join("");
   const selItem=(m)=>`
-    <div class="ag-item" draggable="true" data-id="${esc(m.id)}" data-search="${esc(agSearchText(m)+(m.in_antigravity_file?" no antigravity ativo":" aguardando token"))}" ondragstart="agDragStart(event,'${esc(m.id)}','left')" ondragend="agDragEnd(event)">
+    <div class="ag-item" draggable="true" data-id="${esc(m.id)}" data-search="${esc(agSearchText(m)+(m.in_antigravity_file?" no antigravity ativo":" aguardando token"))}" ondragstart="agDragStart(event,'${esc(m.id)}','right')" ondragend="agDragEnd(event)">
       <button class="btn sm danger ico ag-arrow-btn" data-tip="Remover este modelo da listagem do Antigravity IDE" aria-label="Remover modelo do Antigravity" onclick="event.stopPropagation();agRemoveModel('${esc(m.id)}')">${ico("arrowLeft")}</button>
       <div class="ag-item-main"><strong>${esc(m.antigravity_display_name||m.display_name)}</strong> ${m.in_antigravity_file?'<span class="tag v">no Antigravity</span>':'<span class="tag w">aguardando token</span>'} ${m.is_free?'<span class="tag b">free</span>':''}<div class="small mono">${esc(m.external_model_id)}</div><div class="small">${esc(m.provider_name)} ${m.provider_has_credential?'<span class="tag v">com token</span>':'<span class="tag w">sem token</span>'}</div></div>
-      <div class="ag-item-side small">${m.context_window?Number(m.context_window).toLocaleString("pt-BR"):"—"}</div>
+      <div class="ag-item-side small">${m.context_window?Number(m.context_window).toLocaleString("pt-BR"):"-"}</div>
     </div>`;
   const availItem=(m)=>`
-    <div class="ag-item" draggable="true" data-id="${esc(m.id)}" data-search="${esc(agSearchText(m))}" data-provider="${esc(m.provider_id)}" data-free="${m.is_free?1:0}" data-cred="${m.provider_has_credential?1:0}" ondragstart="agDragStart(event,'${esc(m.id)}','right')" ondragend="agDragEnd(event)">
+    <div class="ag-item" draggable="true" data-id="${esc(m.id)}" data-search="${esc(agSearchText(m))}" data-provider="${esc(m.provider_id)}" data-free="${m.is_free?1:0}" data-cred="${m.provider_has_credential?1:0}" ondragstart="agDragStart(event,'${esc(m.id)}','left')" ondragend="agDragEnd(event)">
       <div class="ag-item-main"><strong>${esc(m.display_name)}</strong> ${m.is_free?'<span class="tag v">free</span>':''}<div class="small mono">${esc(m.external_model_id)}</div><div class="small">${esc(m.provider_name)} ${m.provider_has_credential?'<span class="tag v">com token</span>':'<span class="tag w">sem token</span>'}</div></div>
       <div class="ag-item-side small">${m.context_window?Number(m.context_window).toLocaleString("pt-BR"):"—"}<br><button class="btn sm ico ag-arrow-btn" data-tip="Adicionar este modelo à listagem do Antigravity IDE" aria-label="Adicionar modelo ao Antigravity" onclick="event.stopPropagation();agAddModel('${esc(m.id)}')">${ico("arrowRight")}</button></div>
     </div>`;
@@ -1127,14 +1127,9 @@ function renderAntigravityModels(){
       <h2 class="sec" style="margin:0">Modelos no Antigravity</h2>
       <span class="pill ${d.curated?'ok':'warn'}">${d.curated?'Lista personalizada ativa':'Modo padrão (todos os ativos)'}</span>
     </div>
-    <div class="hint warn"><strong>Arraste os modelos da lista da direita para a lista da esquerda</strong> para inserir no Antigravity automaticamente (ou use a seta verde para adicionar e a seta vermelha para remover). As alterações são gravadas na hora em <span class="mono">custom_models.json</span>. Feche o Antigravity IDE antes de alterar para evitar conflitos.</div>
+    <div class="hint warn"><strong>Arraste os modelos da lista da esquerda para a lista da direita</strong> para inserir no Antigravity automaticamente (ou use a seta verde para adicionar e a seta vermelha para remover). As alterações são gravadas na hora em <span class="mono">custom_models.json</span>. Feche o Antigravity IDE antes de alterar para evitar conflitos.</div>
     <div class="ag-dnd-wrap">
-      <section class="ag-pane ag-dropzone" id="ag-drop-left" aria-label="Modelos inseridos no Antigravity" ondragenter="event.preventDefault()" ondragover="agDragOver(event)" ondragleave="agDragLeave(event)" ondrop="agDropLeft(event)">
-        <h2>No Antigravity (<span id="ag-sel-count">${selected.length}</span>)</h2>
-        <div class="toolbar" style="margin-bottom:8px"><input id="ag-sel-search" class="searchbox" placeholder="Filtrar modelos no Antigravity..." value="${esc(state.agSelectedSearch)}" oninput="state.agSelectedSearch=this.value; filterAgSelected()"><span class="small" id="ag-sel-info"></span></div>
-        <div class="ag-list" id="ag-sel-rows">${selected.map(selItem).join("")||'<div class="ag-empty">Nenhum modelo no Antigravity ainda. Arraste modelos da lista da direita para cá.</div>'}</div>
-      </section>
-      <section class="ag-pane ag-dropzone" id="ag-drop-right" aria-label="Modelos disponíveis" ondragenter="event.preventDefault()" ondragover="agDragOver(event)" ondragleave="agDragLeave(event)" ondrop="agDropRight(event)">
+      <section class="ag-pane ag-dropzone" id="ag-drop-left" aria-label="Modelos disponíveis" ondragenter="event.preventDefault()" ondragover="agDragOver(event)" ondragleave="agDragLeave(event)" ondrop="agDropLeft(event)">
         <h2>Modelos disponíveis (<span id="ag-add-count">${available.length}</span>)</h2>
         <div class="toolbar" style="margin-bottom:8px;flex-wrap:wrap">
           <input id="ag-add-search" class="searchbox" placeholder="Pesquisar modelo (nome, id, fornecedor...)" value="${esc(state.agAddSearch)}" oninput="state.agAddSearch=this.value; filterAgAvailable()">
@@ -1144,6 +1139,11 @@ function renderAntigravityModels(){
           <span class="small" id="ag-add-info"></span>
         </div>
         <div class="ag-list" id="ag-add-rows">${available.map(availItem).join("")||'<div class="ag-empty">Todos os modelos disponíveis já estão no Antigravity.</div>'}</div>
+      </section>
+      <section class="ag-pane ag-dropzone" id="ag-drop-right" aria-label="Modelos inseridos no Antigravity" ondragenter="event.preventDefault()" ondragover="agDragOver(event)" ondragleave="agDragLeave(event)" ondrop="agDropRight(event)">
+        <h2>No Antigravity (<span id="ag-sel-count">${selected.length}</span>)</h2>
+        <div class="toolbar" style="margin-bottom:8px"><input id="ag-sel-search" class="searchbox" placeholder="Filtrar modelos no Antigravity..." value="${esc(state.agSelectedSearch)}" oninput="state.agSelectedSearch=this.value; filterAgSelected()"><span class="small" id="ag-sel-info"></span></div>
+        <div class="ag-list" id="ag-sel-rows">${selected.map(selItem).join("")||'<div class="ag-empty">Nenhum modelo no Antigravity ainda. Arraste modelos da lista da esquerda para cá.</div>'}</div>
       </section>
     </div>
     <div class="small" style="margin-top:8px">Sincronizado automaticamente com <span class="mono">${esc(d.addon_file_path||"custom_models.json")}</span>. Os modelos nativos da própria conta Google (Gemini/Claude integrados ao IDE) são gerenciados pelo próprio Antigravity.</div>`;
@@ -1171,6 +1171,7 @@ function agDragLeave(ev){
   if(zone && zone.classList && !zone.contains(ev.relatedTarget)) zone.classList.remove("ag-drag-over");
 }
 async function agDropLeft(ev){
+  // Painel esquerdo = Modelos disponíveis: aceita devolver um modelo vindo do Antigravity (direita).
   ev.preventDefault();
   const zone=ev.currentTarget.closest?ev.currentTarget.closest(".ag-dropzone"):ev.currentTarget;
   if(zone && zone.classList) zone.classList.remove("ag-drag-over");
@@ -1179,12 +1180,13 @@ async function agDropLeft(ev){
   AG_DND.dragId=null; AG_DND.dragFrom=null;
   if(!id || (from && from!=="right")) return;
   if(from!=="right"){
-    const inRight=!!document.querySelector('#ag-add-rows .ag-item[data-id="'+String(id).replace(/"/g,'')+'"]');
-    if(!inRight) return;
+    const inSelected=!!document.querySelector('#ag-sel-rows .ag-item[data-id="'+String(id).replace(/"/g,'')+'"]');
+    if(!inSelected) return;
   }
-  await agAddModel(id);
+  await agRemoveModel(id);
 }
 async function agDropRight(ev){
+  // Painel direito = No Antigravity: aceita adicionar um modelo vindo dos disponíveis (esquerda).
   ev.preventDefault();
   const zone=ev.currentTarget.closest?ev.currentTarget.closest(".ag-dropzone"):ev.currentTarget;
   if(zone && zone.classList) zone.classList.remove("ag-drag-over");
@@ -1193,10 +1195,10 @@ async function agDropRight(ev){
   AG_DND.dragId=null; AG_DND.dragFrom=null;
   if(!id || (from && from!=="left")) return;
   if(from!=="left"){
-    const inLeft=!!document.querySelector('#ag-sel-rows .ag-item[data-id="'+String(id).replace(/"/g,'')+'"]');
-    if(!inLeft) return;
+    const inAvailable=!!document.querySelector('#ag-add-rows .ag-item[data-id="'+String(id).replace(/"/g,'')+'"]');
+    if(!inAvailable) return;
   }
-  await agRemoveModel(id);
+  await agAddModel(id);
 }
 function filterAgSelected(){
   const q=state.agSelectedSearch||"";
