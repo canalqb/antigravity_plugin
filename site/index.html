@@ -280,7 +280,7 @@ function resolveApiBase(){
       localStorage.setItem("apc_api_base", base);
       qs.delete("api_port");
       const rest=qs.toString();
-      const cleanUrl=location.pathname+(rest?("?"+rest):"")+(location.hash||"");
+      const cleanUrl=location.pathname+(rest?("?"+rest):"");
       history.replaceState(null, "", cleanUrl);
       return base;
     }
@@ -293,6 +293,12 @@ function resolveApiBase(){
 }
 let API_BASE = resolveApiBase();
 const PRESENCE_API = "https://antigravity-presence.qrodrigob.workers.dev/";
+function cleanLocationBar(){
+  try{
+    const cleanPath=location.pathname || "/";
+    if(location.hash || location.search) history.replaceState(null, "", cleanPath);
+  }catch(e){}
+}
 const state = {status:null, providers:[], models:[], agModels:null, agSelectedSearch:"", agAddSearch:"", agAddProvider:"", agOnlyFree:true, agOnlyWithCred:true, notifications:[], settings:{}, about:null, probe:null, creds:{}, provSearch:"", notifSearch:"", filters:{q:"",provider:"",capability:"",status:"",local:"",active:""}};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 const ICONS = {
@@ -1550,6 +1556,10 @@ async function saveRetestInterval(){
 // ---------------- TABS
 const VALID_TABS = ["overview", "providers", "models", "antigravity", "editors", "notifications", "settings"];
 function resolveInitialTab(){
+  try{
+    const qtab=(new URLSearchParams(location.search).get("tab")||"").toLowerCase();
+    if(VALID_TABS.includes(qtab)) return qtab;
+  }catch(e){}
   const h=(location.hash||"").toLowerCase().replace(/^#/, "");
   const clean=h.startsWith("tab-") ? h.slice(4) : h;
   if(VALID_TABS.includes(clean)) return clean;
@@ -1567,12 +1577,8 @@ function showTab(name, updateHash){
     localStorage.setItem("apc_active_tab", name);
     sessionStorage.setItem("apc_active_tab", name);
   }catch(e){}
-  if(updateHash!==false){
-    try{
-      const targetHash="#tab-"+name;
-      if(location.hash!==targetHash) history.replaceState(null, "", targetHash);
-    }catch(e){}
-  }
+  // Mantem sempre a URL limpa (sem #tab-... e sem parametros de navegacao).
+  cleanLocationBar();
   if(name==="overview") refreshAll(renderOverview);
   else if(name==="providers") refreshAll(loadProviders);
   else if(name==="models") refreshAll(loadModels);
@@ -1697,16 +1703,19 @@ syncStickyOffsets();
 window.addEventListener("hashchange", ()=>{
   const h=(location.hash||"").toLowerCase().replace(/^#/, "");
   const clean=h.startsWith("tab-") ? h.slice(4) : h;
-  if(VALID_TABS.includes(clean)) showTab(clean, false);
+  if(VALID_TABS.includes(clean)) showTab(clean);
+  else cleanLocationBar();
 });
 // init
 (async function(){
+  const initialTab = resolveInitialTab();
+  cleanLocationBar();
   if(!LOCAL_HOST){
     if(!(await checkBackend())){ showOnboarding(); return; }
   }
   try{
     await refreshAll();
-    showTab(resolveInitialTab());
+    showTab(initialTab);
   }catch(e){}
   setInterval(async()=>{try{state.status=await api("GET","/api/status"); renderHeader();}catch(e){}}, 15000);
 })();

@@ -143,8 +143,8 @@ function Open-Ui {
     if ($fresh) { $script:Status = $fresh }
     $url = Get-UiUrl
     if ($Page) {
-        if ($url.Contains('#')) { $url = $url.Substring(0, $url.IndexOf('#')) }
-        $url = $url + '#tab-' + $Page
+        $sep = if ($url.Contains('?')) { '&' } else { '?' }
+        $url = $url + $sep + 'tab=' + [uri]::EscapeDataString($Page)
     }
     try { Start-Process $url } catch { }
 }
