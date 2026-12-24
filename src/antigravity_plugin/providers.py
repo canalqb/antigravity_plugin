@@ -1195,7 +1195,14 @@ def sync_all(origin: str = "sync") -> dict:
     results = []
     conn = db.connect()
     try:
-        provs = conn.execute("SELECT id, name FROM providers WHERE enabled=1 AND sync_enabled=1").fetchall()
+        provs = conn.execute(
+            """SELECT id, name FROM providers p
+               WHERE p.enabled=1 AND p.sync_enabled=1
+                 AND (LOWER(COALESCE(p.auth_type,'bearer'))='none'
+                      OR EXISTS (SELECT 1 FROM credentials c
+                                 WHERE c.provider_id=p.id AND c.enabled=1
+                                   AND COALESCE(c.secret,'')<>''))"""
+        ).fetchall()
     finally:
         conn.close()
     sync_origin = origin if origin == "agendada" else "sync_all"

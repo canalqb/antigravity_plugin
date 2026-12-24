@@ -638,37 +638,29 @@ class ModelSyncPreferenceTests(PluginTestBase):
         self.assertEqual(providers.get_model(m["id"])["tested"], 1)
         self.assertTrue(any("Modelo recuperado" in n["title"] for n in notifications.list_notifications()))
 
-    def test_models_without_active_token_are_unavailable_and_bulk_recheck(self):
+    def test_tokenless_providers_are_inactive_without_validation_tests(self):
         from antigravity_plugin import providers, proxy_manager, routing
-        # Dois fornecedores sem token: openrouter exige auth (401); llm7 funciona sem token (200)
+        # Fornecedores sem token ficam inativos e nao participam de testes de validacao.
         m_or = providers.create_custom_model("openrouter", {"external_model_id": "deepseek/r1:free"})
         m_llm7 = providers.create_custom_model("llm7", {"external_model_id": "gpt-free-open"})
-        # Antes da primeira checagem, ambos ainda estao 'available' (nao assume indisponivel sem checar)
         self.assertEqual(providers.get_model(m_or["id"])["availability_status"], "available")
         self.assertEqual(providers.get_model(m_llm7["id"])["availability_status"], "available")
 
-        # Primeira checagem ao ligar: openrouter devolve 401 -> indisponivel (sem_token); llm7 devolve 200 -> ativo!
-        def fake_http(method, url, headers=None, body=None, timeout=60.0):
-            if "openrouter.ai" in url:
-                err = providers.HttpError(401, '{"error":{"message":"No auth credentials found"}}')
-                err.payload = {"error": {"message": "No auth credentials found"}}
-                raise err
-            return 200, {"choices": [{"message": {"content": "ok-sem-token"}}]}, {}
-
-        with mock.patch.object(providers, "http_request", side_effect=fake_http):
+        with mock.patch.object(providers, "http_request") as mocked:
             chk = routing.check_tokenless_providers()
-        self.assertEqual(chk["checked_providers"], 2)
-        self.assertEqual(chk["tokenless_ok"], 1)
-        self.assertEqual(chk["marked_unavailable"], 1)
+        self.assertEqual(mocked.call_count, 0)
+        self.assertEqual(chk["checked_providers"], 0)
+        self.assertEqual(chk["tokenless_ok"], 0)
+        self.assertGreaterEqual(chk["marked_unavailable"], 2)
 
         or_after = providers.get_model(m_or["id"])
         llm7_after = providers.get_model(m_llm7["id"])
         self.assertEqual(or_after["availability_status"], "unavailable")
         self.assertEqual(or_after["unavailable_reason"], "sem_token")
-        self.assertEqual(llm7_after["availability_status"], "available")
-        self.assertEqual(llm7_after["tested"], 1)
+        self.assertEqual(llm7_after["availability_status"], "unavailable")
+        self.assertEqual(llm7_after["unavailable_reason"], "sem_token")
 
-        # Modelo que funcionou sem token e exportado no custom_models.json com apiKey="none"
+        # Modelos sem token nao sao exportados para o custom_models.json.
         addon = self.tmp / "addon"
         (addon / "scripts").mkdir(parents=True)
         (addon / "dist").mkdir(parents=True)
@@ -678,13 +670,13 @@ class ModelSyncPreferenceTests(PluginTestBase):
         w = proxy_manager.write_addon_models()
         self.assertTrue(w["ok"])
         exported = json.loads((self.data / "addon-data" / "custom_models.json").read_text(encoding="utf-8"))["models"]
-        self.assertEqual([e["externalModelName"] for e in exported], ["gpt-free-open"])
-        self.assertEqual(exported[0]["apiKey"], "none")
-        self.assertTrue(exported[0]["allowUnauthorized"])
+        self.assertEqual(exported, [])
 
         # Ao adicionar token ativo em openrouter, o modelo 'sem_token' volta a ficar available automaticamente
         c = providers.add_credential("openrouter", "or1", "sk-or-OK-1111")
         self.assertEqual(providers.get_model(m_or["id"])["availability_status"], "available")
+        # llm7 continua sem token e inativo
+        self.assertEqual(providers.get_model(m_llm7["id"])["availability_status"], "unavailable")
 
         # Revalidacao em lote de tokens com problema
         providers._update_credential_result(c["id"], providers.STATE_UNKNOWN, "410", "erro antigo")
@@ -695,7 +687,8 @@ class ModelSyncPreferenceTests(PluginTestBase):
         self.assertEqual(providers.get_credential_row(c["id"])["status"], providers.STATE_VALID)
 
     def test_notifications_dedupe_and_read(self):
-        from antigravity_plugin import notifications
+        from antigravity_plugin import notifications, providers
+        providers.add_credential("nvidia", "tok", "nvapi-1234")
         n1 = notifications.notify("Teste", "mensagem", provider_id="nvidia")
         n2 = notifications.notify("Teste", "mensagem", provider_id="nvidia")
         self.assertEqual(n1, n2)
@@ -820,8 +813,9 @@ class ModelSyncPreferenceTests(PluginTestBase):
         self.assertTrue(any("ainda não validado" in e["message_safe"] for e in item["events"]))
 
     def test_info_and_non_problem_notifications_are_not_auto_revalidated(self):
-        from antigravity_plugin import notifications
+        from antigravity_plugin import notifications, providers
 
+        providers.add_credential("nvidia", "tok", "nvapi-1234")
         info_id = notifications.notify("Porta de acesso alterada", "Porta alterada de 50999 para 51000.", severity="info")
         failover_id = notifications.notify("Failover de token em NVIDIA NIM", "Token anterior falhou; alternou automaticamente.",
                                            severity="info", provider_id="nvidia")
@@ -830,22 +824,110 @@ class ModelSyncPreferenceTests(PluginTestBase):
                 self.assertEqual(n["auto_revalidate"], 0)
                 self.assertIsNone(n["next_validation_at"])
 
-    def test_manual_revalidate_without_credentials_registers_guidance(self):
+    def test_manual_revalidate_without_credentials_is_inactive_and_has_no_subnotifications(self):
         from datetime import datetime, timezone
-        from antigravity_plugin import notifications
+        from antigravity_plugin import notifications, providers
 
-        nid = notifications.notify(
+        # Sem token ativo o fornecedor fica inativo para notificacoes.
+        self.assertIsNone(notifications.notify(
             "Falha de sincronizar fornecedor teste",
             "Fornecedor sem token ativo.",
             severity="warning", provider_id="nvidia", action_required=True,
+        ))
+
+        # Notificacao criada com token; se o token for removido, revalidacao fica inativa e sem eventos.
+        cred = providers.add_credential("nvidia", "token-teste", "nvapi-TESTE-1234")
+        nid = notifications.notify(
+            "Falha de inferencia: modelo teste",
+            "NVIDIA NIM: falha ao chamar modelo.",
+            severity="warning", provider_id="nvidia", action_required=True,
         )
+        self.assertIsNotNone(nid)
+        providers.update_credential(cred["id"], {"enabled": False})
         res = notifications.revalidate_notification(nid, origin="manual", now=datetime.now(timezone.utc))
         self.assertFalse(res["resolved"])
-        self.assertIn("não há token de acesso cadastrado", res["message"])
+        self.assertTrue(res.get("inactive"))
+        self.assertIn("sem token ativo", res["message"])
         item = next(n for n in notifications.list_notifications() if n["id"] == nid)
-        self.assertEqual(len(item["events"]), 2)
-        self.assertIn("Teste de validação de token iniciado", item["events"][0]["message_safe"])
-        self.assertIn("não há token", item["events"][1]["message_safe"])
+        self.assertEqual(item["events"], [])
+        self.assertEqual(item["auto_revalidate"], 0)
+        self.assertIsNone(item["next_validation_at"])
+
+    def test_notify_tokenless_provider_is_suppressed_and_token_removal_deactivates_revalidation(self):
+        from antigravity_plugin import notifications, providers
+
+        self.assertIsNone(notifications.notify(
+            "Falha ao sincronizar fornecedor sem token",
+            "NVIDIA NIM: unauthorized.",
+            severity="warning", provider_id="nvidia", action_required=True,
+        ))
+        cred = providers.add_credential("nvidia", "tok", "nvapi-1234")
+        nid = notifications.notify(
+            "Falha de inferencia: modelo teste",
+            "NVIDIA NIM: erro.",
+            severity="warning", provider_id="nvidia", action_required=True,
+        )
+        self.assertIsNotNone(nid)
+        item = next(n for n in notifications.list_notifications() if n["id"] == nid)
+        self.assertEqual(item["auto_revalidate"], 1)
+        providers.delete_credential(cred["id"])
+        # Ao listar/processar, a notificacao sem token ativo e desativada e nao entra em teste.
+        due = notifications.process_due_revalidations()
+        self.assertEqual(due["checked"], 0)
+        item = next(n for n in notifications.list_notifications() if n["id"] == nid)
+        self.assertEqual(item["auto_revalidate"], 0)
+        self.assertIsNone(item["next_validation_at"])
+
+    def test_sync_all_only_processes_providers_with_tokens(self):
+        from antigravity_plugin import providers
+
+        providers.add_credential("nvidia", "tok", "nvapi-1234")
+        called = []
+        def fake_sync(pid, origin="sync"):
+            called.append(pid)
+            return {"provider_id": pid, "provider_name": pid, "status": "ok", "added": 0, "updated": 0, "unavailable": 0, "error": None}
+        with mock.patch.object(providers, "sync_provider", side_effect=fake_sync):
+            providers.sync_all()
+        # Apenas fornecedores com token (e o Ollama local sem autenticacao) entram na sincronizacao automatica.
+        self.assertEqual(called, ["nvidia", "ollama"])
+
+
+class PresenceTests(PluginTestBase):
+    def test_install_id_is_random_hex_and_stable(self):
+        import re
+        from antigravity_plugin import presence
+        first = presence.install_id()
+        second = presence.install_id()
+        self.assertEqual(first, second)
+        self.assertRegex(first, r"^[0-9a-f]{32}$")
+
+    def test_heartbeat_sends_only_anonymous_id(self):
+        from antigravity_plugin import presence
+
+        captured = {}
+        class FakeResponse:
+            def read(self, n=-1):
+                return b'{"ok":true}'
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+
+        def fake_urlopen(req, timeout=0):
+            captured["url"] = req.full_url
+            captured["headers"] = {k.lower(): v for k, v in req.header_items()}
+            captured["method"] = req.get_method()
+            captured["body"] = req.data
+            return FakeResponse()
+
+        with mock.patch.object(presence.urllib.request, "urlopen", side_effect=fake_urlopen):
+            self.assertTrue(presence.send_heartbeat())
+        self.assertEqual(captured["method"], "POST")
+        self.assertTrue(captured["url"].endswith("/heartbeat"))
+        self.assertIn("AntigravityCanalQb-Presence", captured["headers"].get("user-agent", ""))
+        payload = json.loads(captured["body"].decode("utf-8"))
+        self.assertEqual(set(payload.keys()), {"id"})
+        self.assertEqual(payload["id"], presence.install_id())
 
 
 class AddonAndPortTests(PluginTestBase):

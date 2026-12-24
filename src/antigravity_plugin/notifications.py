@@ -59,8 +59,44 @@ def is_problem_notification(
     ))
 
 
+def _has_active_token_ctx(conn: sqlite3.Connection, provider_id: str | None = None,
+                          credential_id: str | None = None, model_id: str | None = None) -> bool:
+    """True somente quando o fornecedor/modelo referenciado possui token ativo cadastrado."""
+    pid = provider_id
+    if not pid and credential_id:
+        row = conn.execute(
+            "SELECT provider_id FROM credentials WHERE id=?", (credential_id,)
+        ).fetchone()
+        if row:
+            pid = row["provider_id"]
+    if not pid and model_id:
+        row = conn.execute(
+            "SELECT provider_id FROM models WHERE id=?", (model_id,)
+        ).fetchone()
+        if row:
+            pid = row["provider_id"]
+    if pid:
+        row = conn.execute(
+            """SELECT 1 FROM credentials c JOIN providers p ON p.id=c.provider_id
+               WHERE c.provider_id=? AND c.enabled=1 AND COALESCE(c.secret,'')<>''
+                 AND p.enabled=1 LIMIT 1""",
+            (pid,),
+        ).fetchone()
+        if row:
+            return True
+    if credential_id:
+        row = conn.execute(
+            """SELECT 1 FROM credentials c JOIN providers p ON p.id=c.provider_id
+               WHERE c.id=? AND c.enabled=1 AND COALESCE(c.secret,'')<>''
+                 AND p.enabled=1 LIMIT 1""",
+            (credential_id,),
+        ).fetchone()
+        return bool(row)
+    return False
+
+
 def _backfill_candidates(conn: sqlite3.Connection) -> None:
-    """Ativa a revalidação automática em notificações antigas ainda não resolvidas."""
+    """Ativa revalidação só para notificações ligadas a fornecedores/modelos com token."""
     changed = False
     rows = conn.execute(
         "SELECT * FROM notifications WHERE auto_revalidate=0 AND resolved_at IS NULL"
@@ -71,6 +107,10 @@ def _backfill_candidates(conn: sqlite3.Connection) -> None:
             r["credential_id"], r["model_id"], bool(r["action_required"]),
         ):
             continue
+        if not _has_active_token_ctx(
+            conn, r["provider_id"], r["credential_id"], r["model_id"]
+        ):
+            continue
         created = _parse_dt(r["created_at"]) or _now()
         next_at = _iso(created + timedelta(hours=REVALIDATE_INTERVAL_HOURS))
         conn.execute(
@@ -79,11 +119,27 @@ def _backfill_candidates(conn: sqlite3.Connection) -> None:
             (next_at, int(r["id"])),
         )
         changed = True
+    # Desativa notificações antigas que ficaram sem token ativo (token removido/desativado).
     rows = conn.execute(
-        """SELECT id, created_at FROM notifications
+        """SELECT id, provider_id, credential_id, model_id FROM notifications
+           WHERE auto_revalidate=1 AND resolved_at IS NULL"""
+    ).fetchall()
+    for r in rows:
+        if _has_active_token_ctx(conn, r["provider_id"], r["credential_id"], r["model_id"]):
+            continue
+        conn.execute(
+            """UPDATE notifications SET auto_revalidate=0, next_validation_at=NULL
+               WHERE id=?""",
+            (int(r["id"]),),
+        )
+        changed = True
+    rows = conn.execute(
+        """SELECT id, created_at, provider_id, credential_id, model_id FROM notifications
            WHERE auto_revalidate=1 AND resolved_at IS NULL AND next_validation_at IS NULL"""
     ).fetchall()
     for r in rows:
+        if not _has_active_token_ctx(conn, r["provider_id"], r["credential_id"], r["model_id"]):
+            continue
         created = _parse_dt(r["created_at"]) or _now()
         conn.execute(
             "UPDATE notifications SET next_validation_at=? WHERE id=?",
@@ -124,16 +180,22 @@ def notify(
     dedupe_minutes: int = 10,
 ) -> int | None:
     """Registra notificacao; evita enxurrada de eventos identicos recentes."""
-    candidate = is_problem_notification(
+    problem = is_problem_notification(
         title, message_safe, severity, provider_id, credential_id, model_id, action_required
     )
     now_dt = _now()
     now_iso = _iso(now_dt)
-    next_validation = (
-        _iso(now_dt + timedelta(hours=REVALIDATE_INTERVAL_HOURS)) if candidate else None
-    )
     conn = db.connect()
     try:
+        has_ref = bool(provider_id or credential_id or model_id)
+        token_ok = _has_active_token_ctx(conn, provider_id, credential_id, model_id)
+        # Fornecedores/modelos sem token ativo ficam inativos para notificações.
+        if has_ref and not token_ok:
+            return None
+        candidate = problem and token_ok
+        next_validation = (
+            _iso(now_dt + timedelta(hours=REVALIDATE_INTERVAL_HOURS)) if candidate else None
+        )
         if dedupe_minutes > 0:
             row = conn.execute(
                 """SELECT id, created_at FROM notifications
@@ -230,24 +292,48 @@ def mark_shown(notification_id: int) -> None:
 
 
 def _target_credentials(row: dict) -> list[str]:
-    """Descobre quais credenciais devem ser revalidadas para uma notificação."""
-    from . import providers
-    provider_id = row.get("provider_id")
-    credential_id = row.get("credential_id")
-    model_id = row.get("model_id")
-    if not provider_id and model_id:
-        model = providers.get_model(model_id)
-        if model:
-            provider_id = model.get("provider_id")
-    if credential_id:
-        return [credential_id]
-    if not provider_id:
-        return []
-    creds = [c for c in providers.list_credentials(provider_id) if c.get("enabled")]
+    """Descobre quais credenciais ativas (com token) devem ser revalidadas."""
+    conn = db.connect()
+    try:
+        provider_id = row.get("provider_id")
+        credential_id = row.get("credential_id")
+        model_id = row.get("model_id")
+        if not provider_id and credential_id:
+            r = conn.execute(
+                "SELECT provider_id FROM credentials WHERE id=?", (credential_id,)
+            ).fetchone()
+            if r:
+                provider_id = r["provider_id"]
+        if not provider_id and model_id:
+            r = conn.execute(
+                "SELECT provider_id FROM models WHERE id=?", (model_id,)
+            ).fetchone()
+            if r:
+                provider_id = r["provider_id"]
+        if credential_id:
+            r = conn.execute(
+                """SELECT c.id FROM credentials c JOIN providers p ON p.id=c.provider_id
+                   WHERE c.id=? AND c.enabled=1 AND COALESCE(c.secret,'')<>''
+                     AND p.enabled=1""",
+                (credential_id,),
+            ).fetchone()
+            return [credential_id] if r else []
+        if not provider_id:
+            return []
+        rows = conn.execute(
+            """SELECT c.id, c.status FROM credentials c JOIN providers p ON p.id=c.provider_id
+               WHERE c.provider_id=? AND c.enabled=1 AND COALESCE(c.secret,'')<>''
+                 AND p.enabled=1
+               ORDER BY c.priority ASC, c.created_at ASC""",
+            (provider_id,),
+        ).fetchall()
+        creds = [{"id": r["id"], "status": r["status"]} for r in rows]
+    finally:
+        conn.close()
     if not creds:
         return []
-    # Tenta primeiro as credenciais com estado de problema; depois as demais como contingência.
-    bad = [c for c in creds if (c.get("status") or "") not in (providers.STATE_VALID, "")]
+    valid = ("valid", "")
+    bad = [c for c in creds if (c.get("status") or "") not in valid]
     ordered = bad + [c for c in creds if c not in bad]
     return [c["id"] for c in ordered]
 
@@ -286,16 +372,32 @@ def revalidate_notification(notification_id: int, origin: str = "manual",
                 "notification_id": int(notification_id),
                 "message": "Esta notificação não está relacionada a token, modelo ou fornecedor."}
 
-    if not item.get("auto_revalidate"):
-        conn = db.connect()
-        try:
+    from . import providers
+    cred_ids = _target_credentials(item)
+    conn = db.connect()
+    try:
+        token_ok = _has_active_token_ctx(
+            conn, item.get("provider_id"), item.get("credential_id"), item.get("model_id")
+        )
+        if not token_ok or not cred_ids:
+            # Fornecedor sem token ativo: inativo para notificações e testes de validação.
+            conn.execute(
+                """UPDATE notifications SET auto_revalidate=0, next_validation_at=NULL
+                   WHERE id=?""",
+                (int(notification_id),),
+            )
+            conn.commit()
+            return {"ok": True, "found": True, "resolved": False, "inactive": True,
+                    "notification_id": int(notification_id),
+                    "message": "Fornecedor/modelo sem token ativo: notificação inativa para testes de validação."}
+        if not item.get("auto_revalidate"):
             conn.execute(
                 "UPDATE notifications SET auto_revalidate=1 WHERE id=?",
                 (int(notification_id),),
             )
             conn.commit()
-        finally:
-            conn.close()
+    finally:
+        conn.close()
 
     origem_txt = "automática" if origin == "auto" else "manual"
     _add_event(
@@ -303,28 +405,6 @@ def revalidate_notification(notification_id: int, origin: str = "manual",
         "Teste de validação de token iniciado (%s)." % origem_txt,
         now_iso,
     )
-
-    from . import providers
-    cred_ids = _target_credentials(item)
-    if not cred_ids:
-        next_iso = _iso(now_dt + timedelta(hours=REVALIDATE_INTERVAL_HOURS))
-        msg = ("Token ainda não validado: não há token de acesso cadastrado para este "
-               "fornecedor. Revalide ou adicione um token na aba Fornecedores. "
-               "Próxima tentativa automática em 1 hora.")
-        _add_event(int(notification_id), "warning", msg, now_iso)
-        conn = db.connect()
-        try:
-            conn.execute(
-                """UPDATE notifications SET last_validation_at=?, next_validation_at=?
-                   WHERE id=?""",
-                (now_iso, next_iso, int(notification_id)),
-            )
-            conn.commit()
-        finally:
-            conn.close()
-        return {"ok": False, "found": True, "resolved": False,
-                "notification_id": int(notification_id), "message": msg,
-                "next_validation_at": next_iso, "validation": None}
 
     last_res: dict | None = None
     validated_cred: str | None = None

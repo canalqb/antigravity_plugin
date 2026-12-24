@@ -17,6 +17,7 @@
 <meta property="og:description" content="Sua IA favorita no Google Antigravity">
 <meta property="og:url" content="https://antigravity.canalqb.com.br/">
 <meta property="og:image" content="https://antigravity.canalqb.com.br/assets/og-image.png">
+<meta property="og:image:url" content="https://antigravity.canalqb.com.br/assets/og-image.png">
 <meta property="og:image:secure_url" content="https://antigravity.canalqb.com.br/assets/og-image.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
@@ -28,7 +29,9 @@
 <meta name="twitter:title" content="Antigravity CanalQb">
 <meta name="twitter:description" content="Sua IA favorita no Google Antigravity">
 <meta name="twitter:image" content="https://antigravity.canalqb.com.br/assets/og-image.png">
+<meta name="twitter:image:src" content="https://antigravity.canalqb.com.br/assets/og-image.png">
 <meta name="twitter:image:alt" content="Logo do Antigravity CanalQb com o texto: Sua IA favorita no Google Antigravity">
+<link rel="image_src" href="https://antigravity.canalqb.com.br/assets/og-image.png">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Antigravity CanalQb","alternateName":"Antigravity plugin canalqb","description":"Sua IA favorita no Google Antigravity. Plugin local para gerenciar modelos de IA, tokens e failover no Google Antigravity IDE.","url":"https://antigravity.canalqb.com.br/","image":"https://antigravity.canalqb.com.br/assets/og-image.png","applicationCategory":"DeveloperApplication","operatingSystem":"Windows","inLanguage":"pt-BR","author":{"@type":"Organization","name":"CanalQb","url":"https://canalqb.com.br"},"keywords":"Antigravity CanalQb, Google Antigravity, Antigravity IDE, plugin Antigravity, IA, inteligência artificial, modelos de IA, proxy local, CanalQb"}
 </script>
@@ -54,7 +57,11 @@ nav.tabs button.active{background:var(--fundo);border-color:var(--borda);color:v
 main{padding:18px 20px 50px;max-width:1280px;margin:0 auto}
 section.tab{display:none}
 section.tab.active{display:block}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-bottom:16px;align-items:stretch}
+.grid .card{height:100%;min-height:132px;display:flex;flex-direction:column;justify-content:center}
+.grid .card .lbl{min-height:2.4em;display:flex;align-items:flex-end;line-height:1.15}
+.grid .card .num{line-height:1.15}
+.grid .card .small{line-height:1.3;margin-top:2px}
 .card{background:var(--card);border:1px solid var(--borda);border-radius:var(--radius);padding:14px 16px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
 .card .num{font-size:26px;font-weight:700;color:var(--verde-esc)}
 .card .lbl{font-size:12px;color:var(--texto2);text-transform:uppercase;letter-spacing:.3px}
@@ -285,6 +292,7 @@ function resolveApiBase(){
   return "http://127.0.0.1:50998";
 }
 let API_BASE = resolveApiBase();
+const PRESENCE_API = "https://antigravity-presence.qrodrigob.workers.dev/";
 const state = {status:null, providers:[], models:[], agModels:null, agSelectedSearch:"", agAddSearch:"", agAddProvider:"", agOnlyFree:true, agOnlyWithCred:true, notifications:[], settings:{}, about:null, probe:null, creds:{}, provSearch:"", notifSearch:"", filters:{q:"",provider:"",capability:"",status:"",local:"",active:""}};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 const ICONS = {
@@ -527,6 +535,7 @@ async function renderOverview(){
     <div class="card"><div class="lbl">Credenciais</div><div class="num">${c.credentials}</div></div>
     <div class="card"><div class="lbl">Modelos disponíveis</div><div class="num">${c.models_available}</div><div class="small">${c.models} cadastrados · ${c.models_active} ativos</div></div>
     <div class="card"><div class="lbl">Modelos locais</div><div class="num">${c.models_local}</div><div class="small">Ollama / offline</div></div>
+    <div class="card"><div class="lbl">Total de usuários ativos no momento</div><div class="num" id="ov-active-users">—</div><div class="small" id="ov-active-users-note">Carregando contagem...</div></div>
     <div class="card"><div class="lbl">Porta de acesso (systray)</div><div class="num">${s.port}</div><div class="small">${esc(bind)} · API local em ${s.web_port}</div></div>
   </div>
   <div class="card">
@@ -552,6 +561,28 @@ async function renderOverview(){
     <button class="btn sec" data-tip="Abrir aba Modelos no Antigravity" onclick="showTab('antigravity')">${ico("spark")} Modelos no Antigravity</button>
   </div>
   <div class="small" style="margin-top:10px">Complemento em <span class="mono">${esc(s.addon_path)}</span> · Dados em <span class="mono">${esc(s.data_dir)}</span> · ${s.addon_ready?"complemento pronto":"<span style='color:#d32f2f'>complemento não encontrado</span>"}</div>`;
+  loadActiveUsers();
+  if(!window.__presencePoll){
+    window.__presencePoll = setInterval(()=>{
+      if(document.getElementById("ov-active-users")) loadActiveUsers();
+    }, 30000);
+  }
+}
+async function loadActiveUsers(){
+  const num = document.getElementById("ov-active-users");
+  if(!num) return;
+  const note = document.getElementById("ov-active-users-note");
+  try{
+    const r = await fetch(PRESENCE_API, {cache:"no-store"});
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    const data = await r.json();
+    const total = Math.max(0, parseInt(data.active || 0, 10) || 0);
+    num.textContent = total.toLocaleString("pt-BR");
+    if(note) note.textContent = "Contagem anônima em tempo real";
+  }catch(e){
+    num.textContent = "—";
+    if(note) note.textContent = "Contagem indisponível agora";
+  }
 }
 async function svcAction(action){
   try{const r=await api("POST","/api/service",{action}); toast("Serviço: "+action+" — "+(r.ok?"ok":"verifique o log"), r.ok?"ok":"err"); await refreshAll(renderOverview);}catch(e){}

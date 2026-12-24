@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from . import db, notifications, paths, probe_support, providers, proxy_manager, routing, startup
+from . import db, notifications, paths, presence, probe_support, providers, proxy_manager, routing, startup
 
 UI_FILE = Path(__file__).resolve().parent / "ui.html"
 
@@ -718,6 +718,13 @@ def serve_forever(port: int | None = None) -> None:
         daemon=True,
     )
     worker.start()
+    presence_worker = threading.Thread(
+        target=presence.presence_loop,
+        args=(stop_event, presence.HEARTBEAT_INTERVAL_SECONDS),
+        name="presence-heartbeat-worker",
+        daemon=True,
+    )
+    presence_worker.start()
     try:
         httpd.serve_forever()
     finally:

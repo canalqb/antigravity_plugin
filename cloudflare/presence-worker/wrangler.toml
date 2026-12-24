@@ -1,0 +1,9 @@
+name = "antigravity-presence"
+main = "src/index.js"
+compatibility_date = "2026-12-19"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "antigravity-presence"
+database_id = "19e99638-c8b5-4e07-afab-b49045e57ce1"

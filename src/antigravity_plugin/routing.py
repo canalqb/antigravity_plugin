@@ -469,109 +469,46 @@ def test_model(model_id: str) -> dict:
 
 
 def check_tokenless_providers(timeout: float = 10.0) -> dict:
-    """Primeira checagem ao ligar para fornecedores sem token ativo.
+    """Fornecedores sem token ficam inativos; nao executa testes de validacao neles.
 
-    Modelos/fornecedores que respondem 200 sem token permanecem ativos e disponiveis.
-    Fornecedores que exigem autenticacao (401/403/sem URL) tem seus modelos nao testados
-    marcados automaticamente como indisponiveis (test_status='sem_token') ate receberem token.
+    Modelos de fornecedores sem credencial ativa (exceto auth_type='none', como o Ollama local)
+    sao marcados como indisponiveis/sem_token sem chamada de rede. Apenas fornecedores/modelos
+    com token cadastrado participam de testes de validacao.
     """
-    from concurrent.futures import ThreadPoolExecutor
-
     conn = db.connect()
     try:
         active_cred_provs = {
             r["provider_id"]
-            for r in conn.execute("SELECT DISTINCT provider_id FROM credentials WHERE enabled=1").fetchall()
-        }
-        provs = [
-            db.row_to_dict(r)
             for r in conn.execute(
-                "SELECT * FROM providers WHERE enabled=1 AND LOWER(COALESCE(auth_type, 'bearer')) != 'none'"
+                "SELECT DISTINCT provider_id FROM credentials WHERE enabled=1 AND COALESCE(secret,'')<>''"
             ).fetchall()
-        ]
-        targets: list[tuple[dict, dict]] = []
-        for p in provs:
-            if p["id"] in active_cred_provs:
-                continue
-            rows = conn.execute(
-                """SELECT id, provider_id, external_model_id, display_name, pricing_metadata,
-                          availability_status, tested, test_status
-                   FROM models
-                   WHERE provider_id=? AND enabled=1 AND availability_status='available' AND tested=0
-                   ORDER BY display_name COLLATE NOCASE""",
-                (p["id"],),
-            ).fetchall()
-            if not rows:
-                continue
-            # Escolhe 1 modelo representativo compativel com chat (preferindo modelos free)
-            cand = None
-            for r in rows:
-                d = db.row_to_dict(r)
-                if providers.chat_incompatibility_reason(d):
-                    continue
-                if providers.is_free_model(d):
-                    cand = d
-                    break
-                if cand is None:
-                    cand = d
-            if cand is not None:
-                targets.append((p, cand))
+        }
+        rows = conn.execute(
+            """SELECT id FROM providers
+               WHERE enabled=1 AND LOWER(COALESCE(auth_type,'bearer')) != 'none'"""
+        ).fetchall()
+        tokenless_ids = [r["id"] for r in rows if r["id"] not in active_cred_provs]
+        ts = db.now_iso()
+        marked_unavailable = 0
+        if tokenless_ids:
+            placeholders = ",".join("?" for _ in tokenless_ids)
+            cur = conn.execute(
+                """UPDATE models SET availability_status='unavailable', test_status=?,
+                          last_verified_at=?, updated_at=?
+                   WHERE provider_id IN (%s) AND enabled=1 AND tested=0
+                     AND availability_status='available'""" % placeholders,
+                [providers.STATE_NO_TOKEN, ts, ts, *tokenless_ids],
+            )
+            marked_unavailable = cur.rowcount
+            conn.commit()
     finally:
         conn.close()
-
-    if not targets:
-        return {"ok": True, "checked_providers": 0, "tokenless_ok": 0, "marked_unavailable": 0}
-
-    def _probe_one(pair: tuple[dict, dict]) -> tuple[str, str, bool, str]:
-        prov, sample = pair
-        base = (prov.get("base_url") or "").strip()
-        if not base or not base.startswith(("http://", "https://")):
-            return prov["id"], sample["id"], False, providers.STATE_NO_TOKEN
-        model_full = providers.get_model(sample["id"])
-        if not model_full:
-            return prov["id"], sample["id"], False, providers.STATE_NO_TOKEN
-        # Ajusta timeout curto apenas para esta sonda inicial
-        cfg = dict(model_full.get("config") or {})
-        cfg["timeout"] = int(max(5.0, float(timeout)) * 1000)
-        model_full["config"] = cfg
-        res = _try_model_once(model_full, [{"role": "user", "content": "ping"}], max_tokens=8)
-        return prov["id"], sample["id"], bool(res.get("ok")), str(res.get("status") or "")
-
-    tokenless_ok = 0
-    marked_unavailable = 0
-    ts = db.now_iso()
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        outcomes = list(pool.map(_probe_one, targets))
-
-    conn = db.connect()
-    try:
-        for pid, sample_id, ok, st in outcomes:
-            if ok:
-                tokenless_ok += 1
-                conn.execute(
-                    "UPDATE models SET tested=1, test_status='ok', availability_status='available', last_verified_at=?, updated_at=? WHERE id=?",
-                    (ts, ts, sample_id),
-                )
-            elif st in (
-                providers.STATE_NO_TOKEN, providers.STATE_INVALID_TOKEN,
-                providers.STATE_EXPIRED, providers.STATE_MODEL_NO_ACCESS,
-                providers.STATE_QUOTA, providers.STATE_NO_CREDITS,
-            ):
-                cur = conn.execute(
-                    """UPDATE models SET availability_status='unavailable', test_status=?, last_verified_at=?, updated_at=?
-                       WHERE provider_id=? AND tested=0 AND availability_status='available'""",
-                    (providers.STATE_NO_TOKEN, ts, ts, pid),
-                )
-                marked_unavailable += cur.rowcount
-        conn.commit()
-    finally:
-        conn.close()
-
     return {
         "ok": True,
-        "checked_providers": len(targets),
-        "tokenless_ok": tokenless_ok,
+        "checked_providers": 0,
+        "tokenless_ok": 0,
         "marked_unavailable": marked_unavailable,
+        "skipped_tokenless": len(tokenless_ids),
     }
 
 
