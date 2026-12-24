@@ -16,5 +16,6 @@ small.meta{color:var(--texto2)}
 a{color:var(--verde-esc)}
 footer.foot{margin-top:26px;padding-top:14px;border-top:1px solid var(--borda);font-size:13px;color:var(--texto2);display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 footer.foot a{color:var(--verde-esc);text-decoration:none;font-weight:600}
+.foot-cafe{flex-basis:100%;font-size:12px;line-height:1.5;margin-top:2px}
 .foot-links{display:flex;gap:14px;flex-wrap:wrap}
 @media(max-width:640px){article{padding:18px 16px}h1{font-size:21px}}

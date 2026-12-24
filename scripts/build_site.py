@@ -49,10 +49,13 @@ def _load_public_config() -> dict:
 def main() -> int:
     src_ui = ROOT / "src" / "antigravity_plugin" / "ui.html"
     icon = ROOT / "assets" / "tray.ico"
+    og_image = ROOT / "assets" / "og-image.png"
     if not src_ui.exists():
         raise SystemExit("ui.html nao encontrado: %s" % src_ui)
     if not icon.exists():
         raise SystemExit("assets/tray.ico nao encontrado")
+    if not og_image.exists():
+        raise SystemExit("assets/og-image.png nao encontrado")
     (SITE / "assets").mkdir(parents=True, exist_ok=True)
     ui = src_ui.read_text(encoding="utf-8")
     inject = ('<script src="google-config.js"></script>\n'
@@ -77,6 +80,7 @@ def main() -> int:
 
     (SITE / "index.html").write_text(ui, encoding="utf-8")
     shutil.copyfile(icon, SITE / "assets" / "tray.ico")
+    shutil.copyfile(og_image, SITE / "assets" / "og-image.png")
     vf = ROOT / "VERSION"
     if vf.exists():
         shutil.copyfile(vf, SITE / "VERSION")
@@ -117,7 +121,7 @@ def main() -> int:
         "  Cache-Control: public, max-age=86400\n",
         encoding="utf-8",
     )
-    print("site/ gerado: index.html, google-config.js, google-integration.js, assets/tray.ico, robots.txt, sitemap.xml%s" % (" , ads.txt" if ads_line else ""))
+    print("site/ gerado: index.html, google-config.js, google-integration.js, assets/tray.ico, assets/og-image.png, robots.txt, sitemap.xml%s" % (" , ads.txt" if ads_line else ""))
     return 0
 
 
