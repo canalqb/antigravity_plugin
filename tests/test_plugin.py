@@ -118,7 +118,7 @@ class ProviderCredentialTests(PluginTestBase):
         self.assertEqual(state, providers.STATE_MODEL_UNAVAILABLE)
         self.assertIn("indispon", msg.lower())
         state, msg = providers.classify_error(400, '{"error":{"message":"The requested model \'x/y\' is not supported by any provider you have enabled.","code":"model_not_supported"}}')
-        self.assertEqual(state, providers.STATE_MODEL_UNAVAILABLE)
+        self.assertEqual(state, providers.STATE_MODEL_NOT_SUPPORTED)
         self.assertIn("suportado", msg.lower())
         state, msg = providers.classify_error(403, '{"error":{"message":"Management key does not have permission for this request","code":403}}')
         self.assertEqual(state, providers.STATE_MODEL_NO_ACCESS)
@@ -637,6 +637,38 @@ class ModelSyncPreferenceTests(PluginTestBase):
         self.assertEqual(providers.get_model(m["id"])["availability_status"], "available")
         self.assertEqual(providers.get_model(m["id"])["tested"], 1)
         self.assertTrue(any("Modelo recuperado" in n["title"] for n in notifications.list_notifications()))
+
+    def test_model_not_supported_is_permanent_and_not_auto_retested(self):
+        from antigravity_plugin import db, providers, routing
+        providers.add_credential("huggingface", "hf", "hf_TESTE-1234")
+        m = providers.create_custom_model("huggingface", {
+            "external_model_id": "deepseek-ai/DeepSeek-R1",
+            "display_name": "deepseek-ai/DeepSeek-R1",
+        })
+        body = ('{"error":{"message":"The requested model \'deepseek-ai/DeepSeek-R1\' is not supported '
+                'by any provider you have enabled.","code":"model_not_supported"}}')
+        err = providers.HttpError(400, body)
+        err.payload = {"error": {"message": "The requested model 'deepseek-ai/DeepSeek-R1' is not supported by any provider you have enabled.", "code": "model_not_supported"}}
+        with mock.patch.object(providers, "http_request", side_effect=err):
+            res = routing.test_model(m["id"])
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["status"], providers.STATE_MODEL_NOT_SUPPORTED)
+        self.assertFalse(res.get("auto_retest_scheduled", False))
+        saved = providers.get_model(m["id"])
+        self.assertEqual(saved["availability_status"], "unavailable")
+        self.assertEqual(saved["test_status"], providers.STATE_MODEL_NOT_SUPPORTED)
+        # Re-teste automatico ignora falha permanente de modelo nao suportado.
+        old_ts = "2026-01-01T00:00:00+00:00"
+        conn = db.connect()
+        try:
+            conn.execute("UPDATE models SET last_verified_at=? WHERE id=?", (old_ts, m["id"]))
+            conn.commit()
+        finally:
+            conn.close()
+        with mock.patch.object(providers, "http_request") as mocked:
+            rt = routing.retest_unavailable_models(min_interval_minutes=1, force=False)
+        self.assertEqual(rt["checked"], 0)
+        self.assertEqual(mocked.call_count, 0)
 
     def test_tokenless_providers_are_inactive_without_validation_tests(self):
         from antigravity_plugin import providers, proxy_manager, routing

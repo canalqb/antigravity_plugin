@@ -37,6 +37,7 @@
 </script>
 <link rel="icon" href="assets/tray.ico" type="image/x-icon">
 <link rel="shortcut icon" href="assets/tray.ico" type="image/x-icon">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <style>
 /* @CanalQb - Exclusive Design License 2026 */
 :root{--verde:#28a745;--verde-esc:#1f8a37;--erro:#d32f2f;--aviso:#ffc107;--info:#2196f3;--texto:#333;--texto2:#555;--borda:#e2e6ea;--fundo:#f4f7f5;--card:#fff;--radius:10px}
@@ -82,6 +83,9 @@ button.btn.ico{padding:5px 7px;min-width:28px;min-height:28px;border-radius:6px}
 button.btn:disabled{opacity:.5;cursor:not-allowed}
 a.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;text-decoration:none}
 .svg-ico{width:14px;height:14px;display:inline-block;flex-shrink:0;vertical-align:middle}
+.btn .fas,.btn .fa-solid{font-size:12px;line-height:1}
+.ag-arrow-btn .fas{font-size:13px}
+button.btn.ico{padding:5px 7px;min-width:28px;min-height:28px;border-radius:6px}
 #ui-tip{position:fixed;z-index:350;pointer-events:none;background:#1c2520;color:#fff;font-size:12px;font-weight:500;padding:5px 9px;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.24);white-space:nowrap;opacity:0;transform:translateY(3px);transition:opacity .12s ease,transform .12s ease}
 #ui-tip.show{opacity:1;transform:translateY(0)}
 input,select,textarea{font-family:inherit;font-size:13px;padding:7px 9px;border:1px solid var(--borda);border-radius:7px;background:#fff;color:var(--texto);max-width:100%}
@@ -297,29 +301,31 @@ function cleanLocationBar(){
 const state = {status:null, providers:[], models:[], agModels:null, agSelectedSearch:"", agAddSearch:"", agAddProvider:"", agOnlyFree:true, agOnlyWithCred:true, notifications:[], settings:{}, about:null, probe:null, creds:{}, provSearch:"", notifSearch:"", filters:{q:"",provider:"",capability:"",status:"",local:"",active:""}};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 const ICONS = {
-  plus:'<path d="M12 5v14M5 12h14"/>',
-  arrowRight:'<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>',
-  arrowLeft:'<path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/>',
-  edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
-  trash:'<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>',
-  key:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3"/><path d="M18 5l2.5 2.5"/>',
-  refresh:'<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>',
-  check:'<path d="M20 6L9 17l-5-5"/>',
-  play:'<polygon points="6 4 20 12 6 20 6 4"/>',
-  stop:'<rect x="6" y="6" width="12" height="12" rx="1"/>',
-  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
-  info:'<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
-  power:'<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/>',
-  link:'<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/>',
-  save:'<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/>',
-  reset:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
-  spark:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/>',
-  broom:'<path d="M3 21l6-6"/><path d="M14.5 5.5l4 4"/><path d="M11 9l4 4-4.5 4.5-4-4Z"/><path d="M16 4l4 4-1.5 1.5-4-4Z"/>',
-  shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M9 12l2 2 4-4"/>',
+  plus:'fa-plus',
+  arrowRight:'fa-arrow-right',
+  arrowLeft:'fa-arrow-left',
+  edit:'fa-pen',
+  trash:'fa-trash',
+  key:'fa-key',
+  refresh:'fa-rotate',
+  check:'fa-check',
+  play:'fa-play',
+  stop:'fa-stop',
+  eye:'fa-eye',
+  info:'fa-circle-info',
+  power:'fa-power-off',
+  link:'fa-arrow-up-right-from-square',
+  save:'fa-floppy-disk',
+  reset:'fa-rotate-left',
+  spark:'fa-wand-magic-sparkles',
+  broom:'fa-broom',
+  shield:'fa-shield-halved',
+  cube:'fa-cube',
+  copy:'fa-copy',
 };
 function ico(name){
-  const p=ICONS[name]||"";
-  return '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+  const cls=ICONS[name]||"fa-circle-info";
+  return '<i class="fas '+cls+'" aria-hidden="true"></i>';
 }
 (function setupTooltips(){
   let activeEl=null;
@@ -546,20 +552,20 @@ async function renderOverview(){
       <div class="small">O Antigravity IDE instalado neste PC conecta na porta configurada na systray (<span class="mono">${esc(proxyEndpoint)}</span>); os tokens ficam protegidos localmente (DPAPI) e nunca vão para a internet. A interface web vem de <span class="mono">${esc(siteUrl)}</span> e conversa com a API local em <span class="mono">${esc(apiEndpoint)}</span>.</div>
       <div class="small">Última sincronização: ${fmtDate(s.last_sync)}</div></div>
       <div class="row">
-        <button class="btn sec" data-tip="Iniciar serviço do proxy local" onclick="svcAction('start')">${ico("play")} Iniciar</button>
-        <button class="btn sec" data-tip="Parar serviço do proxy local" onclick="svcAction('stop')">${ico("stop")} Parar</button>
-        <button class="btn" data-tip="Reiniciar serviço do proxy local" onclick="svcAction('restart')">${ico("refresh")} Reiniciar</button>
+        <button class="btn sec ico" data-tip="Iniciar serviço do proxy local" aria-label="Iniciar serviço do proxy local" onclick="svcAction('start')">${ico("play")}</button>
+        <button class="btn sec ico" data-tip="Parar serviço do proxy local" aria-label="Parar serviço do proxy local" onclick="svcAction('stop')">${ico("stop")}</button>
+        <button class="btn ico" data-tip="Reiniciar serviço do proxy local" aria-label="Reiniciar serviço do proxy local" onclick="svcAction('restart')">${ico("refresh")}</button>
       </div>
     </div>
   </div>
   <h2 class="sec">Ações rápidas</h2>
   <div class="hint"><strong>Como adicionar um modelo customizado:</strong> escolha um fornecedor na aba <em>Fornecedores</em> (ou cadastre um novo em <em>+ Novo fornecedor Custom</em>), clique em <strong>Adicionar token</strong> e valide a chave; depois vá em <a href="#" onclick="showTab('models');return false;">Modelos</a> &rarr; <strong>+ Adicionar modelo customizado</strong>, informe o identificador exato do modelo (ex.: <span class="mono">meu-modelo-v1</span>), nome, contexto e saída. O modelo entra na lista e no proxy local na hora.</div>
   <div class="row">
-    <button class="btn" data-tip="Sincronizar catálogos de todos os fornecedores ativos" onclick="syncAllNow()">${ico("refresh")} Atualizar catálogos agora</button>
-    <button class="btn" data-tip="Cadastrar um novo modelo manualmente" onclick="openAddModelModal()">${ico("plus")} Adicionar modelo customizado</button>
-    <button class="btn sec" data-tip="Abrir aba Fornecedores e tokens" onclick="showTab('providers')">${ico("key")} Gerenciar fornecedores e tokens</button>
-    <button class="btn sec" data-tip="Abrir aba Modelos para pesquisar" onclick="showTab('models')">${ico("eye")} Pesquisar modelos</button>
-    <button class="btn sec" data-tip="Abrir aba Modelos no Antigravity" onclick="showTab('antigravity')">${ico("spark")} Modelos no Antigravity</button>
+    <button class="btn ico" data-tip="Sincronizar catálogos de todos os fornecedores ativos" aria-label="Atualizar catálogos agora" onclick="syncAllNow()">${ico("refresh")}</button>
+    <button class="btn ico" data-tip="Cadastrar um novo modelo manualmente" aria-label="Adicionar modelo customizado" onclick="openAddModelModal()">${ico("plus")}</button>
+    <button class="btn sec ico" data-tip="Abrir aba Fornecedores e tokens" aria-label="Gerenciar fornecedores e tokens" onclick="showTab('providers')">${ico("key")}</button>
+    <button class="btn sec ico" data-tip="Abrir aba Modelos para pesquisar" aria-label="Pesquisar modelos" onclick="showTab('models')">${ico("eye")}</button>
+    <button class="btn sec ico" data-tip="Abrir aba Modelos no Antigravity" aria-label="Abrir Modelos no Antigravity" onclick="showTab('antigravity')">${ico("spark")}</button>
   </div>
   <div class="small" style="margin-top:10px">Complemento em <span class="mono">${esc(s.addon_path)}</span> · Dados em <span class="mono">${esc(s.data_dir)}</span> · ${s.addon_ready?"complemento pronto":"<span style='color:#d32f2f'>complemento não encontrado</span>"}</div>`;
   loadActiveUsers();
@@ -632,9 +638,9 @@ function renderProviders(){
         </div>
         <div class="small">Última validação: ${fmtDate(c.last_validated_at)} ${c.last_error_message_safe?("· "+esc(c.last_error_message_safe)):""}</div>
         <div class="row" style="margin-top:6px">
-          <button class="btn sm sec" data-tip="Validar este token no fornecedor" aria-label="Validar token" onclick="validateCred('${esc(c.id)}','${esc(p.id)}')">${ico("shield")} Validar</button>
-          <button class="btn sm sec" data-tip="${c.enabled?"Desativar este token":"Ativar este token"}" aria-label="${c.enabled?"Desativar token":"Ativar token"}" onclick="toggleCred('${esc(c.id)}', ${c.enabled?0:1}, '${esc(p.id)}')">${ico("power")} ${c.enabled?"Desativar":"Ativar"}</button>
-          <button class="btn sm sec" data-tip="Substituir este token por um novo" aria-label="Trocar token" onclick="replaceCred('${esc(c.id)}','${esc(p.id)}')">${ico("key")} Trocar</button>
+          <button class="btn sm sec ico" data-tip="Validar este token no fornecedor" aria-label="Validar token" onclick="validateCred('${esc(c.id)}','${esc(p.id)}')">${ico("shield")}</button>
+          <button class="btn sm sec ico" data-tip="${c.enabled?"Desativar este token":"Ativar este token"}" aria-label="${c.enabled?"Desativar token":"Ativar token"}" onclick="toggleCred('${esc(c.id)}', ${c.enabled?0:1}, '${esc(p.id)}')">${ico("power")}</button>
+          <button class="btn sm sec ico" data-tip="Substituir este token por um novo" aria-label="Trocar token" onclick="replaceCred('${esc(c.id)}','${esc(p.id)}')">${ico("key")}</button>
           <button class="btn sm danger ico" data-tip="Excluir este token" aria-label="Excluir token" onclick="deleteCred('${esc(c.id)}','${esc(p.id)}')">${ico("trash")}</button>
         </div>
       </div>`).join("") : '<div class="small" style="margin-top:8px">Nenhum token cadastrado. Adicione um token para liberar os modelos deste fornecedor.</div>';
@@ -656,10 +662,10 @@ function renderProviders(){
       </div>
       ${p.notes?('<div class="small" style="margin-top:4px">'+esc(p.notes)+'</div>'):""}
       <div class="row" style="margin-top:10px">
-        <button class="btn sm" data-tip="Adicionar novo token de API neste fornecedor" onclick="openCredModal('${esc(p.id)}')">${ico("plus")} Token</button>
-        ${p.token_url?`<a class="btn sm sec" data-tip="Abrir site do fornecedor para gerar/obter o token" href="${esc(p.token_url)}" target="_blank" rel="noopener noreferrer">${ico("link")} Obter token</a>`:""}
-        <button class="btn sm sec" data-tip="Sincronizar catálogo de modelos deste fornecedor" onclick="syncProvider('${esc(p.id)}')">${ico("refresh")} Atualizar</button>
-        <button class="btn sm sec" data-tip="Adicionar um modelo customizado neste fornecedor" onclick="openCustomModelModal('${esc(p.id)}')">${ico("plus")} Modelo</button>
+        <button class="btn sm ico" data-tip="Adicionar novo token de API neste fornecedor" aria-label="Adicionar token" onclick="openCredModal('${esc(p.id)}')">${ico("plus")}</button>
+        ${p.token_url?`<a class="btn sm sec ico" data-tip="Abrir site do fornecedor para gerar/obter o token" aria-label="Obter token" href="${esc(p.token_url)}" target="_blank" rel="noopener noreferrer">${ico("link")}</a>`:""}
+        <button class="btn sm sec ico" data-tip="Sincronizar catálogo de modelos deste fornecedor" aria-label="Atualizar catálogo de modelos" onclick="syncProvider('${esc(p.id)}')">${ico("refresh")}</button>
+        <button class="btn sm sec ico" data-tip="Adicionar um modelo customizado neste fornecedor" aria-label="Adicionar modelo customizado neste fornecedor" onclick="openCustomModelModal('${esc(p.id)}')">${ico("cube")}</button>
         <button class="btn sm sec ico" data-tip="Editar configurações do fornecedor" aria-label="Editar fornecedor" onclick="openProviderEditModal('${esc(p.id)}')">${ico("edit")}</button>
         ${p.builtin?"":`<button class="btn sm danger ico" data-tip="Excluir fornecedor Custom" aria-label="Excluir fornecedor" onclick="deleteProvider('${esc(p.id)}')">${ico("trash")}</button>`}
       </div>
@@ -683,7 +689,7 @@ function renderProviders(){
         <span>Tokens com problema para corrigir (${problemCreds.length})</span>
         <div class="row" style="gap:8px">
           <span class="small">exibe 4 linhas por vez · role para ver todos</span>
-          <button class="btn sm sec" data-tip="Checar novamente todos os tokens com problema" onclick="validateAllProblemCreds()">${ico("refresh")} Checar todos</button>
+          <button class="btn sm sec ico" data-tip="Checar novamente todos os tokens com problema" aria-label="Checar todos os tokens com problema" onclick="validateAllProblemCreds()">${ico("refresh")}</button>
         </div>
       </div>
       <div class="cred-issues-list">${problemCreds.map(({prov, cred})=>`
@@ -710,7 +716,7 @@ function renderProviders(){
   el.innerHTML = `
     <div class="row between" style="margin-bottom:12px">
       <h2 class="sec" style="margin:0">Fornecedores e credenciais</h2>
-      <button class="btn" data-tip="Cadastrar um novo fornecedor personalizado" onclick="openProviderModal()">${ico("plus")} Novo fornecedor Custom</button>
+      <button class="btn ico" data-tip="Cadastrar um novo fornecedor personalizado" aria-label="Novo fornecedor Custom" onclick="openProviderModal()">${ico("plus")}</button>
     </div>
     <div class="hint">Todos os fornecedores conhecidos já estão cadastrados. Clique em <strong>Adicionar token</strong> para liberar os modelos de cada um; para endpoints que dependem de configuração (ex.: Cloudflare com ACCOUNT_ID, Portkey, LiteLLM), use <strong>Editar fornecedor</strong>. As listas exibem até 5 itens por vez e rolam; use a pesquisa para filtrar qualquer palavra de qualquer coluna.</div>
     ${issuesBox}
@@ -862,9 +868,19 @@ async function validateAllProblemCreds(){
 async function toggleCred(cid, enabled, pid){try{await api("PATCH","/api/credentials/"+encodeURIComponent(cid),{enabled:!!enabled}); await loadProviders(true);}catch(e){}}
 async function replaceCred(cid, pid){
   const p=state.providers.find(x=>x.id===pid);
+  let credential=(state.creds&&state.creds[pid]?state.creds[pid]:[]).find(c=>String(c.id)===String(cid));
+  if(!credential){
+    try{
+      const list=await api("GET","/api/providers/"+encodeURIComponent(pid)+"/credentials");
+      credential=(list||[]).find(c=>String(c.id)===String(cid));
+    }catch(e){}
+  }
+  const oldMask=credential&&credential.secret_mask?credential.secret_mask:"";
+  const oldLabel=credential&&credential.label?(" ("+credential.label+")"):"";
+  const oldTokenInfo=oldMask?(" Token atual sendo corrigido: "+oldMask+oldLabel+"."):"";
   const tok=await uiPrompt({
-    title:"Trocar token"+(p?(" — "+p.name):""),
-    message:"Cole abaixo a nova chave de API para substituir o token atual.",
+    title:"Trocar token"+(p?(" - "+p.name):""),
+    message:"Cole abaixo a nova chave de API para substituir o token atual."+oldTokenInfo,
     label:"Novo token / API key",
     placeholder:"cole o novo token aqui",
     inputType:"password",
@@ -959,8 +975,8 @@ function renderModels(){
     <div class="row between" style="margin-bottom:8px">
       <h2 class="sec" style="margin:0">Pesquisa e filtros de modelos</h2>
       <div class="row">
-        <button class="btn sec" data-tip="Executar re-teste imediato nos modelos indisponíveis" onclick="retestUnavailableNow()">${ico("refresh")} Re-testar indisponíveis agora</button>
-        <button class="btn" data-tip="Cadastrar um novo modelo customizado" onclick="openAddModelModal()">${ico("plus")} Adicionar modelo customizado</button>
+        <button class="btn sec ico" data-tip="Executar re-teste imediato nos modelos indisponíveis" aria-label="Re-testar indisponíveis agora" onclick="retestUnavailableNow()">${ico("refresh")}</button>
+        <button class="btn ico" data-tip="Cadastrar um novo modelo customizado" aria-label="Adicionar modelo customizado" onclick="openAddModelModal()">${ico("plus")}</button>
       </div>
     </div>
     <div class="hint"><strong>Como adicionar um modelo customizado:</strong> clique em <strong>+ Adicionar modelo customizado</strong>, escolha o fornecedor (já cadastrado na aba Fornecedores), informe o identificador exato do modelo e salve. Modelos marcados como <em>indisponíveis</em> entram automaticamente no <strong>re-teste automático a cada 1 hora</strong> (ajustável em Configurações) e voltam a ficar disponíveis assim que se recuperarem.</div>
@@ -1056,9 +1072,9 @@ async function openModelEdit(id){
       </div>
       <div class="actions">
         <button class="btn sec" data-tip="Fechar sem salvar" onclick="closeModal()">Fechar</button>
-        <button class="btn warn" data-tip="Restaurar configurações padrão deste modelo" onclick="resetModelConfig('${esc(m.id)}')">${ico("reset")} Restaurar padrão</button>
-        <button class="btn sec" data-tip="Testar inferência deste modelo agora" onclick="testModel('${esc(m.id)}')">${ico("play")} Testar agora</button>
-        <button class="btn" data-tip="Salvar alterações e aplicar ao plugin" onclick="saveModelEdit('${esc(m.id)}')">${ico("save")} Salvar</button>
+        <button class="btn warn ico" data-tip="Restaurar configurações padrão deste modelo" aria-label="Restaurar padrão" onclick="resetModelConfig('${esc(m.id)}')">${ico("reset")}</button>
+        <button class="btn sec ico" data-tip="Testar inferência deste modelo agora" aria-label="Testar agora" onclick="testModel('${esc(m.id)}')">${ico("play")}</button>
+        <button class="btn ico" data-tip="Salvar alterações e aplicar ao plugin" aria-label="Salvar alterações do modelo" onclick="saveModelEdit('${esc(m.id)}')">${ico("save")}</button>
       </div>`;
     document.getElementById("modal-bg").classList.add("open");
   }catch(e){}
@@ -1125,7 +1141,7 @@ function renderAntigravityModels(){
     <div class="hint warn"><strong>Arraste os modelos da lista da esquerda para a lista da direita</strong> para inserir no Antigravity automaticamente (ou use a seta verde para adicionar e a seta vermelha para remover). As alterações são gravadas na hora em <span class="mono">custom_models.json</span>. Feche o Antigravity IDE antes de alterar para evitar conflitos.</div>
     <div class="ag-dnd-wrap">
       <section class="ag-pane ag-dropzone" id="ag-drop-left" aria-label="Modelos disponíveis" ondragenter="event.preventDefault()" ondragover="agDragOver(event)" ondragleave="agDragLeave(event)" ondrop="agDropLeft(event)">
-        <h2>Modelos disponíveis (<span id="ag-add-count">${available.length}</span>)</h2>
+        <h2 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Modelos disponíveis (<span id="ag-add-count">${available.length}</span>) <button class="btn sm sec ico" data-tip="Atualizar lista de modelos disponíveis" aria-label="Atualizar lista de modelos disponíveis" onclick="refreshAvailableModels()">${ico("refresh")}</button></h2>
         <div class="toolbar" style="margin-bottom:8px;flex-wrap:wrap">
           <input id="ag-add-search" class="searchbox" placeholder="Pesquisar modelo (nome, id, fornecedor...)" value="${esc(state.agAddSearch)}" oninput="state.agAddSearch=this.value; filterAgAvailable()">
           <select id="ag-add-prov" onchange="state.agAddProvider=this.value; filterAgAvailable()"><option value="">Todos os fornecedores</option>${provOpts}</select>
@@ -1219,6 +1235,14 @@ function filterAgAvailable(){
   const info=document.getElementById("ag-add-info");
   if(info) info.textContent=items.length?(vis+" de "+items.length+" disponível(is)"):"";
 }
+async function refreshAvailableModels(){
+  try{
+    await loadAntigravityModels();
+    toast("Lista de modelos disponíveis atualizada","ok");
+  }catch(e){
+    toast("Não foi possível atualizar a lista de modelos disponíveis","err");
+  }
+}
 async function agAddModel(id){
   try{
     const r=await api("POST","/api/antigravity-models/add",{model_ids:[id]});
@@ -1295,7 +1319,7 @@ function renderEditors(){
   const wbHtml=wb.detected?`
     <h2 class="sec">Modelos no WorkBuddyAI</h2>
     <div class="hint">Configure os modelos abaixo para o WorkBuddyAI. As alterações são gravadas automaticamente em <span class="mono">${esc(wb.config_path||"")}</span> (com backup).</div>
-    <div class="card" style="margin-bottom:10px"><div class="small">Endpoint OpenAI compatível: <span class="mono">${esc(gw)}</span> <button class="btn sm sec" onclick="copyText('${esc(gw)}',this)">Copiar endpoint</button></div></div>
+    <div class="card" style="margin-bottom:10px"><div class="small">Endpoint OpenAI compatível: <span class="mono">${esc(gw)}</span> <button class="btn sm sec ico" data-tip="Copiar endpoint OpenAI compatível" aria-label="Copiar endpoint" onclick="copyText('${esc(gw)}',this)">${ico("copy")}</button></div></div>
     <div class="ag-dnd-wrap">
       <section class="ag-pane"><h2>No WorkBuddyAI (<span>${sel.length}</span>)</h2>
         <div class="ag-list">${sel.map(m=>`<div class="ag-item"><button class="btn sm danger ico ag-arrow-btn" data-tip="Remover do WorkBuddyAI" aria-label="Remover do WorkBuddyAI" onclick="wbRemoveModel('${esc(m.id)}')">${ico("arrowLeft")}</button><div class="ag-item-main"><strong>${esc(m.display_name)}</strong><div class="small mono">${esc(m.external_model_id)}</div><div class="small">${esc(m.provider_name)}</div></div></div>`).join("")||'<div class="ag-empty">Nenhum modelo configurado no WorkBuddyAI ainda.</div>'}</div>
@@ -1306,7 +1330,7 @@ function renderEditors(){
     </div>`:`<div class="hint warn">WorkBuddyAI não detectado neste computador.</div>`;
   const appsHtml=apps.length?`
     <h2 class="sec">Editores VSCode-style detectados (${apps.length})</h2>
-    <div class="card"><div class="small" style="margin-bottom:8px">Use o endpoint local OpenAI compatível nos editores/plugins de IA que aceitam provedor customizado: <span class="mono">${esc(gw)}</span> <button class="btn sm sec" onclick="copyText('${esc(gw)}',this)">Copiar endpoint</button></div>
+    <div class="card"><div class="small" style="margin-bottom:8px">Use o endpoint local OpenAI compatível nos editores/plugins de IA que aceitam provedor customizado: <span class="mono">${esc(gw)}</span> <button class="btn sm sec ico" data-tip="Copiar endpoint OpenAI compatível" aria-label="Copiar endpoint" onclick="copyText('${esc(gw)}',this)">${ico("copy")}</button></div>
       <div class="table-scroll"><table class="tbl"><thead><tr><th>Editor</th><th>Executável</th><th>Status</th></tr></thead><tbody>${apps.map(a=>`<tr><td><strong>${esc(a.name)}</strong></td><td class="small mono">${esc(a.exe)}</td><td>${a.supported?'<span class="tag v">configuração automática</span>':'<span class="tag w">use endpoint /v1</span>'}</td></tr>`).join("")}</tbody></table></div></div>`:"";
   el.innerHTML=wbHtml+appsHtml+`<div class="small" style="margin-top:10px">Modelos disponíveis no gateway: <span class="mono">${esc(gw)}/models</span>. A lista de editores cobre os top 100 estilos VSCode; só são exibidos os que existem neste computador.</div>`;
 }
@@ -1345,9 +1369,9 @@ function renderNotifications(){
     <div class="m">${esc(n.message_safe)}</div>
     ${tip}
     ${eventsHtml}
-    <div class="row" style="gap:5px">${n.action_required?'<span class="tag w">ação necessária</span>':''}${resolved?'<span class="tag v">token validado</span>':''}${n.read?'<span class="tag">lida</span>':'<span class="tag b">não lida</span>'}${canReval?`<button class="btn sm sec" data-tip="Testar novamente a validação do token de acesso agora" onclick="revalidateNotif(${n.id})">${ico("refresh")} Revalidar token</button>`:""}${n.read?"":`<button class="btn sm sec ico" data-tip="Marcar notificação como lida" aria-label="Marcar como lida" onclick="markNotifRead(${n.id})">${ico("check")}</button>`}<button class="btn sm sec ico" data-tip="Explicar o que significa e o que fazer" aria-label="Explicar notificação" onclick="explainNotif(${n.id})">${ico("info")}</button><button class="btn sm danger ico" data-tip="Excluir esta notificação" aria-label="Excluir notificação" onclick="deleteNotif(${n.id})">${ico("trash")}</button></div>
+    <div class="row" style="gap:5px">${n.action_required?'<span class="tag w">ação necessária</span>':''}${resolved?'<span class="tag v">token validado</span>':''}${n.read?'<span class="tag">lida</span>':'<span class="tag b">não lida</span>'}${canReval?`<button class="btn sm sec ico" data-tip="Testar novamente a validação do token de acesso agora" aria-label="Revalidar token de acesso" onclick="revalidateNotif(${n.id})">${ico("refresh")}</button>`:""}${n.read?"":`<button class="btn sm sec ico" data-tip="Marcar notificação como lida" aria-label="Marcar como lida" onclick="markNotifRead(${n.id})">${ico("check")}</button>`}<button class="btn sm sec ico" data-tip="Explicar o que significa e o que fazer" aria-label="Explicar notificação" onclick="explainNotif(${n.id})">${ico("info")}</button><button class="btn sm danger ico" data-tip="Excluir esta notificação" aria-label="Excluir notificação" onclick="deleteNotif(${n.id})">${ico("trash")}</button></div>
   </div>`;}).join("");
-  el.innerHTML=`<div class="row between" style="margin-bottom:10px"><h2 class="sec" style="margin:0">Central de notificações</h2><div class="row"><button class="btn sec" data-tip="Remover notificações já lidas com mais de 24 horas" onclick="purgeOldReadNotifs()">${ico("broom")} Limpar lidas (+24h)</button><button class="btn sec" data-tip="Marcar todas as notificações como lidas" onclick="markAllRead()">${ico("check")} Marcar todas como lidas</button><button class="btn danger" data-tip="Excluir permanentemente todas as notificações" onclick="clearAllNotifs()">${ico("trash")} Excluir todas</button></div></div>
+  el.innerHTML=`<div class="row between" style="margin-bottom:10px"><h2 class="sec" style="margin:0">Central de notificações</h2><div class="row"><button class="btn sec ico" data-tip="Remover notificações já lidas com mais de 24 horas" aria-label="Limpar notificações lidas com mais de 24 horas" onclick="purgeOldReadNotifs()">${ico("broom")}</button><button class="btn sec ico" data-tip="Marcar todas as notificações como lidas" aria-label="Marcar todas como lidas" onclick="markAllRead()">${ico("check")}</button><button class="btn danger ico" data-tip="Excluir permanentemente todas as notificações" aria-label="Excluir todas as notificações" onclick="clearAllNotifs()">${ico("trash")}</button></div></div>
     <div class="toolbar"><input id="notif-search" class="searchbox" placeholder="Filtrar notificações (título, mensagem, gravidade, data...)" value="${esc(state.notifSearch)}" oninput="state.notifSearch=this.value; filterNotifications()"><span class="small" id="notif-count"></span></div>
     <div class="list-scroll" id="notif-list">${items||'<div class="small">Nenhuma notificação.</div>'}</div>`;
   filterNotifications();
@@ -1504,7 +1528,7 @@ function renderSettings(){
       <div class="small">Padrão 50999. Aceita inteiros de 1024 a 65535, exceto portas reservadas (Ollama 11434) e a porta da UI. A porta é testada antes de salvar; em caso de falha o plugin reverte para a anterior.</div>
       <div class="row" style="margin-top:8px">
         <label class="f">Porta<input id="st-port" type="number" min="1024" max="65535" value="${esc(s.port||50999)}"></label>
-        <button class="btn" data-tip="Testar e aplicar nova porta de acesso do proxy" onclick="savePort()">${ico("save")} Alterar porta</button>
+        <button class="btn ico" data-tip="Testar e aplicar nova porta de acesso do proxy" aria-label="Alterar porta de acesso" onclick="savePort()">${ico("save")}</button>
         <span class="small">Serviço: ${esc((s.service||{}).status||"—")}</span>
       </div>
     </div>
@@ -1513,14 +1537,14 @@ function renderSettings(){
       <div class="row">
         <label class="check"><input id="st-startup" type="checkbox" ${s.start_with_windows?"checked":""} onchange="saveStartup(this.checked)"> Iniciar com o Windows (systray minimizado)</label>
         <label class="f">Intervalo de sincronização (min)<input id="st-sync" type="number" min="15" value="${esc(st.sync_interval||360)}"></label>
-        <button class="btn sec" data-tip="Salvar intervalo de sincronização automática" onclick="saveSyncInterval()">${ico("save")} Salvar intervalo</button>
+        <button class="btn sec ico" data-tip="Salvar intervalo de sincronização automática" aria-label="Salvar intervalo de sincronização" onclick="saveSyncInterval()">${ico("save")}</button>
         <label class="f">Re-teste de indisponíveis (min)<input id="st-retest" type="number" min="5" max="1440" value="${esc(st.unavailable_retest_interval_min||60)}"></label>
-        <button class="btn sec" data-tip="Salvar intervalo de re-teste automático de modelos indisponíveis" onclick="saveRetestInterval()">${ico("save")} Salvar re-teste</button>
+        <button class="btn sec ico" data-tip="Salvar intervalo de re-teste automático de modelos indisponíveis" aria-label="Salvar intervalo de re-teste" onclick="saveRetestInterval()">${ico("save")}</button>
       </div>
       <div class="row" style="margin-top:8px">
-        <button class="btn sec" data-tip="Iniciar serviço do proxy local" onclick="svcAction('start')">${ico("play")} Iniciar serviço</button>
-        <button class="btn sec" data-tip="Parar serviço do proxy local" onclick="svcAction('stop')">${ico("stop")} Parar serviço</button>
-        <button class="btn sec" data-tip="Reiniciar serviço do proxy local" onclick="svcAction('restart')">${ico("refresh")} Reiniciar serviço</button>
+        <button class="btn sec ico" data-tip="Iniciar serviço do proxy local" aria-label="Iniciar serviço do proxy local" onclick="svcAction('start')">${ico("play")}</button>
+        <button class="btn sec ico" data-tip="Parar serviço do proxy local" aria-label="Parar serviço do proxy local" onclick="svcAction('stop')">${ico("stop")}</button>
+        <button class="btn sec ico" data-tip="Reiniciar serviço do proxy local" aria-label="Reiniciar serviço do proxy local" onclick="svcAction('restart')">${ico("refresh")}</button>
       </div>
     </div>
     <div class="card" style="margin-top:12px">
@@ -1588,7 +1612,7 @@ function copyText(txt, btn){
   try{
     if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(txt); }
     else { const ta=document.createElement("textarea"); ta.value=txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
-    if(btn){ const old=btn.textContent; btn.textContent="Copiado!"; setTimeout(()=>{btn.textContent=old;},1500); }
+    if(btn){ const old=btn.innerHTML; btn.textContent="Copiado!"; setTimeout(()=>{btn.innerHTML=old;},1500); }
   }catch(e){ toast("Não foi possível copiar; selecione o texto manualmente.","err"); }
 }
 async function checkBackend(){

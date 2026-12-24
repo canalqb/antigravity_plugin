@@ -261,6 +261,7 @@ def _try_model_once(model: dict, messages: list[dict], max_tokens: int = 32,
     last = {"ok": False, "status": "unknown_error", "message": "Falha desconhecida"}
     no_poison_states = {
         providers.STATE_MODEL_UNAVAILABLE,
+        providers.STATE_MODEL_NOT_SUPPORTED,
         providers.STATE_UNSUPPORTED_API,
         providers.STATE_CONFIG_ERROR,
         providers.STATE_NETWORK,
@@ -362,7 +363,8 @@ def _try_model_once(model: dict, messages: list[dict], max_tokens: int = 32,
                 "attempts": attempts_log}
         # 400/422, modelo indisponivel/manutencao e falha de rede nao se resolvem trocando token -> interrompe
         if state in (providers.STATE_CONFIG_ERROR, providers.STATE_MODEL_UNAVAILABLE,
-                     providers.STATE_UNSUPPORTED_API, providers.STATE_NETWORK):
+                     providers.STATE_MODEL_NOT_SUPPORTED, providers.STATE_UNSUPPORTED_API,
+                     providers.STATE_NETWORK):
             break
     if not last.get("ok") and len(attempts_log) > 1:
         last["message"] = "[%d token(s) testados] %s" % (len(attempts_log), last.get("message") or "")
@@ -409,7 +411,10 @@ def invoke(model_id: str, messages: list[dict] | None = None, max_tokens: int = 
                 alt["primary_failure"] = {"status": result.get("status"), "message": result.get("message")}
                 return alt
     # registra alerta quando todos falharam
-    if result.get("status") == "model_unavailable":
+    if result.get("status") == providers.STATE_MODEL_NOT_SUPPORTED:
+        hint = ("Modelo nao suportado pelos provedores habilitados neste fornecedor; "
+                "escolha outro modelo ou habilite o provedor no painel do fornecedor.")
+    elif result.get("status") == "model_unavailable":
         hint = "Modelo indisponivel ou em manutencao no fornecedor; tente outro modelo ou aguarde."
     elif result.get("status") in (providers.STATE_QUOTA, providers.STATE_NO_CREDITS, providers.STATE_BUDGET):
         hint = "Saldo ou cota insuficiente na conta do fornecedor para este modelo."
@@ -456,7 +461,9 @@ def test_model(model_id: str) -> dict:
         conn.commit()
     finally:
         conn.close()
-    if availability == "unavailable" and status not in (providers.STATE_UNSUPPORTED_API, providers.STATE_NO_TOKEN):
+    if availability == "unavailable" and status not in (
+        providers.STATE_UNSUPPORTED_API, providers.STATE_MODEL_NOT_SUPPORTED, providers.STATE_NO_TOKEN
+    ):
         try:
             interval_min = max(1, int(db.get_setting("unavailable_retest_interval_min", "60") or "60"))
         except ValueError:
@@ -545,9 +552,9 @@ def retest_unavailable_models(
                WHERE m.availability_status = 'unavailable'
                  AND m.enabled = 1
                  AND p.enabled = 1
-                 AND COALESCE(m.test_status, '') != ?
+                 AND COALESCE(m.test_status, '') NOT IN (?, ?)
                ORDER BY COALESCE(m.last_verified_at, '') ASC""",
-            (providers.STATE_UNSUPPORTED_API,),
+            (providers.STATE_UNSUPPORTED_API, providers.STATE_MODEL_NOT_SUPPORTED),
         ).fetchall()
         cred_provs = {
             r["provider_id"]

@@ -26,6 +26,7 @@ STATE_QUOTA = "quota_reached"
 STATE_RATE_LIMITED = "rate_limited"
 STATE_BUDGET = "budget_limit"
 STATE_MODEL_UNAVAILABLE = "model_unavailable"
+STATE_MODEL_NOT_SUPPORTED = "model_not_supported"
 STATE_MODEL_NO_ACCESS = "model_no_access"
 STATE_UNSUPPORTED_API = "unsupported_api"
 STATE_CONFIG_ERROR = "configuration_error"
@@ -37,7 +38,7 @@ STATE_NO_TOKEN = "sem_token"
 
 ACTION_STATES = {STATE_INVALID_TOKEN, STATE_EXPIRED, STATE_NO_CREDITS, STATE_QUOTA, STATE_BUDGET}
 # Falhas proprias do modelo/endpoint (justificam marcar modelo como indisponivel).
-MODEL_FAILURE_STATES = {STATE_MODEL_UNAVAILABLE, STATE_UNSUPPORTED_API, STATE_MODEL_NO_ACCESS, STATE_NO_TOKEN}
+MODEL_FAILURE_STATES = {STATE_MODEL_UNAVAILABLE, STATE_MODEL_NOT_SUPPORTED, STATE_UNSUPPORTED_API, STATE_MODEL_NO_ACCESS, STATE_NO_TOKEN}
 # Falhas de credencial/rede/config que nao devem trancar modelos permanentemente apos troca de token.
 RECOVERABLE_MODEL_TEST_STATES = {
     STATE_INVALID_TOKEN, STATE_EXPIRED, STATE_NO_CREDITS, STATE_QUOTA, STATE_BUDGET,
@@ -222,7 +223,7 @@ def classify_error(status: int | None, body_text: str = "") -> tuple[str, str]:
             return STATE_QUOTA, "Cota/credito insuficiente (HTTP 400)"
         if ("not supported by any provider" in low or "model_not_supported" in low or
                 "is not supported by any provider you have enabled" in low):
-            return STATE_MODEL_UNAVAILABLE, "Modelo nao suportado pelos provedores habilitados no fornecedor"
+            return STATE_MODEL_NOT_SUPPORTED, "Modelo nao suportado pelos provedores habilitados no fornecedor"
         degraded_words = ("degraded", "function cannot be invoked", "model is not available",
                           "temporarily unavailable", "temporarily not available")
         if any(w in low for w in degraded_words):
