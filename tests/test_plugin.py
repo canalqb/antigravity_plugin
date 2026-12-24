@@ -120,6 +120,10 @@ class ProviderCredentialTests(PluginTestBase):
         state, msg = providers.classify_error(400, '{"error":{"message":"The requested model \'x/y\' is not supported by any provider you have enabled.","code":"model_not_supported"}}')
         self.assertEqual(state, providers.STATE_MODEL_NOT_SUPPORTED)
         self.assertIn("suportado", msg.lower())
+        state, msg = providers.classify_error(403, '{"error":{"message":"To use free AI Gateway credit, add a credit card in the Vercel dashboard at https://vercel.com/x/~/ai-gateway?modal=add-credit-card.","code":403}}')
+        self.assertEqual(state, providers.STATE_ACCOUNT_SETUP)
+        self.assertIn("vercel", msg.lower())
+        self.assertIn("cartao", msg.lower())
         state, msg = providers.classify_error(403, '{"error":{"message":"Management key does not have permission for this request","code":403}}')
         self.assertEqual(state, providers.STATE_MODEL_NO_ACCESS)
         self.assertIn("management key", msg.lower())
@@ -637,6 +641,27 @@ class ModelSyncPreferenceTests(PluginTestBase):
         self.assertEqual(providers.get_model(m["id"])["availability_status"], "available")
         self.assertEqual(providers.get_model(m["id"])["tested"], 1)
         self.assertTrue(any("Modelo recuperado" in n["title"] for n in notifications.list_notifications()))
+
+    def test_audio_speech_model_is_not_chat_compatible(self):
+        from antigravity_plugin import providers, routing
+        providers.add_credential("vercel", "v1", "vck_TESTE-1234")
+        m = providers.create_custom_model("vercel", {
+            "external_model_id": "fish-audio/s3-pro-free",
+            "display_name": "S3 Pro Free",
+            "capabilities": ["audio", "text"],
+            "pricing_metadata": {"input": "0", "speech_input_character_cost": "0"},
+        })
+        found = next(x for x in providers.list_models({"provider": "vercel"}) if x["id"] == m["id"])
+        self.assertFalse(found["chat_compatible"])
+        self.assertIn("audio", providers.chat_incompatibility_reason(found).lower())
+        with mock.patch.object(providers, "http_request") as mocked:
+            res = routing.test_model(m["id"])
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["status"], providers.STATE_UNSUPPORTED_API)
+        self.assertEqual(mocked.call_count, 0)
+        saved = providers.get_model(m["id"])
+        self.assertEqual(saved["availability_status"], "unavailable")
+        self.assertEqual(saved["test_status"], providers.STATE_UNSUPPORTED_API)
 
     def test_model_not_supported_is_permanent_and_not_auto_retested(self):
         from antigravity_plugin import db, providers, routing

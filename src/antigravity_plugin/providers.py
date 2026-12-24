@@ -35,8 +35,9 @@ STATE_TIMEOUT = "timeout"
 STATE_UNKNOWN = "unknown_error"
 
 STATE_NO_TOKEN = "sem_token"
+STATE_ACCOUNT_SETUP = "account_setup_required"
 
-ACTION_STATES = {STATE_INVALID_TOKEN, STATE_EXPIRED, STATE_NO_CREDITS, STATE_QUOTA, STATE_BUDGET}
+ACTION_STATES = {STATE_INVALID_TOKEN, STATE_EXPIRED, STATE_NO_CREDITS, STATE_QUOTA, STATE_BUDGET, STATE_ACCOUNT_SETUP}
 # Falhas proprias do modelo/endpoint (justificam marcar modelo como indisponivel).
 MODEL_FAILURE_STATES = {STATE_MODEL_UNAVAILABLE, STATE_MODEL_NOT_SUPPORTED, STATE_UNSUPPORTED_API, STATE_MODEL_NO_ACCESS, STATE_NO_TOKEN}
 # Falhas de credencial/rede/config que nao devem trancar modelos permanentemente apos troca de token.
@@ -173,6 +174,20 @@ def chat_incompatibility_reason(model: dict) -> str:
     if any(h in ext for h in NON_CHAT_MODEL_HINTS):
         return ("Este modelo e um detector de video da NVIDIA (API gRPC/NVCF, entrada MP4), "
                 "nao um modelo de chat; nao funciona via chat/completions neste proxy.")
+    pricing = model.get("pricing_metadata") or {}
+    if isinstance(pricing, str):
+        pricing = db.json_load(pricing, {})
+    if isinstance(pricing, dict) and (
+        "speech_input_character_cost" in pricing
+        or "transcription_duration_cost_per_second" in pricing
+    ):
+        return ("Este modelo e de audio/voz (geracao de fala ou transcricao), nao de chat; "
+                "use a API de audio do fornecedor.")
+    if any(h in ext for h in (
+        "fish-audio/", "whisper", "transcribe-", "tts-", "/tts", "speech-", "text-to-speech",
+    )):
+        return ("Este modelo e de audio/voz (geracao de fala ou transcricao), nao de chat; "
+                "use a API de audio do fornecedor.")
     return ""
 
 
@@ -237,6 +252,10 @@ def classify_error(status: int | None, body_text: str = "") -> tuple[str, str]:
         if "management key" in low:
             return STATE_MODEL_NO_ACCESS, ("Management key do OpenRouter nao serve para inferencia; "
                                            "crie uma API key comum em openrouter.ai/settings/keys")
+        if ("to use free ai gateway credit" in low
+                or ("add a credit card" in low and ("ai-gateway" in low or "vercel" in low))):
+            return STATE_ACCOUNT_SETUP, ("Cartao necessario no Vercel AI Gateway para liberar o credito "
+                                         "gratuito (inclui modelos free); adicione um cartao no painel da Vercel")
         if any(w in low for w in quota_words):
             return STATE_QUOTA, "Cota/credito insuficiente (HTTP 403)"
         return STATE_MODEL_NO_ACCESS, "Acesso negado ao modelo/recurso (HTTP 403)"
@@ -1707,15 +1726,18 @@ def list_antigravity_models_state() -> dict:
             in_file_count += 1
         if not curated:
             effective_in_ag = bool(
-                m["in_antigravity_file"] or (
-                    prov_enabled and has_cred and has_url and m["provider_id"] != "ollama"
-                    and m.get("enabled") and m.get("availability_status") != "unavailable"
-                    and m.get("chat_compatible")
+                m.get("chat_compatible") and (
+                    m["in_antigravity_file"] or (
+                        prov_enabled and has_cred and has_url and m["provider_id"] != "ollama"
+                        and m.get("enabled") and m.get("availability_status") != "unavailable"
+                    )
                 )
             )
             m["effective_in_antigravity"] = effective_in_ag
         else:
-            m["effective_in_antigravity"] = bool(m.get("show_in_antigravity") or m["in_antigravity_file"])
+            m["effective_in_antigravity"] = bool(
+                m.get("chat_compatible") and (m.get("show_in_antigravity") or m["in_antigravity_file"])
+            )
         if m["effective_in_antigravity"]:
             selected_count += 1
             if (prov_enabled and has_cred and has_url

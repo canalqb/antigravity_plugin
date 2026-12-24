@@ -479,7 +479,7 @@ function statusTag(m){
   return '<span class="tag w">'+esc(st||"—")+'</span>';
 }
 function statusCred(st){
-  const ok=["valid"].includes(st), bad=["invalid_token","expired_or_revoked","no_credits","quota_reached","budget_limit"].includes(st), w=["rate_limited","network_error","timeout","model_no_access","unknown_error","model_unavailable"].includes(st);
+  const ok=["valid"].includes(st), bad=["invalid_token","expired_or_revoked","no_credits","quota_reached","budget_limit","account_setup_required"].includes(st), w=["rate_limited","network_error","timeout","model_no_access","unknown_error","model_unavailable"].includes(st);
   const cls=ok?"v":bad?"e":w?"w":"";
   return '<span class="tag '+cls+'">'+esc(st||"untested")+'</span>';
 }
@@ -1437,7 +1437,11 @@ function buildNotifExplanation(n){
   let action="Nenhuma ação urgente é obrigatória. Se o aviso persistir, verifique as abas Fornecedores ou Modelos.";
   let targetTab="";
   let targetLabel="";
-  if(/quota|insufficient|balance|saldo|cota|credit|402|403/.test(blob) && !/management key/.test(blob)){
+  if(/account_setup_required|cart[aã]o|credit card|free ai gateway credit/.test(blob)){
+    cause="O Vercel AI Gateway exige um cartão cadastrado na conta para liberar o crédito gratuito, inclusive em modelos free. A mensagem original vem do próprio Vercel (HTTP 403).";
+    action="Adicione um cartão no painel do Vercel AI Gateway pelo link da mensagem original e valide o token novamente. Para áudio/voz, use a API de áudio do fornecedor; modelos como fish-audio/s3-pro-free não são de chat.";
+    targetTab="providers"; targetLabel="Ir para Fornecedores";
+  } else if(/quota|insufficient|balance|saldo|cota|credit|402|403/.test(blob) && !/management key/.test(blob)){
     cause="O fornecedor recusou a requisição porque a conta ou o token atingiu o limite de cota/crédito (ou saldo $0.00) para este modelo.";
     action="Adicione um segundo token na aba Fornecedores (o sistema alterna automaticamente por prioridade), escolha um modelo gratuito ou recarregue créditos no fornecedor.";
     targetTab="providers"; targetLabel="Ir para Fornecedores";
