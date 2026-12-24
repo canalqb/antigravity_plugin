@@ -142,6 +142,10 @@ a.btn{display:inline-block;text-decoration:none}
 .list-scroll{max-height:520px;overflow-y:auto;padding-right:4px}
 .providers-wrap{max-height:1150px;overflow-y:auto;padding-right:4px}
 .cred-list{max-height:430px;overflow-y:auto;margin-top:8px;padding-right:4px}
+      .cred-list.collapsed{display:none}
+      .cred-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding:8px 10px;border:1px solid var(--borda);border-radius:8px;background:#f7f9f8;cursor:pointer;user-select:none;font-size:13px;font-weight:600}
+      .cred-toggle:hover{background:#eef5f0;border-color:#b9d8c4}
+      .cred-toggle .cred-chevron{font-size:12px;color:#555}
 .hint{background:#e9f7ee;border-left:4px solid var(--verde);padding:10px 12px;border-radius:8px;color:var(--texto2);font-size:13px;margin-bottom:12px;line-height:1.55}
 .hint.warn{background:#fff8e1;border-left-color:var(--aviso);color:#6b5300}
 .cred-issues{background:#fff;border:1px solid var(--borda);border-left:4px solid var(--erro);border-radius:8px;margin-bottom:12px;overflow:hidden}
@@ -554,7 +558,13 @@ function renderProviders(){
           <button class="btn sm danger ico" data-tip="Excluir este token" aria-label="Excluir token" onclick="deleteCred('${esc(c.id)}','${esc(p.id)}')">${ico("trash")}</button>
         </div>
       </div>`).join("") : '<div class="small" style="margin-top:8px">Nenhum token cadastrado. Adicione um token para liberar os modelos deste fornecedor.</div>';
-    return `<div class="card provider-card" data-search="${esc(sText)}">
+    const isOpen=state.openProviderCreds===p.id;
+    const credToggle=`
+      <div class="cred-toggle" role="button" tabindex="0" aria-expanded="${isOpen}" data-tip="Clique para ${isOpen?"ocultar":"exibir"} os tokens deste fornecedor" onclick="toggleProviderCreds('${esc(p.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleProviderCreds('${esc(p.id)}')}">
+        <span>${ico("key")} Tokens (${p.credential_count}) — ${isOpen?"ocultar":"exibir"} lista de tokens</span>
+        <span class="cred-chevron">${isOpen?"▴":"▾"}</span>
+      </div>`;
+    return `<div class="card provider-card" data-provider-id="${esc(p.id)}" data-search="${esc(sText)}">
       <div class="prov-head">
         <div><h3>${esc(p.name)} <span class="tag b">${esc(p.provider_type)}</span></h3>
           <div class="small mono">${esc(p.base_url||"— (configure em Editar fornecedor)")}</div>
@@ -573,7 +583,8 @@ function renderProviders(){
         <button class="btn sm sec ico" data-tip="Editar configurações do fornecedor" aria-label="Editar fornecedor" onclick="openProviderEditModal('${esc(p.id)}')">${ico("edit")}</button>
         ${p.builtin?"":`<button class="btn sm danger ico" data-tip="Excluir fornecedor Custom" aria-label="Excluir fornecedor" onclick="deleteProvider('${esc(p.id)}')">${ico("trash")}</button>`}
       </div>
-      <div class="cred-list">${credHtml}</div>
+      ${p.credential_count>0?credToggle:""}
+      <div class="cred-list${isOpen?"":" collapsed"}">${credHtml}</div>
     </div>`;
   }).join("");
   const okStates=new Set(["valid","untested",""]);
@@ -635,6 +646,10 @@ function focusProviderSearch(name){
   const wrap=document.querySelector(".providers-wrap");
   if(wrap) wrap.scrollTop=0;
 }
+function toggleProviderCreds(pid){
+  state.openProviderCreds = (state.openProviderCreds === pid) ? null : pid;
+  renderProviders();
+}
 function filterProviders(){
   const q=state.provSearch||"";
   const cards=document.querySelectorAll("#prov-list .provider-card");
@@ -644,10 +659,15 @@ function filterProviders(){
     card.style.display=ok?"":"none";
     if(ok) vis++;
     const creds=card.querySelectorAll(".cred");
+    const list=card.querySelector(".cred-list");
     if(ok && q){
       const anyCred=[...creds].some(cr=>matchText(cr.getAttribute("data-search")||"", q));
       creds.forEach(cr=>{ cr.style.display=(anyCred? matchText(cr.getAttribute("data-search")||"", q) : true)?"":"none"; });
-    } else if(ok){ creds.forEach(cr=>{ cr.style.display=""; }); }
+      if(list) list.classList.toggle("collapsed", !anyCred);
+    } else if(ok){
+      creds.forEach(cr=>{ cr.style.display=""; });
+      if(list) list.classList.toggle("collapsed", state.openProviderCreds !== card.getAttribute("data-provider-id"));
+    }
   });
   const c=document.getElementById("prov-count"); if(c) c.textContent=vis+" de "+cards.length+" fornecedor(es)";
 }
