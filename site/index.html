@@ -470,6 +470,7 @@ function matchText(hay, q){ if(!q) return true; const h=(hay||"").toString().toL
 function fmtDate(s){if(!s)return "—"; try{return new Date(s).toLocaleString("pt-BR");}catch(e){return s;}}
 function tagCaps(caps){return (caps||[]).map(c=>'<span class="tag">'+esc(c)+'</span>').join("");}
 function statusTag(m){
+  if(m.chat_compatible===false) return '<span class="tag w">não compatível com chat</span>';
   const st=m.availability_status||"";
   if(st==="available") return '<span class="tag v">disponível</span>';
   if(st==="unavailable"){

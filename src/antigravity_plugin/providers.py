@@ -1333,8 +1333,8 @@ def resolve_gateway_model(model_ref: str) -> dict | None:
     conn = db.connect()
     try:
         row = conn.execute(
-            """SELECT m.id, m.provider_id, m.external_model_id, m.display_name,
-                      p.name AS provider_name, p.auth_type AS provider_auth_type
+            """SELECT m.id, m.provider_id, m.external_model_id, m.display_name, m.capabilities,
+                      m.pricing_metadata, p.name AS provider_name, p.auth_type AS provider_auth_type
                FROM models m JOIN providers p ON p.id=m.provider_id
                WHERE (m.external_model_id=? OR m.id=?)
                  AND m.enabled=1 AND COALESCE(m.availability_status,'available')!='unavailable'
@@ -1345,7 +1345,12 @@ def resolve_gateway_model(model_ref: str) -> dict | None:
                LIMIT 1""",
             (ref, ref),
         ).fetchone()
-        return db.row_to_dict(row) if row else None
+        if not row:
+            return None
+        d = db.row_to_dict(row)
+        if chat_incompatibility_reason(d):
+            return None
+        return d
     finally:
         conn.close()
 
@@ -1356,7 +1361,7 @@ def list_gateway_models() -> list[dict]:
     try:
         rows = conn.execute(
             """SELECT m.id, m.provider_id, m.external_model_id, m.display_name, m.capabilities,
-                      m.context_window, m.output_limit, m.updated_at, p.name AS provider_name
+                      m.pricing_metadata, m.context_window, m.output_limit, m.updated_at, p.name AS provider_name
                FROM models m JOIN providers p ON p.id=m.provider_id
                WHERE m.enabled=1 AND COALESCE(m.availability_status,'available')!='unavailable'
                  AND p.enabled=1
@@ -1368,6 +1373,9 @@ def list_gateway_models() -> list[dict]:
         for r in rows:
             d = db.row_to_dict(r)
             d["capabilities"] = db.json_load(d.get("capabilities"), [])
+            d["pricing_metadata"] = db.json_load(d.get("pricing_metadata"), {})
+            if chat_incompatibility_reason(d):
+                continue
             out.append(d)
         return out
     finally:
