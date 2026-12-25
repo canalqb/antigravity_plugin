@@ -737,6 +737,7 @@ class ModelSyncPreferenceTests(PluginTestBase):
             return None
         extensions = [("saoudrizwan.claude-dev-3.0.0", str(self.tmp / "ext-cline"))]
         with mock.patch.object(editors, "_exe_candidates", side_effect=fake_candidates), \
+             mock.patch.object(editors, "_detect_extra_path", return_value=""), \
              mock.patch.object(editors, "_cli_candidates", return_value=[]), \
              mock.patch.object(editors.shutil, "which", side_effect=fake_which), \
              mock.patch.object(editors, "_installed_extension_dirs", return_value=extensions), \

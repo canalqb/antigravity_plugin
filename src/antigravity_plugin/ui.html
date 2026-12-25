@@ -221,8 +221,20 @@ a.btn{display:inline-block;text-decoration:none}
 .ag-arrow-btn{min-width:30px;min-height:30px;padding:0;width:30px;height:30px}
 .ag-empty{border:1px dashed var(--borda);border-radius:8px;padding:18px;text-align:center;color:#777;font-size:12px}
 .agents-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
-.agent-card{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--borda);border-radius:10px;padding:12px;min-height:154px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.agent-card{position:relative;display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--borda);border-radius:10px;padding:12px;min-height:154px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
 .agent-card.detected{border-color:#9bdcae;background:#f8fdf9;box-shadow:0 0 0 2px rgba(40,167,69,.07)}
+.agent-card:not(.detected){border:1px solid #111;box-shadow:0 0 0 1px #111, 0 0 10px rgba(255,45,45,.16)}
+.agent-card:not(.detected)::before{content:"";position:absolute;left:14%;right:14%;top:-2px;height:3px;border-radius:3px;background:linear-gradient(90deg,transparent,rgba(255,45,45,.78),transparent);box-shadow:0 0 10px rgba(255,45,45,.55);pointer-events:none}
+.agent-config{margin-top:2px;display:flex;align-items:center;gap:5px;width:100%;border:1px solid var(--borda);background:#f7f9f8;border-radius:6px;padding:4px 6px;cursor:pointer;font-size:11px;color:var(--texto2);text-align:left;overflow:hidden}
+.agent-config:hover{border-color:#9bdcae;background:#eef7f1;color:var(--texto)}
+.agent-config .cfg-text{font-family:Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.agent-config .fas{color:var(--verde-esc);font-size:11px;flex-shrink:0}
+.cfg-modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:9999;padding:16px}
+.cfg-modal-bg.open{display:flex}
+.cfg-modal{background:#fff;border-radius:12px;max-width:620px;width:100%;padding:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);border-top:4px solid var(--verde)}
+.cfg-modal h3{margin:0;font-size:15px}
+.cfg-path-box{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0;background:#f4f7f5;border:1px solid var(--borda);border-radius:8px;padding:8px}
+.cfg-path-box code{flex:1;min-width:200px;word-break:break-all;font-size:12px;color:var(--texto);user-select:all;font-family:Consolas,monospace}
 .agent-logo-box{width:54px;height:54px;border-radius:12px;border:1px solid var(--borda);background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}
 .agent-logo{width:36px;height:36px;object-fit:contain;display:block}
 .agent-logo.off{filter:grayscale(1);opacity:.35}
@@ -288,6 +300,17 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
 </main>
 <div class="modal-bg" id="modal-bg"><div class="modal" id="modal"></div></div>
 <div class="dialog-bg" id="dialog-bg" role="dialog" aria-modal="true"><div class="dialog-box" id="dialog-box"></div></div>
+<div class="cfg-modal-bg" id="cfg-modal-bg" onclick="if(event.target===this)closeConfigModal()">
+  <div class="cfg-modal" role="dialog" aria-modal="true" aria-labelledby="cfg-modal-title">
+    <div class="row between" style="align-items:flex-start;gap:8px">
+      <h3 id="cfg-modal-title">Configuração de modelos — <span id="cfg-modal-name"></span></h3>
+      <button type="button" class="btn sm sec ico" id="cfg-modal-close" data-tip="Fechar" aria-label="Fechar" onclick="closeConfigModal()"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+    </div>
+    <div class="small" style="margin-top:8px">Caminho do arquivo de configuração dos modelos customizados:</div>
+    <div class="cfg-path-box"><code id="cfg-modal-path"></code><button type="button" class="btn sm" data-tip="Copiar caminho" aria-label="Copiar caminho" onclick="copyConfigPath(this)"><i class="fas fa-copy" aria-hidden="true"></i> Copiar</button></div>
+    <div class="small">Clique fora deste modal ou no X para fechar.</div>
+  </div>
+</div>
 <div id="onboarding"></div>
 <div id="toast" aria-live="polite"></div>
 <div id="ui-tip" role="tooltip"></div>
@@ -348,6 +371,7 @@ const ICONS = {
   cube:'fa-cube',
   copy:'fa-copy',
   download:'fa-download',
+  folder:'fa-folder-open',
 };
 function ico(name){
   const cls=ICONS[name]||"fa-circle-info";
@@ -1361,6 +1385,29 @@ function renderEditors(){
       <div class="table-scroll"><table class="tbl"><thead><tr><th>Editor</th><th>Executável</th><th>Status</th></tr></thead><tbody>${apps.map(a=>`<tr><td><strong>${esc(a.name)}</strong></td><td class="small mono">${esc(a.exe)}</td><td>${a.supported?'<span class="tag v">configuração automática</span>':'<span class="tag w">use endpoint /v1</span>'}</td></tr>`).join("")}</tbody></table></div></div>`:"";
   el.innerHTML=wbHtml+appsHtml+`<div class="small" style="margin-top:10px">Modelos disponíveis no gateway: <span class="mono">${esc(gw)}/models</span>. A lista de editores cobre os top 100 estilos VSCode; só são exibidos os que existem neste computador.</div>`;
 }
+function shortConfigPath(path, max){
+  const s=String(path||"");
+  const limit=max||44;
+  if(s.length<=limit) return s;
+  const parts=s.split(/[\\/]/).filter(Boolean);
+  if(parts.length>3) return parts[0]+"\\…\\"+parts.slice(-2).join("\\");
+  return "…"+s.slice(-(limit-1));
+}
+function openConfigPathModal(path,name){
+  const bg=document.getElementById("cfg-modal-bg"); if(!bg) return;
+  const nm=document.getElementById("cfg-modal-name"); if(nm) nm.textContent=name||"";
+  const pv=document.getElementById("cfg-modal-path"); if(pv) pv.textContent=path||"";
+  bg.classList.add("open");
+  const closeBtn=document.getElementById("cfg-modal-close"); if(closeBtn) closeBtn.focus();
+}
+function closeConfigModal(){
+  const bg=document.getElementById("cfg-modal-bg"); if(bg) bg.classList.remove("open");
+}
+function copyConfigPath(btn){
+  const pv=document.getElementById("cfg-modal-path");
+  copyText(pv?pv.textContent:"", btn);
+}
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeConfigModal(); });
 async function loadAgents(){
   try{
     const ed=await api("GET","/api/editors");
@@ -1379,6 +1426,7 @@ function renderAgents(){
     const ratingHtml=`<span class="agent-rating" data-tip="Nota ${rating} de 5 — ${ratingLabel}" aria-label="Nota ${rating} de 5, ${ratingLabel}"><span class="rating-num">${rating}</span><span class="rating-star" style="--fill:${rating*20}%" aria-hidden="true"><i class="fas fa-star rating-star-base"></i><i class="fas fa-star rating-star-fill"></i><span class="seg s1"></span><span class="seg s2"></span><span class="seg s3"></span><span class="seg s4"></span></span></span>`;
     const status=a.detected?'<span class="tag v">instalado neste PC</span>':'<span class="tag">não instalado</span>';
     const pathInfo=a.detected?`<div class="small mono agent-path" title="${esc(a.detected_path||"")}">${esc(a.detected_source?("detectado via "+a.detected_source+": "):"")}${esc(a.detected_path||"")}</div>`:"";
+    const cfgInfo=(a.detected && a.config_path)?`<button type="button" class="agent-config" data-tip="${esc(a.config_path)}" aria-label="Abrir caminho do arquivo de configuração: ${esc(a.config_path)}" data-path="${esc(a.config_path)}" data-name="${esc(a.name)}" onclick="openConfigPathModal(this.dataset.path,this.dataset.name)">${ico("folder")}<span class="cfg-text">${esc(shortConfigPath(a.config_path))}</span>${ico("copy")}</button>`:"";
     const action=a.detected
       ? `<span class="small">Disponível neste computador</span>`
       : `<a class="btn sm" data-tip="Abrir o site oficial para baixar e instalar" aria-label="Baixar ${esc(a.name)} no site oficial" href="${esc(a.website)}" target="_blank" rel="noopener noreferrer">${ico("download")} Baixar / site oficial</a>`;
@@ -1391,6 +1439,7 @@ function renderAgents(){
         <div class="row between" style="align-items:flex-start;gap:6px"><h3 class="agent-title">${ratingHtml}<span>${esc(a.name)}</span></h3>${status}</div>
         <div class="small agent-vendor">${esc(a.vendor||"")}${a.kind?" · "+esc(a.kind):""}</div>
         <div class="small agent-desc">${esc(a.description||"")}</div>
+        ${cfgInfo}
         ${pathInfo}
         <div class="row agent-actions">${action}</div>
       </div>

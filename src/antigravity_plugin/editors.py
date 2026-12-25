@@ -658,6 +658,76 @@ AI_AGENT_APPS.extend([
     },
 ])
 
+AI_AGENT_APPS.extend([
+    {
+        "id": "cua", "name": "Cua", "vendor": "Cua AI",
+        "kind": "Agente de computer use (open source)",
+        "description": "Agente open source para controlar o computador, navegador e aplicativos com modelos de IA.",
+        "website": "https://github.com/trycua/cua", "logo": _favicon("cua.ai"),
+        "exes": ("cua.exe", "cua-driver.exe"), "folders": ("Cua", "cua-driver"),
+        "extra_paths": (
+            r"%LOCALAPPDATA%\Programs\Cua\cua-driver\bin\cua-driver.exe",
+            r"~\.cua-driver\packages\current\cua-driver.exe",
+        ),
+        "extension_tokens": (), "cli_commands": ("cua", "cua-driver"),
+        "config_path": r"~\.cua-driver\config.json",
+    },
+    {
+        "id": "ollama", "name": "Ollama", "vendor": "Ollama",
+        "kind": "Runtime local de modelos de IA",
+        "description": "Executa modelos de linguagem localmente no computador para uso em agentes e editores compatíveis.",
+        "website": "https://ollama.com/", "logo": _favicon("ollama.com"),
+        "exes": ("ollama app.exe", "ollama.exe"), "folders": ("Ollama",),
+        "extension_tokens": (), "cli_commands": ("ollama",),
+        "config_path": r"~\.ollama\config.json",
+    },
+    {
+        "id": "comfyui", "name": "ComfyUI", "vendor": "Comfy Org",
+        "kind": "Estúdio de IA generativa (imagem/vídeo)",
+        "description": "Interface baseada em nós para geração de imagens e vídeos com modelos locais; inclui o Comfy Desktop.",
+        "website": "https://www.comfy.org/", "logo": _favicon("comfy.org"),
+        "exes": ("Comfy Desktop.exe", "ComfyUI.exe"), "folders": ("Comfy Desktop", "ComfyUI"),
+        "extra_paths": (r"%LOCALAPPDATA%\Programs\Comfy Desktop\Comfy Desktop.exe",),
+        "extension_tokens": (), "cli_commands": ("comfy", "comfyui"),
+        "config_path": r"%APPDATA%\ComfyUI\models",
+    },
+    {
+        "id": "invoke", "name": "Invoke Community Edition", "vendor": "Invoke AI",
+        "kind": "Estúdio de IA generativa (imagem)",
+        "description": "Aplicativo desktop open source para geração e edição de imagens com modelos locais.",
+        "website": "https://www.invoke.com/", "logo": _favicon("invoke.com"),
+        "exes": ("Invoke Community Edition.exe",), "folders": ("invoke-community-edition", "Invoke Community Edition"),
+        "extension_tokens": (), "cli_commands": (),
+        "config_path": r"%APPDATA%\Invoke Community Edition\config.json",
+    },
+])
+
+AI_APP_CONFIG_PATHS: dict[str, str] = {
+    "antigravity": r"~\.gemini\antigravity\custom_models.json",
+    "workbuddy": r"~\.workbuddy-ai\models.json",
+    "claude-code": r"~\.claude\settings.json",
+    "opencode": r"~\.config\opencode\opencode.jsonc",
+    "hermes": r"%APPDATA%\Hermes\active-profile.json",
+    "kimi": r"~\.kimi-code\config.toml",
+    "freebuff": r"%APPDATA%\Freebuff\Preferences",
+    "zed": r"%APPDATA%\Zed\settings.json",
+    "cua": r"~\.cua-driver\config.json",
+    "ollama": r"~\.ollama\config.json",
+    "comfyui": r"%APPDATA%\ComfyUI\models",
+    "invoke": r"%APPDATA%\Invoke Community Edition\config.json",
+    "cursor": r"%APPDATA%\Cursor\User\settings.json",
+    "windsurf": r"%APPDATA%\Windsurf\User\settings.json",
+    "trae": r"%APPDATA%\Trae\User\settings.json",
+    "kiro": r"%APPDATA%\Kiro\User\settings.json",
+    "qoder": r"%APPDATA%\Qoder\User\settings.json",
+    "codebuddy": r"~\.codebuddy\models.json",
+    "vscode": r"%APPDATA%\Code\User\settings.json",
+    "vscodium": r"%APPDATA%\VSCodium\User\settings.json",
+    "pearai": r"%APPDATA%\PearAI\User\settings.json",
+    "positron": r"%APPDATA%\Positron\User\settings.json",
+    "comate": r"%APPDATA%\Comate\User\settings.json",
+}
+
 # Nota de qualidade de 1 (fraco) a 5 (excelente) para cada agente/editor.
 AI_APP_RATINGS: dict[str, int] = {
     "antigravity": 5, "workbuddy": 4, "codebuddy": 4, "cursor": 5, "windsurf": 4,
@@ -675,6 +745,7 @@ AI_APP_RATINGS: dict[str, int] = {
     "opencode": 5, "hermes": 5, "kimi": 5, "freebuff": 4, "zed": 4,
     "qwen-code": 4, "crush": 4, "openhands": 4, "factory-droid": 5,
     "devin": 5, "warp": 4, "gptme": 3, "ra-aid": 3,
+    "cua": 4, "ollama": 4, "comfyui": 4, "invoke": 3,
 }
 
 RATING_LABELS = {
@@ -718,6 +789,16 @@ def _cli_candidates(command: str) -> list[Path]:
     dirs = [home / ".local" / "bin", appdata / "npm", local / "Programs" / command, local / "Programs" / "bin"]
     return [d / n for d in dirs if str(d) for n in names]
 
+def _detect_extra_path(app: dict) -> str:
+    for raw in tuple(app.get("extra_paths") or ()):
+        try:
+            cand = Path(os.path.expandvars(os.path.expanduser(str(raw))))
+            if cand.is_file():
+                return str(cand)
+        except Exception:
+            pass
+    return ""
+
 def _detect_ai_app(app: dict, extensions: list[tuple[str, str]]) -> tuple[str, str]:
     exes = tuple(app.get("exes") or ())
     folders = tuple(app.get("folders") or ())
@@ -725,6 +806,9 @@ def _detect_ai_app(app: dict, extensions: list[tuple[str, str]]) -> tuple[str, s
         for cand in _exe_candidates(folders, exes):
             if cand.is_file():
                 return str(cand), "app"
+    extra = _detect_extra_path(app)
+    if extra:
+        return extra, "app"
     for command in tuple(app.get("cli_commands") or ()):
         try:
             found = shutil.which(command)
@@ -769,12 +853,20 @@ def ai_apps_state() -> list[dict]:
         path, source = _detect_ai_app(app, extensions)
         rating = int(app.get("rating") or AI_APP_RATINGS.get(app["id"], 3))
         rating = max(1, min(5, rating))
+        cfg_raw = app.get("config_path") or AI_APP_CONFIG_PATHS.get(app["id"], "")
+        cfg_path = ""
+        if cfg_raw:
+            try:
+                cfg_path = str(Path(os.path.expandvars(os.path.expanduser(str(cfg_raw)))))
+            except Exception:
+                cfg_path = str(cfg_raw)
         apps.append({
             "id": app["id"], "name": app["name"], "vendor": app.get("vendor", ""),
             "kind": app.get("kind", ""), "description": app.get("description", ""),
             "website": app.get("website", ""), "logo": app.get("logo", ""),
             "rating": rating,
             "rating_label": app.get("rating_label") or RATING_LABELS.get(rating, "bom"),
+            "config_path": cfg_path,
             "detected": bool(path), "detected_path": path, "detected_source": source,
             "_order": idx,
         })
