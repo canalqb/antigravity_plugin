@@ -725,12 +725,19 @@ class ModelSyncPreferenceTests(PluginTestBase):
         from antigravity_plugin import editors
         exe = self.tmp / "Antigravity IDE.exe"
         exe.write_text("", encoding="utf-8")
+        claude_cli = self.tmp / "claude.exe"
+        claude_cli.write_text("", encoding="utf-8")
         def fake_candidates(folders, exes):
             if "Antigravity IDE" in folders and "Antigravity IDE.exe" in exes:
                 return [exe]
             return []
+        def fake_which(command):
+            if command == "claude":
+                return str(claude_cli)
+            return None
         extensions = [("saoudrizwan.claude-dev-3.0.0", str(self.tmp / "ext-cline"))]
         with mock.patch.object(editors, "_exe_candidates", side_effect=fake_candidates), \
+             mock.patch.object(editors.shutil, "which", side_effect=fake_which), \
              mock.patch.object(editors, "_installed_extension_dirs", return_value=extensions), \
              mock.patch.object(editors, "_workbuddy_detected", return_value=False):
             apps = editors.ai_apps_state()
@@ -739,12 +746,14 @@ class ModelSyncPreferenceTests(PluginTestBase):
         self.assertIn("cline", ids)
         self.assertIn("github-copilot", ids)
         self.assertIn("antigravity", ids)
+        self.assertIn("claude-code", ids)
         self.assertEqual(len(apps), len(ids))
         detected = [a for a in apps if a["detected"]]
         not_detected = [a for a in apps if not a["detected"]]
-        self.assertEqual([a["id"] for a in detected], ["antigravity", "cline"])
+        self.assertEqual([a["id"] for a in detected], ["antigravity", "claude-code", "cline"])
         self.assertEqual(apps[:len(detected)], detected)
-        self.assertEqual(detected[1]["detected_source"], "extensão")
+        self.assertEqual(detected[1]["detected_source"], "CLI")
+        self.assertEqual(detected[2]["detected_source"], "extensão")
         self.assertTrue(all(a["logo"] for a in apps))
         self.assertTrue(all(a["website"].startswith("https://") for a in apps))
         self.assertTrue(all(1 <= a["rating"] <= 5 for a in apps))

@@ -159,6 +159,7 @@ AI_AGENT_APPS: list[dict] = [
         "description": "Plataforma de desenvolvimento agêntica do Google com agentes paralelos e integração com Gemini e Claude.",
         "website": "https://antigravity.google/", "logo": "assets/tray.ico",
         "exes": ("Antigravity IDE.exe",), "folders": ("Antigravity IDE",), "extension_tokens": (),
+        "cli_commands": ("agy",),
     },
     {
         "id": "workbuddy", "name": "WorkBuddy AI", "vendor": "Tencent",
@@ -271,6 +272,7 @@ AI_AGENT_APPS: list[dict] = [
         "description": "Completions, chat e modo agente integrados ao VS Code, com ecossistema GitHub e revisão de código.",
         "website": "https://github.com/features/copilot", "logo": _favicon("github.com"),
         "exes": (), "folders": (), "extension_tokens": ("github.copilot",),
+        "cli_commands": ("copilot",),
     },
     {
         "id": "gemini-code-assist", "name": "Gemini Code Assist", "vendor": "Google",
@@ -278,6 +280,7 @@ AI_AGENT_APPS: list[dict] = [
         "description": "Assistente de código com modelos Gemini integrado ao VS Code e ao Google Cloud.",
         "website": "https://codeassist.google/", "logo": _favicon("google.com"),
         "exes": (), "folders": (), "extension_tokens": ("google.geminicodeassist",),
+        "cli_commands": ("gemini",),
     },
     {
         "id": "claude-code", "name": "Claude Code", "vendor": "Anthropic",
@@ -285,6 +288,7 @@ AI_AGENT_APPS: list[dict] = [
         "description": "Agente de programação da Anthropic para tarefas grandes, com extensão para VS Code e uso via terminal.",
         "website": "https://claude.com/product/claude-code", "logo": _favicon("claude.ai"),
         "exes": (), "folders": (), "extension_tokens": ("anthropic.claude-code", "claude-code"),
+        "cli_commands": ("claude", "claude-code"),
     },
     {
         "id": "codex", "name": "Codex", "vendor": "OpenAI",
@@ -292,6 +296,7 @@ AI_AGENT_APPS: list[dict] = [
         "description": "Agente de código da OpenAI com extensão para VS Code, execução local e delegação de tarefas na nuvem.",
         "website": "https://openai.com/codex/", "logo": _favicon("openai.com"),
         "exes": (), "folders": (), "extension_tokens": ("openai.chatgpt", "openai.codex", "openai."),
+        "cli_commands": ("codex",),
     },
     {
         "id": "cline", "name": "Cline", "vendor": "Cline Bot",
@@ -299,6 +304,7 @@ AI_AGENT_APPS: list[dict] = [
         "description": "Agente open source com aprovação passo a passo, suporte a MCP e qualquer provedor de modelo.",
         "website": "https://cline.bot/", "logo": _favicon("cline.bot"),
         "exes": (), "folders": (), "extension_tokens": ("saoudrizwan.claude-dev", "cline"),
+        "cli_commands": ("cline",),
     },
     {
         "id": "kilo-code", "name": "Kilo Code", "vendor": "Kilo",
@@ -497,6 +503,7 @@ AI_AGENT_APPS.extend([
         "description": "Agente de programação open source focado em edição de código no terminal, com extensão para VS Code.",
         "website": "https://aider.chat/", "logo": _favicon("aider.chat"),
         "exes": (), "folders": (), "extension_tokens": ("aider",),
+        "cli_commands": ("aider",),
     },
     {
         "id": "sourcegraph-amp", "name": "Amp", "vendor": "Sourcegraph",
@@ -525,6 +532,7 @@ AI_AGENT_APPS.extend([
         "description": "Agente de programação open source da Block com automação de tarefas e integração via MCP.",
         "website": "https://block.github.io/goose/", "logo": _favicon("github.com"),
         "exes": ("goose.exe",), "folders": ("Goose",), "extension_tokens": ("block.goose", "goose"),
+        "cli_commands": ("goose",),
     },
     {
         "id": "twinny", "name": "Twinny", "vendor": "Twinny",
@@ -589,6 +597,16 @@ def _installed_extension_dirs() -> list[tuple[str, str]]:
             continue
     return found
 
+def _cli_candidates(command: str) -> list[Path]:
+    home = Path(os.path.expanduser("~"))
+    local = Path(os.environ.get("LOCALAPPDATA", ""))
+    appdata = Path(os.environ.get("APPDATA", ""))
+    names = [command]
+    if os.name == "nt":
+        names = [command + ".exe", command + ".cmd", command + ".bat", command + ".ps1", command]
+    dirs = [home / ".local" / "bin", appdata / "npm", local / "Programs" / command, local / "Programs" / "bin"]
+    return [d / n for d in dirs if str(d) for n in names]
+
 def _detect_ai_app(app: dict, extensions: list[tuple[str, str]]) -> tuple[str, str]:
     exes = tuple(app.get("exes") or ())
     folders = tuple(app.get("folders") or ())
@@ -596,6 +614,16 @@ def _detect_ai_app(app: dict, extensions: list[tuple[str, str]]) -> tuple[str, s
         for cand in _exe_candidates(folders, exes):
             if cand.is_file():
                 return str(cand), "app"
+    for command in tuple(app.get("cli_commands") or ()):
+        try:
+            found = shutil.which(command)
+            if found and Path(found).is_file():
+                return str(Path(found)), "CLI"
+        except Exception:
+            pass
+        for cand in _cli_candidates(command):
+            if cand.is_file():
+                return str(cand), "CLI"
     if app.get("workbuddy_config") and _workbuddy_detected():
         return str(_workbuddy_models_path()), "config"
     tokens = tuple(str(t).lower() for t in (app.get("extension_tokens") or ()))
