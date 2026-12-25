@@ -605,17 +605,37 @@ def _detect_ai_app(app: dict, extensions: list[tuple[str, str]]) -> tuple[str, s
                 return path, "extensão"
     return "", ""
 
+_MARKETPLACE_CATALOG_PATH = Path(__file__).resolve().with_name("ai_agents_marketplace.json")
+_MARKETPLACE_CACHE: list[dict] | None = None
+
+def _marketplace_agents() -> list[dict]:
+    global _MARKETPLACE_CACHE
+    if _MARKETPLACE_CACHE is not None:
+        return _MARKETPLACE_CACHE
+    out: list[dict] = []
+    try:
+        raw = json.loads(_MARKETPLACE_CATALOG_PATH.read_text(encoding="utf-8"))
+        if isinstance(raw, list):
+            out = [x for x in raw if isinstance(x, dict) and x.get("id") and x.get("name")]
+    except Exception:
+        out = []
+    _MARKETPLACE_CACHE = out
+    return out
+
 def ai_apps_state() -> list[dict]:
     extensions = _installed_extension_dirs()
+    catalog = list(AI_AGENT_APPS) + _marketplace_agents()
     apps: list[dict] = []
-    for idx, app in enumerate(AI_AGENT_APPS):
+    for idx, app in enumerate(catalog):
         path, source = _detect_ai_app(app, extensions)
+        rating = int(app.get("rating") or AI_APP_RATINGS.get(app["id"], 3))
+        rating = max(1, min(5, rating))
         apps.append({
             "id": app["id"], "name": app["name"], "vendor": app.get("vendor", ""),
             "kind": app.get("kind", ""), "description": app.get("description", ""),
             "website": app.get("website", ""), "logo": app.get("logo", ""),
-            "rating": int(AI_APP_RATINGS.get(app["id"], 3)),
-            "rating_label": RATING_LABELS.get(int(AI_APP_RATINGS.get(app["id"], 3)), "bom"),
+            "rating": rating,
+            "rating_label": app.get("rating_label") or RATING_LABELS.get(rating, "bom"),
             "detected": bool(path), "detected_path": path, "detected_source": source,
             "_order": idx,
         })

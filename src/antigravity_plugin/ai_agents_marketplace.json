@@ -1,0 +1,3460 @@
+[
+ {
+  "id": "mkt-devsense-intelli-php-vscode",
+  "name": "IntelliPHP - AI Suggestions for PHP",
+  "vendor": "DEVSENSE",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Offline AI-assisted development for PHP.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=DEVSENSE.intelli-php-vscode",
+  "logo": "https://devsense.gallerycdn.vsassets.io/extensions/devsense/intelli-php-vscode/0.12.17700/1753717639068/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "devsense.intelli-php-vscode"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-ms-dotnettools-vscodeintellicode-csharp",
+  "name": "IntelliCode for C# Dev Kit",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "AI-assisted development for C# Dev Kit",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.vscodeintellicode-csharp",
+  "logo": "https://ms-dotnettools.gallerycdn.vsassets.io/extensions/ms-dotnettools/vscodeintellicode-csharp/2.2.3/1731477548450/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ms-dotnettools.vscodeintellicode-csharp"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-ms-toolsai-vscode-ai",
+  "name": "Azure Machine Learning",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Visual Studio Code extension for Azure Machine Learning",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ms-toolsai.vscode-ai",
+  "logo": "https://ms-toolsai.gallerycdn.vsassets.io/extensions/ms-toolsai/vscode-ai/1.5.2026122301/1797996522022/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ms-toolsai.vscode-ai"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-ms-toolsai-vscode-ai-remote",
+  "name": "Azure Machine Learning - Remote",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "This extension is used by the Azure Machine Learning Extension",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ms-toolsai.vscode-ai-remote",
+  "logo": "https://ms-toolsai.gallerycdn.vsassets.io/extensions/ms-toolsai/vscode-ai-remote/1.7.2026122400/1798113223680/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ms-toolsai.vscode-ai-remote"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-ms-vscode-vscode-node-azure-pack",
+  "name": "Azure Tools",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Build, deploy, and manage Azure applications with support from Copilot all without leaving VS Code.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ms-vscode.vscode-node-azure-pack",
+  "logo": "https://ms-vscode.gallerycdn.vsassets.io/extensions/ms-vscode/vscode-node-azure-pack/1.8.2/1778176776994/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ms-vscode.vscode-node-azure-pack"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-ms-azuretools-vscode-azure-github-copilot",
+  "name": "GitHub Copilot for Azure",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "GitHub Copilot for Azure streamlines Azure development with specialized agents, skills, prompts, and tools in Visual Studio Code.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ms-azuretools.vscode-azure-github-copilot",
+  "logo": "https://ms-azuretools.gallerycdn.vsassets.io/extensions/ms-azuretools/vscode-azure-github-copilot/1.0.256/1794852426391/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ms-azuretools.vscode-azure-github-copilot"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-marscode-marscode-extension",
+  "name": "TRAE AI: Coding Assistant",
+  "vendor": "MarsCode",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Code and Innovate Faster with AI",
+  "website": "https://marketplace.visualstudio.com/items?itemName=MarsCode.marscode-extension",
+  "logo": "https://marscode.gallerycdn.vsassets.io/extensions/marscode/marscode-extension/1.7.21/1796913846727/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "marscode.marscode-extension"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-vscjava-migrate-java-to-azure",
+  "name": "GitHub Copilot modernization",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Upgrade and migrate your applications to Azure",
+  "website": "https://marketplace.visualstudio.com/items?itemName=vscjava.migrate-java-to-azure",
+  "logo": "https://vscjava.gallerycdn.vsassets.io/extensions/vscjava/migrate-java-to-azure/1.25.26120701/1796640704892/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "vscjava.migrate-java-to-azure"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-ms-azuretools-vscode-azure-mcp-server",
+  "name": "Azure MCP Server",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Provides Model Context Protocol (MCP) integration and tooling for Azure in Visual Studio Code.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ms-azuretools.vscode-azure-mcp-server",
+  "logo": "https://ms-azuretools.gallerycdn.vsassets.io/extensions/ms-azuretools/vscode-azure-mcp-server/4.0.14/1797475468059/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ms-azuretools.vscode-azure-mcp-server"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-mintlify-document",
+  "name": "Mintlify Doc Writer for Python, JavaScript, TypeScript, C++, PHP, Java, C#, Ruby",
+  "vendor": "Mintlify",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "AI powered documentation writer for JavaScript, Python, Java, Typescript & all other languages",
+  "website": "https://marketplace.visualstudio.com/items?itemName=mintlify.document",
+  "logo": "https://mintlify.gallerycdn.vsassets.io/extensions/mintlify/document/2.2.2/1716293582777/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "mintlify.document"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-google-google-antigravity",
+  "name": "Google Antigravity",
+  "vendor": "Google",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Bring Google's agent-first development platform to Visual Studio Code.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Google.google-antigravity",
+  "logo": "https://google.gallerycdn.vsassets.io/extensions/google/google-antigravity/1.14.0/1796329679888/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "google.google-antigravity"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-mermaidchart-vscode-mermaid-chart",
+  "name": "Mermaid",
+  "vendor": "Mermaid",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "The official Mermaid Editor plugin by the Mermaid open source team, now with AI-powered diagramming! Create, edit and preview diagrams seamlessly within VS Code",
+  "website": "https://marketplace.visualstudio.com/items?itemName=MermaidChart.vscode-mermaid-chart",
+  "logo": "https://mermaidchart.gallerycdn.vsassets.io/extensions/mermaidchart/vscode-mermaid-chart/2.8.5/1798108141859/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "mermaidchart.vscode-mermaid-chart"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-keploy-keployio",
+  "name": "Keploy: API Testing, Mocks & Service Virtualization",
+  "vendor": "Keploy",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Record real API, database and LLM calls once; replay them as realistic, repeatable tests and mocks. Cut token spend, CI time and test-environment cost, and end flaky dependencie...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Keploy.keployio",
+  "logo": "https://keploy.gallerycdn.vsassets.io/extensions/keploy/keployio/3.6.2/1798164505632/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "keploy.keployio"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-hdg-live-html-previewer",
+  "name": "Live HTML Previewer",
+  "vendor": "Harshdeep Gupta",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Live, side-by-side HTML preview in VS Code - for hand-written pages and AI-generated HTML reports alike",
+  "website": "https://marketplace.visualstudio.com/items?itemName=hdg.live-html-previewer",
+  "logo": "https://hdg.gallerycdn.vsassets.io/extensions/hdg/live-html-previewer/0.4.0/1783331826611/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "hdg.live-html-previewer"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-genieai-chatgpt-vscode",
+  "name": "ChatGPT - Genie AI",
+  "vendor": "Genie AI",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Your best AI pair programmer. Save conversations and continue any time. A Visual Studio Code - ChatGPT Integration. Supports, GPT-4o GPT-4 Turbo, GPT3.5 Turbo, GPT3 and Codex mo...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=genieai.chatgpt-vscode",
+  "logo": "https://genieai.gallerycdn.vsassets.io/extensions/genieai/chatgpt-vscode/0.0.13/1726411832244/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "genieai.chatgpt-vscode"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-cs50-ddb50",
+  "name": "CS50 Duck Debugger",
+  "vendor": "CS50",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Provide everyone with their own virtual duck in VS Code. Introduce students to rubber duck debugging, a technique that involves talking to a rubber duck (or any inanimate, or ev...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=CS50.ddb50",
+  "logo": "https://cs50.gallerycdn.vsassets.io/extensions/cs50/ddb50/1.1.3/1751760778627/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "cs50.ddb50"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-ms-vscode-vscode-chat-customizations-evaluations",
+  "name": "Chat Customizations Evaluations",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Extension for analyzing, validating, and improving AI prompts",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ms-vscode.vscode-chat-customizations-evaluations",
+  "logo": "https://ms-vscode.gallerycdn.vsassets.io/extensions/ms-vscode/vscode-chat-customizations-evaluations/1.1.2026121419/1797276986332/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ms-vscode.vscode-chat-customizations-evaluations"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-vscjava-vscode-java-upgrade",
+  "name": "GitHub Copilot modernization - upgrade for Java",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Upgrade Java project with GitHub Copilot",
+  "website": "https://marketplace.visualstudio.com/items?itemName=vscjava.vscode-java-upgrade",
+  "logo": "https://vscjava.gallerycdn.vsassets.io/extensions/vscjava/vscode-java-upgrade/2.1.2/1778293728461/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "vscjava.vscode-java-upgrade"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-salesforce-salesforcedx-einstein-gpt",
+  "name": "Agentforce Vibes",
+  "vendor": "Salesforce",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Extension for developing on the Salesforce Platform with the help of generative AI",
+  "website": "https://marketplace.visualstudio.com/items?itemName=salesforce.salesforcedx-einstein-gpt",
+  "logo": "https://salesforce.gallerycdn.vsassets.io/extensions/salesforce/salesforcedx-einstein-gpt/4.47.4/1798097030874/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "salesforce.salesforcedx-einstein-gpt"
+  ],
+  "rating": 1,
+  "rating_label": "fraco"
+ },
+ {
+  "id": "mkt-ms-ossdata-vscode-pgsql",
+  "name": "PostgreSQL",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Develop, query, and manage PostgreSQL (Postgres) databases with IntelliSense, Object Explorer, schema tools, and AI-assisted workflows.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ms-ossdata.vscode-pgsql",
+  "logo": "https://ms-ossdata.gallerycdn.vsassets.io/extensions/ms-ossdata/vscode-pgsql/1.37.1/1798063111119/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ms-ossdata.vscode-pgsql"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-fittentech-fitten-code",
+  "name": "Fitten Code: Fitten Code: Faster and Better AI Assistant",
+  "vendor": "Fitten Tech",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Super Fast and accurate AI Powered Automatic Code Generation and Completion for Multiple Languages.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=FittenTech.Fitten-Code",
+  "logo": "https://fittentech.gallerycdn.vsassets.io/extensions/fittentech/fitten-code/1.1.4/1786500937300/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "fittentech.fitten-code"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-moonshot-ai-kimi-code",
+  "name": "Kimi Code",
+  "vendor": "moonshot-ai",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Official Kimi Code plugin for VS Code",
+  "website": "https://marketplace.visualstudio.com/items?itemName=moonshot-ai.kimi-code",
+  "logo": "https://moonshot-ai.gallerycdn.vsassets.io/extensions/moonshot-ai/kimi-code/0.11.4/1798018283826/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "moonshot-ai.kimi-code"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-benjaminbenais-copilot-theme",
+  "name": "Copilot Theme",
+  "vendor": "Benjamin Benais",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "A VSCode implementation of the theme displayed on Github Copilot website.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=BenjaminBenais.copilot-theme",
+  "logo": "https://benjaminbenais.gallerycdn.vsassets.io/extensions/benjaminbenais/copilot-theme/1.1.0/1678903433839/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "benjaminbenais.copilot-theme"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-innoverio-vscode-dbt-power-user",
+  "name": "Power User for dbt",
+  "vendor": "Altimate Inc.",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Makes VS Code work seamlessly with dbt core and dbt cloud: auto-complete, preview, column lineage, AI docs generation, health checks, cost estimation etc",
+  "website": "https://marketplace.visualstudio.com/items?itemName=innoverio.vscode-dbt-power-user",
+  "logo": "https://innoverio.gallerycdn.vsassets.io/extensions/innoverio/vscode-dbt-power-user/0.74.2/1797926840174/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "innoverio.vscode-dbt-power-user"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-gencay-vscode-chatgpt",
+  "name": "ChatGPT [deprecated]",
+  "vendor": "Ali Gençay",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Unofficial VS Code - ChatGPT integration",
+  "website": "https://marketplace.visualstudio.com/items?itemName=gencay.vscode-chatgpt",
+  "logo": "https://gencay.gallerycdn.vsassets.io/extensions/gencay/vscode-chatgpt/4.0.2/1679530879004/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "gencay.vscode-chatgpt"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-sixth-sixth-ai",
+  "name": "GPT 6.3 Astra, Fable 5.2, Deepseek V4.1, Grok 4.7, Kimi k3, Gemini Neon, AI Agen",
+  "vendor": "Sixth",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "GPT 6.3 Astra, Fable 5.2, GPT-6-Sol, Grok 4.7, Kimi k3, Gemini-3.8 Flash, Coding Assistant is a lightweight AI coding platform for helping developers automate all the boring stu...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Sixth.sixth-ai",
+  "logo": "https://sixth.gallerycdn.vsassets.io/extensions/sixth/sixth-ai/0.6.2/1797548367307/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "sixth.sixth-ai"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-teamsdevapp-ms-teams-vscode-extension",
+  "name": "Microsoft 365 Agents Toolkit",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Create, debug, and deploy agents with Microsoft 365 Agents Toolkit",
+  "website": "https://marketplace.visualstudio.com/items?itemName=TeamsDevApp.ms-teams-vscode-extension",
+  "logo": "https://teamsdevapp.gallerycdn.vsassets.io/extensions/teamsdevapp/ms-teams-vscode-extension/6.23.2026121606/1797407761796/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "teamsdevapp.ms-teams-vscode-extension"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-kingleo-deepseek-web",
+  "name": "DeepSeek",
+  "vendor": "Kingleo",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Open DeepSeek Chat directly in VS Code's Simple Browser.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Kingleo.deepseek-web",
+  "logo": "https://kingleo.gallerycdn.vsassets.io/extensions/kingleo/deepseek-web/1.0.21/1738267193672/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "kingleo.deepseek-web"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-ikasann-self-vscode-chat-gpt",
+  "name": "vscode-chat-gpt",
+  "vendor": "ikasann-self",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Extension uses ChatGpt Api to make chat compilations and image generations.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ikasann-self.vscode-chat-gpt",
+  "logo": "https://ikasann-self.gallerycdn.vsassets.io/extensions/ikasann-self/vscode-chat-gpt/1.2.0/1685367536486/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ikasann-self.vscode-chat-gpt"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-easycodeai-chatgpt-gpt4-gpt3-vscode",
+  "name": "ChatGPT - EasyCode",
+  "vendor": "EasyCode AI",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "ChatGPT with codebase understanding, web browsing, & GPT-4. No account or API key required.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=EasyCodeAI.chatgpt-gpt4-gpt3-vscode",
+  "logo": "https://easycodeai.gallerycdn.vsassets.io/extensions/easycodeai/chatgpt-gpt4-gpt3-vscode/2.1.10/1726818446096/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "easycodeai.chatgpt-gpt4-gpt3-vscode"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-vizards-deepseek-v4-for-copilot",
+  "name": "DeepSeek V4 for Copilot Chat",
+  "vendor": "Vizards",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Use DeepSeek V4.1 Flash in Copilot Chat with native vision, Vision Proxy, reasoning, and agent tools.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Vizards.deepseek-v4-for-copilot",
+  "logo": "https://vizards.gallerycdn.vsassets.io/extensions/vizards/deepseek-v4-for-copilot/0.10.0/1797843809882/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "vizards.deepseek-v4-for-copilot"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-meteorstudio-cursorcode",
+  "name": "CursorCode(Cursor for VSCode)",
+  "vendor": "Meteor",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "a free AI coder with GPT",
+  "website": "https://marketplace.visualstudio.com/items?itemName=meteorstudio.cursorcode",
+  "logo": "https://meteorstudio.gallerycdn.vsassets.io/extensions/meteorstudio/cursorcode/0.2.1/1683382967344/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "meteorstudio.cursorcode"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-ollama-ollama",
+  "name": "Ollama",
+  "vendor": "Ollama",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Ollama language model provider for VS Code.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Ollama.ollama",
+  "logo": "https://ollama.gallerycdn.vsassets.io/extensions/ollama/ollama/0.0.14/1792709181140/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ollama.ollama"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-supermaven-supermaven",
+  "name": "Supermaven",
+  "vendor": "Supermaven",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "The fastest copilot.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=supermaven.supermaven",
+  "logo": "https://supermaven.gallerycdn.vsassets.io/extensions/supermaven/supermaven/1.1.12/1726681583817/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "supermaven.supermaven"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-ms-dotnettools-vscode-dotnet-modernize",
+  "name": "GitHub Copilot modernization for .NET",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "GitHub Copilot upgrade capabilities for modernizing .NET applications.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.vscode-dotnet-modernize",
+  "logo": "https://ms-dotnettools.gallerycdn.vsassets.io/extensions/ms-dotnettools/vscode-dotnet-modernize/1.0.1161/1784150712170/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ms-dotnettools.vscode-dotnet-modernize"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-kiranshah-chatgpt-helper",
+  "name": "ChatGPT",
+  "vendor": "Kiran Shah",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Make queries to OpenAI's ChatGPT from inside VS Code.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=kiranshah.chatgpt-helper",
+  "logo": "https://kiranshah.gallerycdn.vsassets.io/extensions/kiranshah/chatgpt-helper/4.1.0/1681321818399/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "kiranshah.chatgpt-helper"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-feiskyer-chatgpt-copilot",
+  "name": "ChatGPT Copilot",
+  "vendor": "Pengfei Ni",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "An VS Code ChatGPT Copilot Extension",
+  "website": "https://marketplace.visualstudio.com/items?itemName=feiskyer.chatgpt-copilot",
+  "logo": "https://feiskyer.gallerycdn.vsassets.io/extensions/feiskyer/chatgpt-copilot/4.11.0/1770212220828/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "feiskyer.chatgpt-copilot"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-hybridtalentcomputing-cline-chinese",
+  "name": "Cline Chinese",
+  "vendor": "SSYCloud",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Cline 的开源社区汉化版本",
+  "website": "https://marketplace.visualstudio.com/items?itemName=HybridTalentComputing.cline-chinese",
+  "logo": "https://hybridtalentcomputing.gallerycdn.vsassets.io/extensions/hybridtalentcomputing/cline-chinese/4.1.37/1795682280295/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "hybridtalentcomputing.cline-chinese"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-ms-dotnettools-upgrade-agent",
+  "name": "GitHub Copilot upgrade",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Upgrade your projects with GitHub Copilot. Analyzes your code and drives framework upgrades, dependency migrations, and other upgrade tasks with AI assistance.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.upgrade-agent",
+  "logo": "https://ms-dotnettools.gallerycdn.vsassets.io/extensions/ms-dotnettools/upgrade-agent/1.1.866/1795628255161/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ms-dotnettools.upgrade-agent"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-persistent-sasva",
+  "name": "SASVA™ - Generative and Deterministic AI Platform by Persistent Systems",
+  "vendor": "Persistent",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "SASVA™ - Generative and Deterministic AI Platform by Persistent Systems",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Persistent.sasva",
+  "logo": "https://persistent.gallerycdn.vsassets.io/extensions/persistent/sasva/3.1.4/1771462281215/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "persistent.sasva"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-salesforce-salesforcedx-vscode-agents",
+  "name": "Agentforce DX",
+  "vendor": "Salesforce",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Provides a suite of tools to iteratively build, preview, and test agents right in your IDE.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=salesforce.salesforcedx-vscode-agents",
+  "logo": "https://salesforce.gallerycdn.vsassets.io/extensions/salesforce/salesforcedx-vscode-agents/1.17.3/1796329241429/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "salesforce.salesforcedx-vscode-agents"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-wjkang-lowcode",
+  "name": "lowcode",
+  "vendor": "wjkang",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "lowcode tool, support ChatGPT and other LLM",
+  "website": "https://marketplace.visualstudio.com/items?itemName=wjkang.lowcode",
+  "logo": "https://wjkang.gallerycdn.vsassets.io/extensions/wjkang/lowcode/1.9.0/1735968409413/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "wjkang.lowcode"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-salesforce-agent-script-language-client",
+  "name": "Agent Script",
+  "vendor": "Salesforce",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "VS Code extension for Agent Script language support",
+  "website": "https://marketplace.visualstudio.com/items?itemName=salesforce.agent-script-language-client",
+  "logo": "https://salesforce.gallerycdn.vsassets.io/extensions/salesforce/agent-script-language-client/2.14.0/1796342884988/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "salesforce.agent-script-language-client"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-colourafredi-vscode-deepseek",
+  "name": "DeepSeek V4.1",
+  "vendor": "colourafredi",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Write, review, explain, refactor, and test code. Supports multiple languages and provides customizable prompts for efficient coding assistance.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=colourafredi.vscode-deepseek",
+  "logo": "https://colourafredi.gallerycdn.vsassets.io/extensions/colourafredi/vscode-deepseek/1.6.10/1793006241780/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "colourafredi.vscode-deepseek"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-dbcode-dbcode",
+  "name": "DBCode - SQL & Database Client for Postgres, MySQL, MongoDB & more",
+  "vendor": "DBCode",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "SQL & database client for Postgres, MySQL, SQL Server, SQLite, MongoDB, Oracle and 100+ more, in VS Code, Cursor and Windsurf. Query and edit data, ER diagrams, SQL notebooks. B...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=DBCode.dbcode",
+  "logo": "https://dbcode.gallerycdn.vsassets.io/extensions/dbcode/dbcode/1.41.1/1797922437343/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "dbcode.dbcode"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-giscafer-leek-fund",
+  "name": "LeekFund",
+  "vendor": "Nicky",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "无缝融合的跟盘体验，在你让 AI 专注于写代码的同时，它在后台实时且隐蔽地追踪着市场，绝不打断你的任何工作流。",
+  "website": "https://marketplace.visualstudio.com/items?itemName=giscafer.leek-fund",
+  "logo": "https://giscafer.gallerycdn.vsassets.io/extensions/giscafer/leek-fund/4.3.4/1786630200666/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "giscafer.leek-fund"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-devprod-vulnerability-extension",
+  "name": "WAVE AI Code Review & Analysis",
+  "vendor": "Developer Productivity",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "AI-powered Code Review and Analysis inside VS Code to help developers identify issues early, improve code quality and streamline the review process",
+  "website": "https://marketplace.visualstudio.com/items?itemName=devprod.vulnerability-extension",
+  "logo": "https://devprod.gallerycdn.vsassets.io/extensions/devprod/vulnerability-extension/1.2026.1224001/1798158592423/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "devprod.vulnerability-extension"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-kingleo-qwen",
+  "name": "Qwen",
+  "vendor": "Kingleo",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Access qwenlm.ai directly in VS Code. Integrate AI-powered chat and assistance into your coding workflow. Alternative to Deepseek.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Kingleo.qwen",
+  "logo": "https://kingleo.gallerycdn.vsassets.io/extensions/kingleo/qwen/0.0.3/1739780330772/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "kingleo.qwen"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-ms-vscode-vscode-websearchforcopilot",
+  "name": "Web Search for Copilot",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Gives access to search engines from within Copilot",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ms-vscode.vscode-websearchforcopilot",
+  "logo": "https://ms-vscode.gallerycdn.vsassets.io/extensions/ms-vscode/vscode-websearchforcopilot/0.2.2026121701/1797499517741/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ms-vscode.vscode-websearchforcopilot"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-graykode-ai-docstring",
+  "name": "AI Python Docstring Generator",
+  "vendor": "Tae Hwan Jung",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Automatically generates summary for python functions using AI",
+  "website": "https://marketplace.visualstudio.com/items?itemName=graykode.ai-docstring",
+  "logo": "https://graykode.gallerycdn.vsassets.io/extensions/graykode/ai-docstring/0.1.3/1605789922572/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "graykode.ai-docstring"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-qxlabai-text2code",
+  "name": "Text2Code",
+  "vendor": "QX Lab AI",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Text2Code - Experience Generative AI in Coding World !",
+  "website": "https://marketplace.visualstudio.com/items?itemName=QxLabAI.text2code",
+  "logo": "https://qxlabai.gallerycdn.vsassets.io/extensions/qxlabai/text2code/0.0.7/1711522389373/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "qxlabai.text2code"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-arm-cmsis-csolution",
+  "name": "Arm CMSIS Solution",
+  "vendor": "Arm",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Create embedded and Edge AI projects for Arm Cortex-M based devices using the Common Microcontroller Software Interface Standard (CMSIS) and csolution format",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Arm.cmsis-csolution",
+  "logo": "https://arm.gallerycdn.vsassets.io/extensions/arm/cmsis-csolution/1.74.0/1795447405304/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "arm.cmsis-csolution"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-github-heygithub",
+  "name": "GitHub Copilot Voice",
+  "vendor": "GitHub",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "A voice assistant for VS Code",
+  "website": "https://marketplace.visualstudio.com/items?itemName=GitHub.heygithub",
+  "logo": "https://github.gallerycdn.vsassets.io/extensions/github/heygithub/0.21.1442/1685237946611/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "github.heygithub"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-supabase-vscode-supabase-extension",
+  "name": "Supabase",
+  "vendor": "Supabase",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Supabase Extension for VS Code and GitHub Copilot.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Supabase.vscode-supabase-extension",
+  "logo": "https://supabase.gallerycdn.vsassets.io/extensions/supabase/vscode-supabase-extension/0.0.13/1769612704526/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "supabase.vscode-supabase-extension"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-volartools-volar-ai",
+  "name": "Volar",
+  "vendor": "VolarTools",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Plan, Review & Build with AI",
+  "website": "https://marketplace.visualstudio.com/items?itemName=VolarTools.volar-ai",
+  "logo": "https://volartools.gallerycdn.vsassets.io/extensions/volartools/volar-ai/0.0.15/1751925330706/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "volartools.volar-ai"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-phind-phind",
+  "name": "Phind.com - Chat with your Codebase",
+  "vendor": "phind",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "AI answers using your codebase context.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=phind.phind",
+  "logo": "https://phind.gallerycdn.vsassets.io/extensions/phind/phind/0.25.4/1725388473639/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "phind.phind"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-ktiays-aicursor",
+  "name": "CodeCursor (Cursor for VS Code)",
+  "vendor": "ktiays",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Cursor integration for Visual Studio Code",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ktiays.aicursor",
+  "logo": "https://ktiays.gallerycdn.vsassets.io/extensions/ktiays/aicursor/0.5.3/1688751744831/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ktiays.aicursor"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-zencoderai-zencoder",
+  "name": "Zencoder: AI Coding Agent and Chat for Python, Javascript, Typescript, Java, Go,",
+  "vendor": "Zencoder",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Embedded AI agents",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ZencoderAI.zencoder",
+  "logo": "https://zencoderai.gallerycdn.vsassets.io/extensions/zencoderai/zencoder/3.92.0/1797612877645/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "zencoderai.zencoder"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-googlecloudtools-datacloud",
+  "name": "Google Cloud Data Agent Kit",
+  "vendor": "Google Cloud",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Bring the full power of Google Cloud Data Agent Kit to your IDE",
+  "website": "https://marketplace.visualstudio.com/items?itemName=GoogleCloudTools.datacloud",
+  "logo": "https://googlecloudtools.gallerycdn.vsassets.io/extensions/googlecloudtools/datacloud/1.4.0/1797005980075/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "googlecloudtools.datacloud"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-salesforce-agentforce-vibes-autocomplete",
+  "name": "Agentforce Vibes Autocomplete",
+  "vendor": "Salesforce",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "AI-powered code completions for Salesforce development",
+  "website": "https://marketplace.visualstudio.com/items?itemName=salesforce.agentforce-vibes-autocomplete",
+  "logo": "https://salesforce.gallerycdn.vsassets.io/extensions/salesforce/agentforce-vibes-autocomplete/1.0.5/1794864533133/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "salesforce.agentforce-vibes-autocomplete"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-daviddai-deepseek-code-generator",
+  "name": "DeepSeek Code Generator",
+  "vendor": "Peter' Studio",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Generate code using DeepSeek AI",
+  "website": "https://marketplace.visualstudio.com/items?itemName=DavidDai.deepseek-code-generator",
+  "logo": "https://daviddai.gallerycdn.vsassets.io/extensions/daviddai/deepseek-code-generator/2.0.0/1786292331186/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "daviddai.deepseek-code-generator"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-yalehuang-chatgpt-ai",
+  "name": "ChatGPT AI",
+  "vendor": "Yale Huang",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Automatically write new code, ask questions, find bugs, and more with ChatGPT AI",
+  "website": "https://marketplace.visualstudio.com/items?itemName=YaleHuang.chatgpt-ai",
+  "logo": "https://yalehuang.gallerycdn.vsassets.io/extensions/yalehuang/chatgpt-ai/0.7.12/1679472008355/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "yalehuang.chatgpt-ai"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-ms-copilotstudio-vscode-copilotstudio",
+  "name": "Copilot Studio",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "This extension enables developers to edit their Copilot Studio agents from within Visual Studio Code. Clone an agent, get changes, preview differences, and apply updates directl...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ms-CopilotStudio.vscode-copilotstudio",
+  "logo": "https://ms-copilotstudio.gallerycdn.vsassets.io/extensions/ms-copilotstudio/vscode-copilotstudio/1.12.1/1797370550536/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ms-copilotstudio.vscode-copilotstudio"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-kodu-ai-claude-dev-experimental",
+  "name": "Azad Coder (GPT 5 & Claude)",
+  "vendor": "kodu-ai",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Azad Coder: Your AI pair programmer in VSCode. Powered by Anthropic's Claude and GPT 5 !, it assists both beginners and pros in coding, debugging, and more. Create/edit files an...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=kodu-ai.claude-dev-experimental",
+  "logo": "https://kodu-ai.gallerycdn.vsassets.io/extensions/kodu-ai/claude-dev-experimental/25.12.16/1766052370235/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "kodu-ai.claude-dev-experimental"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-upstash-context7-mcp",
+  "name": "Context7 MCP Server",
+  "vendor": "Upstash",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Real-time code and documentation access for AI assistants via Context7 MCP server",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Upstash.context7-mcp",
+  "logo": "https://upstash.gallerycdn.vsassets.io/extensions/upstash/context7-mcp/1.1.0/1781270197176/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "upstash.context7-mcp"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-tanishqkancharla-opencode-vscode",
+  "name": "OpenCode GUI",
+  "vendor": "Tanishq Kancharla",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "OpenCode AI coding agent for VSCode GUI extension",
+  "website": "https://marketplace.visualstudio.com/items?itemName=TanishqKancharla.opencode-vscode",
+  "logo": "https://tanishqkancharla.gallerycdn.vsassets.io/extensions/tanishqkancharla/opencode-vscode/0.4.4/1772841717280/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "tanishqkancharla.opencode-vscode"
+  ],
+  "rating": 1,
+  "rating_label": "fraco"
+ },
+ {
+  "id": "mkt-zoocodeorganization-zoo-code",
+  "name": "Zoo Code",
+  "vendor": "Zoo Code Organization",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "A whole dev team of AI agents in your editor.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ZooCodeOrganization.zoo-code",
+  "logo": "https://zoocodeorganization.gallerycdn.vsassets.io/extensions/zoocodeorganization/zoo-code/3.105.100912/1798152900289/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "zoocodeorganization.zoo-code"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-johnny-zhao-oai-compatible-copilot",
+  "name": "OAI Compatible Provider for Copilot",
+  "vendor": "Johnny Zhao",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "An extension that integrates OpenAI/Ollama/Anthropic/Gemini API Providers into GitHub Copilot Chat",
+  "website": "https://marketplace.visualstudio.com/items?itemName=johnny-zhao.oai-compatible-copilot",
+  "logo": "https://johnny-zhao.gallerycdn.vsassets.io/extensions/johnny-zhao/oai-compatible-copilot/0.4.2/1779123574751/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "johnny-zhao.oai-compatible-copilot"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-andrewbutson-vscode-openai",
+  "name": "vscode-openai",
+  "vendor": "Andrew Butson",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "vscode-openai seamlessly incorporates OpenAI features into VSCode, providing integration with SCM, Code Editor and Chat.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=AndrewButson.vscode-openai",
+  "logo": "https://andrewbutson.gallerycdn.vsassets.io/extensions/andrewbutson/vscode-openai/1.6.19/1746540383206/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "andrewbutson.vscode-openai"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-tsandall-opa",
+  "name": "Open Policy Agent",
+  "vendor": "Torin Sandall",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Develop, test, debug, and analyze policies for the Open Policy Agent project.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=tsandall.opa",
+  "logo": "https://tsandall.gallerycdn.vsassets.io/extensions/tsandall/opa/0.26.0/1790773315979/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "tsandall.opa"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-kingleo-kimi-vscode",
+  "name": "Kimi",
+  "vendor": "Kingleo",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Access Kimi.ai directly in VS Code. Integrate AI-powered chat and assistance into your coding workflow. You can access any website using this extension by changing the URL in th...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Kingleo.kimi-vscode",
+  "logo": "https://kingleo.gallerycdn.vsassets.io/extensions/kingleo/kimi-vscode/0.0.6/1739781155998/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "kingleo.kimi-vscode"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-metabob-metabob",
+  "name": "Metabob: Debug and Refactor with AI",
+  "vendor": "Metabob",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Generative AI to automate debugging and refactoring Python code",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Metabob.metabob",
+  "logo": "https://metabob.gallerycdn.vsassets.io/extensions/metabob/metabob/1.5.0/1732673213503/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "metabob.metabob"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-ms-vscode-copilot-mermaid-diagram",
+  "name": "vscode-mermAId",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Exploration into Copilot Chat-powered Diagram Generation",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ms-vscode.copilot-mermaid-diagram",
+  "logo": "https://ms-vscode.gallerycdn.vsassets.io/extensions/ms-vscode/copilot-mermaid-diagram/0.0.2026051301/1778663989179/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ms-vscode.copilot-mermaid-diagram"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-automatalabs-copilot-mcp",
+  "name": "Copilot MCP + Agent Skills Manager",
+  "vendor": "Automata Labs",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Search, manage, and install Skills and MCP servers for your AI agents.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=AutomataLabs.copilot-mcp",
+  "logo": "https://automatalabs.gallerycdn.vsassets.io/extensions/automatalabs/copilot-mcp/0.0.97/1781554928080/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "automatalabs.copilot-mcp"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-10nates-ollama-autocoder",
+  "name": "Ollama Autocoder",
+  "vendor": "10nates",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "A simple to use Ollama autocompletion engine with options exposed and streaming functionality",
+  "website": "https://marketplace.visualstudio.com/items?itemName=10nates.ollama-autocoder",
+  "logo": "https://10nates.gallerycdn.vsassets.io/extensions/10nates/ollama-autocoder/0.1.1/1743993654687/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "10nates.ollama-autocoder"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-kodezi-kodezi",
+  "name": "Kodezi AI, (Autocorrect & More) - for Python, JavaScript, TypeScript, C++, PHP, ",
+  "vendor": "Kodezi",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Kodezi is an AI Dev-tool platform providing tools to maximize programming productivity. Our first product consists of an autocorrect for programmers.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=kodezi.kodezi",
+  "logo": "https://kodezi.gallerycdn.vsassets.io/extensions/kodezi/kodezi/3.0.6/1752698113893/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "kodezi.kodezi"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-wbrakowski-al-navigator",
+  "name": "AL Navigator",
+  "vendor": "Waldemar Brakowski",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Create variables and parameters like a pro. Select the startup object in your launch.json with one click. Copy, analyze and fix reports including their layouts, by hand or with...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=wbrakowski.al-navigator",
+  "logo": "https://wbrakowski.gallerycdn.vsassets.io/extensions/wbrakowski/al-navigator/1.2.0/1796235772723/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "wbrakowski.al-navigator"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-shengsuan-cloud-cline-shengsuan",
+  "name": "DSH Cline",
+  "vendor": "shengsuan-cloud",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Open-source DeepSeek Harness + Cline VS Code extension (agent, live diff, MCP)",
+  "website": "https://marketplace.visualstudio.com/items?itemName=shengsuan-cloud.cline-shengsuan",
+  "logo": "https://shengsuan-cloud.gallerycdn.vsassets.io/extensions/shengsuan-cloud/cline-shengsuan/4.5.8/1793265664228/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "shengsuan-cloud.cline-shengsuan"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-pablodelucca-pixel-agents",
+  "name": "Pixel Agents",
+  "vendor": "Pablo De Lucca",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Pixel art office where your Claude Code agents come to life as animated characters",
+  "website": "https://marketplace.visualstudio.com/items?itemName=pablodelucca.pixel-agents",
+  "logo": "https://pablodelucca.gallerycdn.vsassets.io/extensions/pablodelucca/pixel-agents/1.7.0/1797288042171/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "pablodelucca.pixel-agents"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-ms-vscode-vscode-copilot-vision",
+  "name": "Vision for Copilot Preview",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "A chat extension providing vision capabilities in VS Code, with a focus on accessibility.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ms-vscode.vscode-copilot-vision",
+  "logo": "https://ms-vscode.gallerycdn.vsassets.io/extensions/ms-vscode/vscode-copilot-vision/0.2.2026091423/1789430717135/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ms-vscode.vscode-copilot-vision"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-taldennis-unfoldai-chatgpt-copilot-unfoldai",
+  "name": "ChatGPT - Unfold AI",
+  "vendor": "Unfold AI",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Catch agent failures early, recover safely, and review what Cursor, Copilot, Claude Code, and Codex changed before you commit.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=TalDennis-UnfoldAI-ChatGPT-Copilot.unfoldai",
+  "logo": "https://taldennis-unfoldai-chatgpt-copilot.gallerycdn.vsassets.io/extensions/taldennis-unfoldai-chatgpt-copilot/unfoldai/5.1.1/1795349130308/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "taldennis-unfoldai-chatgpt-copilot.unfoldai"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-lablup-live-code-runner",
+  "name": "Live Code Runner",
+  "vendor": "lablup",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Run your codes via Backend.AI Cloud (",
+  "website": "https://marketplace.visualstudio.com/items?itemName=lablup.live-code-runner",
+  "logo": "https://lablup.gallerycdn.vsassets.io/extensions/lablup/live-code-runner/4.5.0/1532692785205/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "lablup.live-code-runner"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-sixth-sixth",
+  "name": "ChatGPT GPT-4o Cursor AI and Copilot, AI Copilot, AI Agent, Code Assistants, and",
+  "vendor": "Sixth",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "ChatGPT and GPT-4 AI Coding Assistant is a lightweight for helping developers automate all the boring stuff like code real-time code completion, debugging, auto generating doc s...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Sixth.sixth",
+  "logo": "https://sixth.gallerycdn.vsassets.io/extensions/sixth/sixth/0.1.96/1737249510094/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "sixth.sixth"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-metatype-copilot-vscode",
+  "name": "Copilot for VS Code",
+  "vendor": "Metatype",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "JavaScript/TypeScript development tooling",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Metatype.copilot-vscode",
+  "logo": "https://metatype.gallerycdn.vsassets.io/extensions/metatype/copilot-vscode/1.3.0/1557463447289/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "metatype.copilot-vscode"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-wassimdev-wassimdev-vscode-deepseek",
+  "name": "DeepSeek for GitHub Copilot (Deprecated)",
+  "vendor": "Wassim Chegham",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Deprecated. The @deepseek chat participant has been removed without a replacement. This extension can be uninstalled.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=wassimdev.wassimdev-vscode-deepseek",
+  "logo": "https://wassimdev.gallerycdn.vsassets.io/extensions/wassimdev/wassimdev-vscode-deepseek/0.0.7/1794828390104/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "wassimdev.wassimdev-vscode-deepseek"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-parasoft-vscode-cpptest",
+  "name": "C/C++test",
+  "vendor": "Parasoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "C/C++ Static Analysis, Unit Testing, Code Coverage. MISRA C/C++, AUTOSAR C++ 14, CERT C/C++, Line, Branch, MCDC, and others.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=parasoft.vscode-cpptest",
+  "logo": "https://parasoft.gallerycdn.vsassets.io/extensions/parasoft/vscode-cpptest/2026.2.0/1796122598894/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "parasoft.vscode-cpptest"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-ex3ndr-llama-coder",
+  "name": "Llama Coder",
+  "vendor": "Steve Korshakov",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Better and self-hosted Github Copilot replacement",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ex3ndr.llama-coder",
+  "logo": "https://ex3ndr.gallerycdn.vsassets.io/extensions/ex3ndr/llama-coder/0.0.14/1712510706064/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ex3ndr.llama-coder"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-ayushsinghal-code-mate",
+  "name": "CodeMate AI- Your Smartest Full Stack Coding Agent- Python, C++, C, Java, Javasc",
+  "vendor": "CodeMate AI",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "CodeMate AI is an on-device AI Coding Agent that helps you ship quality code 20x faster. It helps you automate the entire software development lifecycle from searching and under...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=AyushSinghal.Code-Mate",
+  "logo": "https://ayushsinghal.gallerycdn.vsassets.io/extensions/ayushsinghal/code-mate/3.5.7/1785308901685/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ayushsinghal.code-mate"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-ghutu-perplexity-ext",
+  "name": "Perplexity.ai",
+  "vendor": "Gabriel Hutu",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "AI Integration for Perplexity.ai with VSCode",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ghutu.perplexity-ext",
+  "logo": "https://ghutu.gallerycdn.vsassets.io/extensions/ghutu/perplexity-ext/2.0.1/1741176129881/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ghutu.perplexity-ext"
+  ],
+  "rating": 1,
+  "rating_label": "fraco"
+ },
+ {
+  "id": "mkt-builder-builder",
+  "name": "Builder",
+  "vendor": "Builder.io",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Visual AI Code Editor",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Builder.Builder",
+  "logo": "https://builder.gallerycdn.vsassets.io/extensions/builder/builder/0.2.63/1795207775728/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "builder.builder"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-git-ai-git-ai-vscode",
+  "name": "git-ai",
+  "vendor": "git-ai",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Keep track of code generated by AI.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=git-ai.git-ai-vscode",
+  "logo": "https://git-ai.gallerycdn.vsassets.io/extensions/git-ai/git-ai-vscode/0.1.22/1787686416797/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "git-ai.git-ai-vscode"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-arm-vscode-cmsis-debugger",
+  "name": "Arm CMSIS Debugger",
+  "vendor": "Arm",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Run and debug embedded and Edge AI projects on Arm Cortex-M single or multi core devices. Connects via pyOCD to CMSIS-DAP or other GDB servers.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Arm.vscode-cmsis-debugger",
+  "logo": "https://arm.gallerycdn.vsassets.io/extensions/arm/vscode-cmsis-debugger/1.12.0/1796918446434/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "arm.vscode-cmsis-debugger"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-murbani-vscode-abap-remote-fs",
+  "name": "ABAP remote filesystem",
+  "vendor": "Marcello Urbani",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "VS Code-based Agentic AI Platform for SAP ABAP Development",
+  "website": "https://marketplace.visualstudio.com/items?itemName=murbani.vscode-abap-remote-fs",
+  "logo": "https://murbani.gallerycdn.vsassets.io/extensions/murbani/vscode-abap-remote-fs/2.17.1/1797608772480/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "murbani.vscode-abap-remote-fs"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-huggingface-huggingface-vscode",
+  "name": "llm-vscode",
+  "vendor": "Hugging Face",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "LLM powered development for VS Code",
+  "website": "https://marketplace.visualstudio.com/items?itemName=HuggingFace.huggingface-vscode",
+  "logo": "https://huggingface.gallerycdn.vsassets.io/extensions/huggingface/huggingface-vscode/0.2.2/1716565489869/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "huggingface.huggingface-vscode"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-mistralai-mistral-vibe-code",
+  "name": "Mistral Vibe",
+  "vendor": "Mistral AI",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Mistral Vibe is an AI coding agent for VS Code that works across your whole project.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=mistralai.mistral-vibe-code",
+  "logo": "https://mistralai.gallerycdn.vsassets.io/extensions/mistralai/mistral-vibe-code/1.30.901/1798155799730/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "mistralai.mistral-vibe-code"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-mai-engineeringsystems-mai-ai-telemetry",
+  "name": "MicrosoftAI AI Telemetry",
+  "vendor": "MAI-EngineeringSystems",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "This is an AI Telemetry extension for internal MicrosoftAI use.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=MAI-EngineeringSystems.mai-ai-telemetry",
+  "logo": "https://marketplace.visualstudio.com/favicon.ico",
+  "extension_tokens": [
+   "mai-engineeringsystems.mai-ai-telemetry"
+  ],
+  "rating": 1,
+  "rating_label": "fraco"
+ },
+ {
+  "id": "mkt-jakubkozera-github-copilot-code-reviewer",
+  "name": "Github Copilot Code Reviewer",
+  "vendor": "Jakub Kozera",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Review source code changes in Git using GitHub Copilot",
+  "website": "https://marketplace.visualstudio.com/items?itemName=JakubKozera.github-copilot-code-reviewer",
+  "logo": "https://jakubkozera.gallerycdn.vsassets.io/extensions/jakubkozera/github-copilot-code-reviewer/1.0.0/1793650350742/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "jakubkozera.github-copilot-code-reviewer"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-roylam23-gpt-code",
+  "name": "GPT Code",
+  "vendor": "Roylam23",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "GPT powered code assistant (Support multi language, sentiment and mode)",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Roylam23.gpt-code",
+  "logo": "https://roylam23.gallerycdn.vsassets.io/extensions/roylam23/gpt-code/0.1.12/1680753984080/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "roylam23.gpt-code"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-warm3snow-vscode-ollama",
+  "name": "VSCode Ollama",
+  "vendor": "warm3snow",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "VSCode Ollama is a powerful Visual Studio Code extension that seamlessly integrates Ollama's local LLM capabilities into your development environment.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=warm3snow.vscode-ollama",
+  "logo": "https://warm3snow.gallerycdn.vsassets.io/extensions/warm3snow/vscode-ollama/1.3.0/1788265394182/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "warm3snow.vscode-ollama"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-appland-appmap",
+  "name": "AppMap",
+  "vendor": "AppMap",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "See how AI-generated code changes behave before they merge. AppMap records your app, shows you pictures of the behavior, and serves the data to your coding agent over MCP.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=appland.appmap",
+  "logo": "https://appland.gallerycdn.vsassets.io/extensions/appland/appmap/0.147.2/1795533690682/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "appland.appmap"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-aixcoder-plugin-aixcoder",
+  "name": "aiXcoder Code Completer",
+  "vendor": "aixcoder-plugin",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "A free code completion tool powered by deep learning.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=aixcoder-plugin.aixcoder",
+  "logo": "https://aixcoder-plugin.gallerycdn.vsassets.io/extensions/aixcoder-plugin/aixcoder/5.3.0/1745751237211/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "aixcoder-plugin.aixcoder"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-cweijan-chat-copilot",
+  "name": "Chat Copilot",
+  "vendor": "Database Client",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Chat via OpenAI-Compatible API",
+  "website": "https://marketplace.visualstudio.com/items?itemName=cweijan.chat-copilot",
+  "logo": "https://cweijan.gallerycdn.vsassets.io/extensions/cweijan/chat-copilot/5.0.1/1743354206045/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "cweijan.chat-copilot"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-denigmaapp-denigma",
+  "name": "Denigma AI",
+  "vendor": "Denigma",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Denigma explains code using machine learning!",
+  "website": "https://marketplace.visualstudio.com/items?itemName=denigmaapp.denigma",
+  "logo": "https://denigmaapp.gallerycdn.vsassets.io/extensions/denigmaapp/denigma/0.0.15/1669683346936/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "denigmaapp.denigma"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-haselerdev-aiquickfix",
+  "name": "AI QuickFix: Instantly fix problems with ChatGPT AI",
+  "vendor": "Double Technologies Inc",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Use ChatGPT and GPT-4 AI tools to find one-click 'lightbulb menu' solutions to problems in your code flagged by your editor, linter, and other code quality tools.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=HaselerDev.aiquickfix",
+  "logo": "https://haselerdev.gallerycdn.vsassets.io/extensions/haselerdev/aiquickfix/0.0.4/1679861144292/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "haselerdev.aiquickfix"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-rooveterinaryinc-roo-code-nightly",
+  "name": "Roo Code Nightly",
+  "vendor": "Roo Code",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "A whole dev team of AI agents in your editor.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=RooVeterinaryInc.roo-code-nightly",
+  "logo": "https://rooveterinaryinc.gallerycdn.vsassets.io/extensions/rooveterinaryinc/roo-code-nightly/0.0.8179/1778868404664/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "rooveterinaryinc.roo-code-nightly"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-denizhandaklr-copilot-vscode-deepseek",
+  "name": "DeepSeek for Copilot",
+  "vendor": "Denizhan Dakılır",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Use DeepSeek V4 models in VS Code Copilot Chat with thinking effort presets & temperature presets, plus DeepSeek FIM inline completion",
+  "website": "https://marketplace.visualstudio.com/items?itemName=DenizhanDaklr.copilot-vscode-deepseek",
+  "logo": "https://denizhandaklr.gallerycdn.vsassets.io/extensions/denizhandaklr/copilot-vscode-deepseek/0.13.7/1792686305607/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "denizhandaklr.copilot-vscode-deepseek"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-idbartosz-darkpp-italic",
+  "name": "Dark++ Italic",
+  "vendor": "idbartosz",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Enhanced default VScode Dark+ theme with italic support for Fira Code iScript, Fira Code + Operator Mono fonts, and Copilot hints!",
+  "website": "https://marketplace.visualstudio.com/items?itemName=idbartosz.darkpp-italic",
+  "logo": "https://idbartosz.gallerycdn.vsassets.io/extensions/idbartosz/darkpp-italic/0.2.1/1718871965567/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "idbartosz.darkpp-italic"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-pythagoratechnologies-gpt-pilot-vs-code",
+  "name": "GPT Pilot (Beta)",
+  "vendor": "Pythagora Technologies Inc.",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "The first real AI developer.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=PythagoraTechnologies.gpt-pilot-vs-code",
+  "logo": "https://pythagoratechnologies.gallerycdn.vsassets.io/extensions/pythagoratechnologies/gpt-pilot-vs-code/0.2.32/1727799743859/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "pythagoratechnologies.gpt-pilot-vs-code"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-huaweicloud-vscode-codebot",
+  "name": "CodeArts Agent",
+  "vendor": "Huawei Cloud",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "With CodeArts Agent, writing code feels like a finger snap.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=HuaweiCloud.vscode-codebot",
+  "logo": "https://huaweicloud.gallerycdn.vsassets.io/extensions/huaweicloud/vscode-codebot/26.11.400/1796320014329/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "huaweicloud.vscode-codebot"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-kombai-kombai",
+  "name": "Kombai - Your AI design engineer",
+  "vendor": "Kombai",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Ship standout websites and product frontends. Bring design craft and production code together. Works with VS Code, Cursor, Devin Desktop, Claude Code, Codex etc.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Kombai.kombai",
+  "logo": "https://kombai.gallerycdn.vsassets.io/extensions/kombai/kombai/2.0.199/1796316685036/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "kombai.kombai"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-andrewbutson-github-copilot-llm-gateway",
+  "name": "GitHub Copilot LLM Gateway",
+  "vendor": "Andrew Butson",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Connect GitHub Copilot to self-hosted models on any OpenAI-compatible server, with fixes for tool calls, reasoning and context limits",
+  "website": "https://marketplace.visualstudio.com/items?itemName=AndrewButson.github-copilot-llm-gateway",
+  "logo": "https://andrewbutson.gallerycdn.vsassets.io/extensions/andrewbutson/github-copilot-llm-gateway/1.13.0/1794247802118/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "andrewbutson.github-copilot-llm-gateway"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-hybridtalentcomputing-roo-cline-chinese",
+  "name": "Roo Code Chinese（原Roo Cline）",
+  "vendor": "SSYCloud",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Roo Code中文汉化版，在您的编辑器中拥有一个完整的AI开发团队。",
+  "website": "https://marketplace.visualstudio.com/items?itemName=HybridTalentComputing.roo-cline-chinese",
+  "logo": "https://hybridtalentcomputing.gallerycdn.vsassets.io/extensions/hybridtalentcomputing/roo-cline-chinese/3.54.1/1784033571641/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "hybridtalentcomputing.roo-cline-chinese"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-huggingface-huggingface-vscode-chat",
+  "name": "Hugging Face Provider for GitHub Copilot Chat",
+  "vendor": "Hugging Face",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "An extension that integrates Hugging Face Inference Providers into GitHub Copilot Chat",
+  "website": "https://marketplace.visualstudio.com/items?itemName=HuggingFace.huggingface-vscode-chat",
+  "logo": "https://huggingface.gallerycdn.vsassets.io/extensions/huggingface/huggingface-vscode-chat/0.3.0/1783013931940/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "huggingface.huggingface-vscode-chat"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-doublebot-doublebot",
+  "name": "Double - DeepSeek R1, OpenAI o1, Sonnet, and more",
+  "vendor": "Double Technologies Inc.",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "AI Coding Assistant | Chat with AI and delegate your edits | Get Autocomplete AI suggestions as you write code | Review AI suggestions in diff style | Access the latest models i...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=doublebot.doublebot",
+  "logo": "https://doublebot.gallerycdn.vsassets.io/extensions/doublebot/doublebot/0.1.191/1741734567473/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "doublebot.doublebot"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-ggml-org-llama-vscode",
+  "name": "llama-vscode",
+  "vendor": "ggml.ai",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Local LLM-assisted text completion using llama.cpp",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ggml-org.llama-vscode",
+  "logo": "https://ggml-org.gallerycdn.vsassets.io/extensions/ggml-org/llama-vscode/0.0.82/1797424840984/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ggml-org.llama-vscode"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-animaapp-vscode-anima",
+  "name": "Frontier: Figma to React, leveraging your own design system and components",
+  "vendor": "AnimaApp",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "The first AI Coding assistant, tailored for frontend. Convert Figma to React code, by leveraging your existing codebase and reusing your design system components. (Frontier supp...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=AnimaApp.vscode-anima",
+  "logo": "https://animaapp.gallerycdn.vsassets.io/extensions/animaapp/vscode-anima/1.3.12/1737560479102/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "animaapp.vscode-anima"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-danlambiase-lmstudio-copilot-provider",
+  "name": "LM Studio for Copilot Chat",
+  "vendor": "Dan Lambiase",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Use local LM Studio models inside VS Code Copilot Chat with streaming, tool calling, and optional image generation.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=DanLambiase.lmstudio-copilot-provider",
+  "logo": "https://danlambiase.gallerycdn.vsassets.io/extensions/danlambiase/lmstudio-copilot-provider/1.30.21/1797207171555/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "danlambiase.lmstudio-copilot-provider"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-sapse-adt-vscode",
+  "name": "ABAP Development Tools for VS Code",
+  "vendor": "SAP SE",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "The official ABAP development tools for your preferred editor, with integrated AI support.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=SAPSE.adt-vscode",
+  "logo": "https://sapse.gallerycdn.vsassets.io/extensions/sapse/adt-vscode/1.2.2/1798063984213/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "sapse.adt-vscode"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-microchip-mplab-ai-coding-assistant",
+  "name": "MPLAB AI Coding Assistant",
+  "vendor": "Microchip Technology",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "An AI code assistant optimized for using Microchip products.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Microchip.mplab-ai-coding-assistant",
+  "logo": "https://microchip.gallerycdn.vsassets.io/extensions/microchip/mplab-ai-coding-assistant/1.2.4/1778132993897/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "microchip.mplab-ai-coding-assistant"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-ms-semantic-kernel-semantic-kernel",
+  "name": "Semantic Kernel Tools",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "AI Tools for Semantic Kernel",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ms-semantic-kernel.semantic-kernel",
+  "logo": "https://ms-semantic-kernel.gallerycdn.vsassets.io/extensions/ms-semantic-kernel/semantic-kernel/0.13.0/1747655147503/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ms-semantic-kernel.semantic-kernel"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-diegosouzapw-omnicopilot",
+  "name": "OmniRoute by Cheaper Inference for GitHub Copilot Chat",
+  "vendor": "Diego Rodrigues de Sa e Souza",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "OmniRoute by Cheaper Inference. Created by Diego Souza. Unified AI router, MIT, self-hosted, free.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=diegosouzapw.omnicopilot",
+  "logo": "https://diegosouzapw.gallerycdn.vsassets.io/extensions/diegosouzapw/omnicopilot/1.5.5/1797205382271/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "diegosouzapw.omnicopilot"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-multi-multi-nightly",
+  "name": "Multi (Nightly) – Frontier AI Coding Agent",
+  "vendor": "multi",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Frontier AI Coding Agent for Builders Who Ship.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Multi.multi-nightly",
+  "logo": "https://multi.gallerycdn.vsassets.io/extensions/multi/multi-nightly/0.0.144/1797567672639/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "multi.multi-nightly"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-acebunny00-gemini-cli-launcher",
+  "name": "Gemini CLI Launcher",
+  "vendor": "acebunny00",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Gemini CLI를 편하게 사용할 수 있습니다.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=acebunny00.gemini-cli-launcher",
+  "logo": "https://acebunny00.gallerycdn.vsassets.io/extensions/acebunny00/gemini-cli-launcher/0.1.0/1757101262521/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "acebunny00.gemini-cli-launcher"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-al-rimi-tomcat",
+  "name": "Tomcat",
+  "vendor": "Al-rimi",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "AI-Assisted Java EE Support Extension for Tomcat",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Al-rimi.tomcat",
+  "logo": "https://al-rimi.gallerycdn.vsassets.io/extensions/al-rimi/tomcat/4.2.5/1777518929057/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "al-rimi.tomcat"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-sayaib-hue-console",
+  "name": "DevSnip Pro: API & Database Client, AI & Developer Toolkit",
+  "vendor": "Sayaib Sarkar",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Free REST API client for VS Code, no account needed: send HTTP and GraphQL requests with environments, collections and cURL import. Plus a database client for PostgreSQL, MySQL,...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=sayaib.hue-console",
+  "logo": "https://sayaib.gallerycdn.vsassets.io/extensions/sayaib/hue-console/11.95.3/1797946411029/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "sayaib.hue-console"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-pydocgenai-pydocgenai",
+  "name": "Python DocString Generator AI",
+  "vendor": "pyDocGenAI",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Python docstring generator, for functions, based on deep learning model, configurable.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=pyDocGenAI.pyDocGenAI",
+  "logo": "https://pydocgenai.gallerycdn.vsassets.io/extensions/pydocgenai/pydocgenai/1.0.2/1616072986256/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "pydocgenai.pydocgenai"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-manassahu-openai-developer",
+  "name": "OpenAI Developer",
+  "vendor": "Manas Sahu",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Integration with OpenAI models ChatGPT(GPT3.5), Codex and Image for Developer.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ManasSahu.openai-developer",
+  "logo": "https://manassahu.gallerycdn.vsassets.io/extensions/manassahu/openai-developer/0.0.4/1679377496611/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "manassahu.openai-developer"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-khaled-vscode-openrouter-extension",
+  "name": "OpenRouter AI",
+  "vendor": "khaled",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "VSCode web extension that integrates OpenRouter API for code completion and chat.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=khaled.vscode-openrouter-extension",
+  "logo": "https://marketplace.visualstudio.com/favicon.ico",
+  "extension_tokens": [
+   "khaled.vscode-openrouter-extension"
+  ],
+  "rating": 1,
+  "rating_label": "fraco"
+ },
+ {
+  "id": "mkt-mattflower-aider",
+  "name": "Aider",
+  "vendor": "MattFlower",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "VSCode extension for running Aider",
+  "website": "https://marketplace.visualstudio.com/items?itemName=MattFlower.aider",
+  "logo": "https://mattflower.gallerycdn.vsassets.io/extensions/mattflower/aider/0.0.9/1703037199984/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "mattflower.aider"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-koda-koda",
+  "name": "Koda",
+  "vendor": "Koda",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "AI сервис для разработчиков",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Koda.koda",
+  "logo": "https://koda.gallerycdn.vsassets.io/extensions/koda/koda/2.3.1/1798042901249/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "koda.koda"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-fabric-vscode-fabric-mcp-server",
+  "name": "Microsoft Fabric MCP Server",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Provides Model Context Protocol (MCP) integration and tooling for Fabric in Visual Studio Code.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=fabric.vscode-fabric-mcp-server",
+  "logo": "https://fabric.gallerycdn.vsassets.io/extensions/fabric/vscode-fabric-mcp-server/1.9.0/1796042949990/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "fabric.vscode-fabric-mcp-server"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-tahabasri-snippets",
+  "name": "Snippets",
+  "vendor": "Taha BASRI",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Supercharge your Snippets in VS Code — Manage your code snippets & AI prompts without quitting your editor.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=tahabasri.snippets",
+  "logo": "https://tahabasri.gallerycdn.vsassets.io/extensions/tahabasri/snippets/4.2.0/1783500401694/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "tahabasri.snippets"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-tabeyti-jenkins-jack",
+  "name": "Jenkins Jack",
+  "vendor": "tabeyti",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Jack into your Jenkins to streamline your Pipeline development and Jenkins management in VSCode. Execute Pipeline scripts remotely with real-time syntax highlighted output, acce...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=tabeyti.jenkins-jack",
+  "logo": "https://tabeyti.gallerycdn.vsassets.io/extensions/tabeyti/jenkins-jack/1.2.1/1633204022100/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "tabeyti.jenkins-jack"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-the0807-uv-toolkit",
+  "name": "UV Toolkit",
+  "vendor": "the0807",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "VS Code extension for uv, the fast Python package manager: manage packages, virtual environments and scripts from the command palette or Copilot, with PyPI links and lock file d...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=the0807.uv-toolkit",
+  "logo": "https://the0807.gallerycdn.vsassets.io/extensions/the0807/uv-toolkit/0.2.0/1797899802519/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "the0807.uv-toolkit"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-tstark-ia-gptcode",
+  "name": "IA-GPTCode",
+  "vendor": "SrStark",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "IA GPT Code aprovecha la inteligencia artificial de última generación para mejorar tu flujo de desarrollo.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=TStark.IA-GPTCode",
+  "logo": "https://tstark.gallerycdn.vsassets.io/extensions/tstark/ia-gptcode/1.0.0/1698873213683/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "tstark.ia-gptcode"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-markhutchins-beautify-vscode",
+  "name": "Beautify AI",
+  "vendor": "Mark Hutchins",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Beautify For VSCode",
+  "website": "https://marketplace.visualstudio.com/items?itemName=MarkHutchins.beautify-vscode",
+  "logo": "https://markhutchins.gallerycdn.vsassets.io/extensions/markhutchins/beautify-vscode/0.0.2/1744908806126/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "markhutchins.beautify-vscode"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-ibm-wca-core",
+  "name": "watsonx Code Assistant",
+  "vendor": "IBM",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Harness the power of generative AI inside your code editor",
+  "website": "https://marketplace.visualstudio.com/items?itemName=IBM.wca-core",
+  "logo": "https://ibm.gallerycdn.vsassets.io/extensions/ibm/wca-core/1.9.4/1791198826511/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ibm.wca-core"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-hidenobunagai-nvidia-nim-provider",
+  "name": "NVIDIA NIM Provider",
+  "vendor": "Hidenobu Nagai",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Use NVIDIA NIM models in GitHub Copilot Chat for VS Code",
+  "website": "https://marketplace.visualstudio.com/items?itemName=HidenobuNagai.nvidia-nim-provider",
+  "logo": "https://hidenobunagai.gallerycdn.vsassets.io/extensions/hidenobunagai/nvidia-nim-provider/0.3.14/1797973649517/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "hidenobunagai.nvidia-nim-provider"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-ainity-smartaicoder",
+  "name": "AI Smart Coder: AI-Generated Unit Tests, Code Review, Documentation, and Error F",
+  "vendor": "Ainity",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "AI Smart Coder is an intelligent coding companion designed to enhance your programming experience. Empowered by ChatGPT, it offers a range of advanced features, including AI-gen...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Ainity.SmartAICoder",
+  "logo": "https://ainity.gallerycdn.vsassets.io/extensions/ainity/smartaicoder/0.0.8/1720004921391/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ainity.smartaicoder"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-formulahendry-acp-client",
+  "name": "ACP Client",
+  "vendor": "Jun Han",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Agent Client Protocol client for VS Code — connect to GitHub Copilot, Claude Code, Gemini CLI, Qwen Code, Codex CLI, OpenCode, OpenClaw, Kiro CLI, Hermes Agent, and any ACP-comp...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=formulahendry.acp-client",
+  "logo": "https://formulahendry.gallerycdn.vsassets.io/extensions/formulahendry/acp-client/0.2.0/1778924184601/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "formulahendry.acp-client"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-ponicode-ponicode",
+  "name": "Ponicode",
+  "vendor": "Ponicode",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Ponicode is a quick and easy AI-powered solution for Javascript unit testing.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ponicode.ponicode",
+  "logo": "https://ponicode.gallerycdn.vsassets.io/extensions/ponicode/ponicode/0.71.4/1675698059519/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ponicode.ponicode"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-wisen-wisen-translate",
+  "name": "Wisen-Translate",
+  "vendor": "wisen",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "AI 鼠标悬浮翻译",
+  "website": "https://marketplace.visualstudio.com/items?itemName=wisen.wisen-translate",
+  "logo": "https://wisen.gallerycdn.vsassets.io/extensions/wisen/wisen-translate/2.0.4/1720604180008/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "wisen.wisen-translate"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-selfagency-opilot",
+  "name": "Opilot",
+  "vendor": "The Self Agency LLC",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Run Ollama models with full tool and vision support in GitHub Copilot Chat. Manage local and remote Ollama instances directly from VS Code.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=selfagency.opilot",
+  "logo": "https://selfagency.gallerycdn.vsassets.io/extensions/selfagency/opilot/1.8.4/1784171869165/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "selfagency.opilot"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-stackspotai-stackspotai",
+  "name": "StackSpot AI",
+  "vendor": "Stackspot AI",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "AI tool with code generation and chat capabilities.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=StackspotAI.StackSpotAI",
+  "logo": "https://stackspotai.gallerycdn.vsassets.io/extensions/stackspotai/stackspotai/4.0.5/1776209608544/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "stackspotai.stackspotai"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-ltmoerdani-opencode-copilot-chat",
+  "name": "OpenCode for Copilot Chat: BYOK 30+ AI Models",
+  "vendor": "Laksmana Tri Moerdani",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Use 30+ frontier AI models (DeepSeek V4, Kimi K2.6, GLM-5.1, Qwen3.7, MiMo V2.5, MiniMax M2.7, Claude Opus, GPT-5.5, Gemini 3.5, Grok) in GitHub Copilot Chat. Bring Your Own Key...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ltmoerdani.opencode-copilot-chat",
+  "logo": "https://ltmoerdani.gallerycdn.vsassets.io/extensions/ltmoerdani/opencode-copilot-chat/0.8.4/1796977592026/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ltmoerdani.opencode-copilot-chat"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-sethford-atlassian-mcp-server",
+  "name": "Atlassian MCP Server",
+  "vendor": "Seth Ford",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Connect VS Code to Atlassian (Jira/Confluence) via Model Context Protocol for AI-powered workflows",
+  "website": "https://marketplace.visualstudio.com/items?itemName=SethFord.atlassian-mcp-server",
+  "logo": "https://sethford.gallerycdn.vsassets.io/extensions/sethford/atlassian-mcp-server/1.0.0/1748803612418/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "sethford.atlassian-mcp-server"
+  ],
+  "rating": 1,
+  "rating_label": "fraco"
+ },
+ {
+  "id": "mkt-alvaai-alva",
+  "name": "Alva - AI Assistant, Chat & Code Lab",
+  "vendor": "Alva AI",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Autocorrect, secure, test, and improve code with AI",
+  "website": "https://marketplace.visualstudio.com/items?itemName=AlvaAI.Alva",
+  "logo": "https://alvaai.gallerycdn.vsassets.io/extensions/alvaai/alva/1.0.132/1701075231038/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "alvaai.alva"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-ms-vscode-vscode-copilot-data-analysis",
+  "name": "Data Analysis for Copilot",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "This tool extends the LLM's capabilities by allowing it to run Python code in a sandboxed Python environment (Pyodide) for a wide range of computational tasks and data manipulat...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ms-vscode.vscode-copilot-data-analysis",
+  "logo": "https://ms-vscode.gallerycdn.vsassets.io/extensions/ms-vscode/vscode-copilot-data-analysis/0.2.2/1730406603010/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ms-vscode.vscode-copilot-data-analysis"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-vbrocket-cursor-ai",
+  "name": "Cursor AI",
+  "vendor": "Ibrahim Abduallah",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "VS Code extension with Cursor-like AI functionality",
+  "website": "https://marketplace.visualstudio.com/items?itemName=vbrocket.cursor-ai",
+  "logo": "https://marketplace.visualstudio.com/favicon.ico",
+  "extension_tokens": [
+   "vbrocket.cursor-ai"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-dhananjaysenday-mcp--inspector",
+  "name": "MCP Inspector",
+  "vendor": "Dhananjay Senday",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Easily inspect and interact with MCP servers directly from Visual Studio Code—no need to download external inspectors. This extension provides seamless integration for monitorin...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=DhananjaySenday.mcp--inspector",
+  "logo": "https://dhananjaysenday.gallerycdn.vsassets.io/extensions/dhananjaysenday/mcp--inspector/1.0.4/1797963836257/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "dhananjaysenday.mcp--inspector"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-traycer-traycer-vscode",
+  "name": "Traycer",
+  "vendor": "Traycer",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "An AI-powered coding assistant that plans, implements, and reviews every change 🚀",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Traycer.traycer-vscode",
+  "logo": "https://traycer.gallerycdn.vsassets.io/extensions/traycer/traycer-vscode/2.16.10/1791168339128/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "traycer.traycer-vscode"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-pawelhuryn-grok-vscode-phuryn",
+  "name": "AFK Pilot: Grok Build, Muse Code, Antigravity, Claude Code, Codex, DeepSeek, Mis",
+  "vendor": "Paweł Huryn",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Seven coding agents in one window: Grok Build (Grok 4.7), Muse Code (Muse Wonder), Google Antigravity (Gemini 4 Neon), Claude Code (Opus 5.5), Codex (GPT-6.2 Sol), DeepSeek (V4...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=PawelHuryn.grok-vscode-phuryn",
+  "logo": "https://pawelhuryn.gallerycdn.vsassets.io/extensions/pawelhuryn/grok-vscode-phuryn/5.1.1/1798121391392/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "pawelhuryn.grok-vscode-phuryn"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-nicepkg-aide-pro",
+  "name": "Aide",
+  "vendor": "nicepkg",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Conquer Any Code in VSCode: One-Click Comments, Conversions, UI-to-Code, and AI Batch Processing of Files! 在 VSCode 中征服任何代码：一键注释、转换、UI 图生成代码、AI 批量处理文件！💪",
+  "website": "https://marketplace.visualstudio.com/items?itemName=nicepkg.aide-pro",
+  "logo": "https://nicepkg.gallerycdn.vsassets.io/extensions/nicepkg/aide-pro/2.3.1/1741403457210/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "nicepkg.aide-pro"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-monicaim-monica-code",
+  "name": "Monica Code",
+  "vendor": "Monica Team",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "The AI code assistant",
+  "website": "https://marketplace.visualstudio.com/items?itemName=MonicaIM.monica-code",
+  "logo": "https://monicaim.gallerycdn.vsassets.io/extensions/monicaim/monica-code/1.3.156/1748430767461/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "monicaim.monica-code"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-factory-factory-vscode-extension",
+  "name": "Droid - Factory's AI Coding Agent",
+  "vendor": "Factory",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Factory Droid for VS Code: Enterprise coding agents in your IDE",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Factory.factory-vscode-extension",
+  "logo": "https://factory.gallerycdn.vsassets.io/extensions/factory/factory-vscode-extension/0.2.3/1778193077846/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "factory.factory-vscode-extension"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-sethford-mcp-figma-extension",
+  "name": "MCP Figma Extension",
+  "vendor": "Seth Ford",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Visual Studio Code extension for seamless MCP Figma integration with AI assistants",
+  "website": "https://marketplace.visualstudio.com/items?itemName=SethFord.mcp-figma-extension",
+  "logo": "https://sethford.gallerycdn.vsassets.io/extensions/sethford/mcp-figma-extension/1.0.0/1748805200653/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "sethford.mcp-figma-extension"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-gocodeo-gocodeo",
+  "name": "GoCodeo: Best of Cursor and Lovable, Combined",
+  "vendor": "GoCodeo",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "AI agent for building and shipping full-stack apps inside VS Code, with one-click Vercel deploy, Supabase integration, and 100+ tool connections via MCP.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=GoCodeo.gocodeo",
+  "logo": "https://gocodeo.gallerycdn.vsassets.io/extensions/gocodeo/gocodeo/11.0.13/1752057864770/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "gocodeo.gocodeo"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-jlcodes-antigravity-cockpit",
+  "name": "Antigravity Cockpit",
+  "vendor": "jlcodes",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "A premium, dashboard-style quota monitor for Antigravity AI.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=jlcodes.antigravity-cockpit",
+  "logo": "https://jlcodes.gallerycdn.vsassets.io/extensions/jlcodes/antigravity-cockpit/2.1.52/1776603101172/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "jlcodes.antigravity-cockpit"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-rubberduck-rubberduck-vscode",
+  "name": "Rubberduck - ChatGPT for Visual Studio Code",
+  "vendor": "Rubberduck AI",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Generate code, edit code, explain code, generate tests, find bugs, diagnose errors, and even create your own conversation templates.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Rubberduck.rubberduck-vscode",
+  "logo": "https://rubberduck.gallerycdn.vsassets.io/extensions/rubberduck/rubberduck-vscode/1.21.0/1707058769405/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "rubberduck.rubberduck-vscode"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-verdentai-verdent",
+  "name": "Verdent for VS Code: State-of-the-art AI Coding Agent",
+  "vendor": "VerdentAI",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "The leading all-in-one coding agent for top-tier AI models — integrated, orchestrated, and fully unleashed. Achieved the highest SWE-bench Verified results among real production...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=VerdentAI.verdent",
+  "logo": "https://verdentai.gallerycdn.vsassets.io/extensions/verdentai/verdent/1.6.13/1783857664174/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "verdentai.verdent"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-airops-airops-data-sidekick",
+  "name": "AirOps",
+  "vendor": "AirOps",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Powerful AI apps you can customize & run at scale.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=AirOps.airops-data-sidekick",
+  "logo": "https://airops.gallerycdn.vsassets.io/extensions/airops/airops-data-sidekick/0.3.1/1680806513983/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "airops.airops-data-sidekick"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-parallel-universe-gpt-copilot",
+  "name": "GPT CoPilot",
+  "vendor": "parallel-universe",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "GPT-3 powered code explanation and documentation assistant",
+  "website": "https://marketplace.visualstudio.com/items?itemName=parallel-universe.gpt-copilot",
+  "logo": "https://parallel-universe.gallerycdn.vsassets.io/extensions/parallel-universe/gpt-copilot/0.0.4/1672363458638/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "parallel-universe.gpt-copilot"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-fedaykindev-openchamber",
+  "name": "OpenChamber",
+  "vendor": "FedaykinDev",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Ask an agent to edit a selection or compare solutions from several models. Review changes in VS Code. Requires OpenCode.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=FedaykinDev.openchamber",
+  "logo": "https://fedaykindev.gallerycdn.vsassets.io/extensions/fedaykindev/openchamber/2.12.0/1798114383040/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "fedaykindev.openchamber"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-sitoi-ai-commit",
+  "name": "AI Commit",
+  "vendor": "Sitoi",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Use OpenAI/Gemini/Claude/Azure API to review Git changes, generate conventional commit messages that meet the conventions, simplify the commit process, and keep the commit conve...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Sitoi.ai-commit",
+  "logo": "https://sitoi.gallerycdn.vsassets.io/extensions/sitoi/ai-commit/0.1.2/1777949777102/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "sitoi.ai-commit"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-learningengineeringoperations-learn-training-ai-assistant",
+  "name": "Learn Training AI Assistant",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Extensão de IA para VS Code.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=LearningEngineeringOperations.Learn-Training-AI-Assistant",
+  "logo": "https://learningengineeringoperations.gallerycdn.vsassets.io/extensions/learningengineeringoperations/learn-training-ai-assistant/1.1.55/1751011193479/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "learningengineeringoperations.learn-training-ai-assistant"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-errata-ai-vale-server",
+  "name": "Vale",
+  "vendor": "errata-ai",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "The official Visual Studio Code extension for Vale.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=errata-ai.vale-server",
+  "logo": "https://errata-ai.gallerycdn.vsassets.io/extensions/errata-ai/vale-server/0.15.3/1667939659904/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "errata-ai.vale-server"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-ecloud-zhanlu",
+  "name": "Zhanlu - AI Coding Assistant",
+  "vendor": "湛卢",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "your intelligent partner in software development with automatic code generation",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ecloud.zhanlu",
+  "logo": "https://ecloud.gallerycdn.vsassets.io/extensions/ecloud/zhanlu/2.8.0/1781076802228/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ecloud.zhanlu"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-safurai-safurai",
+  "name": "Safurai - AI Assistant for Javascript, Python, Typescript & more",
+  "vendor": "Safurai",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "JavaScript, Python, Java, Typescript & all other languages - AI Assistant plugin. Safurai let developers save time in searching, changing and optimizing code.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Safurai.Safurai",
+  "logo": "https://safurai.gallerycdn.vsassets.io/extensions/safurai/safurai/0.1.0/1685373631206/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "safurai.safurai"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-telerikinc-blazortemplatewizard",
+  "name": "Telerik UI for Blazor Productivity Tools",
+  "vendor": "Telerik",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Progress® Telerik® UI for Blazor Productivity Tools is a Visual Studio Code extension that brings together traditional developer productivity tools and MCP-powered AI capabiliti...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=TelerikInc.blazortemplatewizard",
+  "logo": "https://telerikinc.gallerycdn.vsassets.io/extensions/telerikinc/blazortemplatewizard/2.26.2/1796213494181/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "telerikinc.blazortemplatewizard"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-mistralai-mistral-code",
+  "name": "Mistral Code Enterprise",
+  "vendor": "Mistral AI",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Your AI coding copilot powered by state-of-the-art Mistral coding models",
+  "website": "https://marketplace.visualstudio.com/items?itemName=mistralai.mistral-code",
+  "logo": "https://mistralai.gallerycdn.vsassets.io/extensions/mistralai/mistral-code/1.15.3/1788938772837/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "mistralai.mistral-code"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-purecodeai-purecode-ai",
+  "name": "Purecode AI - AI Coding Agent for Legacy Codebases",
+  "vendor": "Purecode AI",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "The secure AI coding agent is built for enterprises and legacy codebases with deep codebase awareness. Accelerate legacy modernization, automate .NET Framework to Core migration...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=PurecodeAI.purecode-ai",
+  "logo": "https://purecodeai.gallerycdn.vsassets.io/extensions/purecodeai/purecode-ai/5.5.1/1789721138912/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "purecodeai.purecode-ai"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-lumidew-claude-color-theme",
+  "name": "Claude Theme",
+  "vendor": "Lumidew",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "A warm and comfortable theme pack inspired by Claude AI's web interface, includes both light and dark variants",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Lumidew.claude-color-theme",
+  "logo": "https://lumidew.gallerycdn.vsassets.io/extensions/lumidew/claude-color-theme/0.0.6/1770831688536/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "lumidew.claude-color-theme"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-cedricverlinden-cursor-dark",
+  "name": "Cursor Dark",
+  "vendor": "Cédric Verlinden",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "A copy of the Cursor AI editor theme from cursor.sh, repackaged for use in Visual Studio Code without needing the Cursor editor.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=cedricverlinden.cursor-dark",
+  "logo": "https://cedricverlinden.gallerycdn.vsassets.io/extensions/cedricverlinden/cursor-dark/2.2.0/1758131074237/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "cedricverlinden.cursor-dark"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-singularityinc-claude-notifier",
+  "name": "Claude Notifier",
+  "vendor": "Singularity Inc.",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Plays distinct sounds when Claude Code or Codex finishes a task or needs your input",
+  "website": "https://marketplace.visualstudio.com/items?itemName=SingularityInc.claude-notifier",
+  "logo": "https://singularityinc.gallerycdn.vsassets.io/extensions/singularityinc/claude-notifier/4.5.2/1793026114521/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "singularityinc.claude-notifier"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-telerikinc-aspnetcoretemplatewizard",
+  "name": "Telerik UI for ASP.NET Core Productivity Tools",
+  "vendor": "Telerik",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Progress® Telerik® UI for ASP.NET Core Productivity Tools is a Visual Studio Code extension that combines traditional developer productivity features and MCP-powered AI capabili...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=TelerikInc.aspnetcoretemplatewizard",
+  "logo": "https://telerikinc.gallerycdn.vsassets.io/extensions/telerikinc/aspnetcoretemplatewizard/2.27.2/1796213501159/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "telerikinc.aspnetcoretemplatewizard"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-techwithcarlos-cyberpunk-2021",
+  "name": "Cyberpunk 2021",
+  "vendor": "techwithcarlos",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "A vibrant and immersive VS Code theme designed for modern software development, AI-assisted coding, and agent-powered development workflows.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=techwithcarlos.cyberpunk-2021",
+  "logo": "https://techwithcarlos.gallerycdn.vsassets.io/extensions/techwithcarlos/cyberpunk-2021/2.0.8/1791163647823/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "techwithcarlos.cyberpunk-2021"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-davidnussio-vscode-jq-playground",
+  "name": "jq Playground — JSON Filter Notebook",
+  "vendor": "David Nussio",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Interactive jq notebook for VS Code — run filters with live results, autocomplete, AI-powered explain & fix, and multi-source data inputs",
+  "website": "https://marketplace.visualstudio.com/items?itemName=davidnussio.vscode-jq-playground",
+  "logo": "https://davidnussio.gallerycdn.vsassets.io/extensions/davidnussio/vscode-jq-playground/6.2.1/1798019470848/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "davidnussio.vscode-jq-playground"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-joycoder-joycoder-fe",
+  "name": "JoyCode(JD Coding Assistant)",
+  "vendor": "JoyCode",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "JoyCode AI coding assistant. Understand code, make changes, and complete development tasks using natural language.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=JoyCoder.joycoder-fe",
+  "logo": "https://joycoder.gallerycdn.vsassets.io/extensions/joycoder/joycoder-fe/3.9.7/1797608776331/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "joycoder.joycoder-fe"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-maxrall-inc-nexrall-coding",
+  "name": "Nexrall Code - Agent Coding",
+  "vendor": "Maxrall-Inc",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Your autonomous AI coding agent for VS Code: reads your codebase, edits files, runs commands and ships work end-to-end — with your approval at every step. One account for every...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Maxrall-Inc.nexrall-coding",
+  "logo": "https://maxrall-inc.gallerycdn.vsassets.io/extensions/maxrall-inc/nexrall-coding/2.0.31/1797190828413/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "maxrall-inc.nexrall-coding"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-kendoui-kendotemplatewizard",
+  "name": "Kendo UI Productivity Tools",
+  "vendor": "Kendo UI",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Progress® Kendo UI® Productivity Tools allows you to quickly scaffold apps built with KendoReact, Kendo UI for Angular, Kendo UI for Vue, or Kendo UI for jQuery using a visual w...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=KendoUI.kendotemplatewizard",
+  "logo": "https://kendoui.gallerycdn.vsassets.io/extensions/kendoui/kendotemplatewizard/2.30.2/1796213487631/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "kendoui.kendotemplatewizard"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-akvelonprimary-autocomment",
+  "name": "Auto Comment",
+  "vendor": "Akvelon",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Generate code comments automatically with AI",
+  "website": "https://marketplace.visualstudio.com/items?itemName=AkvelonPrimary.autocomment",
+  "logo": "https://akvelonprimary.gallerycdn.vsassets.io/extensions/akvelonprimary/autocomment/1.4.10/1677832034873/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "akvelonprimary.autocomment"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-dhiwisepvtltd-dhiwisecodesync",
+  "name": "WiseGPT (Coding Assistant by DhiWise)",
+  "vendor": "DhiWise",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "WiseGPT analyzes your entire codebase to produce personalized, production-ready code without writing prompts.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=dhiwisepvtltd.dhiwisecodesync",
+  "logo": "https://dhiwisepvtltd.gallerycdn.vsassets.io/extensions/dhiwisepvtltd/dhiwisecodesync/3.4.3/1766477273443/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "dhiwisepvtltd.dhiwisecodesync"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-jianxiyan-talkx",
+  "name": "TalkX - ChatGPT GPT-4 Free AI code assistant",
+  "vendor": "jianxiyan",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "TalkX 通过将GPT/GPT-4集成到您的IDE，免费帮助开发人员大大加快了他们的工作效率。我们使用OpenAI的模型，建立了全球加速网络，拥有更高权限的OpenAI密钥。TalkX 使学习编程技术、解释和分析代码、生成测试用例、改进代码、检查安全性甚至解释高级概念变得容易。",
+  "website": "https://marketplace.visualstudio.com/items?itemName=jianxiyan.talkx",
+  "logo": "https://jianxiyan.gallerycdn.vsassets.io/extensions/jianxiyan/talkx/0.1.2/1699526712088/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "jianxiyan.talkx"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-aic-docify",
+  "name": "Docify AI - Docstring & comment writer",
+  "vendor": "AIC",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Your AI-powered code companion. Our first set of features includes docstring & comment writer and code-aware comment translation.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=AIC.docify",
+  "logo": "https://aic.gallerycdn.vsassets.io/extensions/aic/docify/1.3.5/1697172939357/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "aic.docify"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-jetbrains-jetbrains-ai-assistant",
+  "name": "AI Assistant by JetBrains",
+  "vendor": "JetBrains",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "AI Coding Agent, Chat, and Code Completion",
+  "website": "https://marketplace.visualstudio.com/items?itemName=JetBrains.jetbrains-ai-assistant",
+  "logo": "https://jetbrains.gallerycdn.vsassets.io/extensions/jetbrains/jetbrains-ai-assistant/0.0.20/1773315442471/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "jetbrains.jetbrains-ai-assistant"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-bini-vscode-gemini-assistant",
+  "name": "Gemini Assistant",
+  "vendor": "Bini",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "AI coding assistant powered by Google's Gemini LLM",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Bini.vscode-gemini-assistant",
+  "logo": "https://bini.gallerycdn.vsassets.io/extensions/bini/vscode-gemini-assistant/0.1.4/1743108756519/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "bini.vscode-gemini-assistant"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-wso2-ballerina",
+  "name": "Ballerina",
+  "vendor": "WSO2",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Ballerina Language support, debugging, graphical visualization, AI-based data-mapping and many more.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=WSO2.ballerina",
+  "logo": "https://wso2.gallerycdn.vsassets.io/extensions/wso2/ballerina/6.0.4/1797910452215/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "wso2.ballerina"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-welltestedai-fluttergpt",
+  "name": "CommandDash: AI Code Agents for libraries",
+  "vendor": "CommandDash",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Only AI Copilot to integrate libraries with expert agents",
+  "website": "https://marketplace.visualstudio.com/items?itemName=WelltestedAI.fluttergpt",
+  "logo": "https://welltestedai.gallerycdn.vsassets.io/extensions/welltestedai/fluttergpt/0.5.2/1727676905719/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "welltestedai.fluttergpt"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-futuretechnexus-getbotai",
+  "name": "GetBotAI Code assistant",
+  "vendor": "FutureTechNexus",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "GetBotAI is your AI assistant designed to assist developers and software engineers by offering real-time code completion, bug fixes, error identification, code explanation, code...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=FutureTechNexus.getbotai",
+  "logo": "https://futuretechnexus.gallerycdn.vsassets.io/extensions/futuretechnexus/getbotai/4.0.2/1770685998621/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "futuretechnexus.getbotai"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-pythagoratechnologies-pythagora-vs-code",
+  "name": "Pythagora",
+  "vendor": "Pythagora Technologies Inc.",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "All in one AI development platform.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=PythagoraTechnologies.pythagora-vs-code",
+  "logo": "https://pythagoratechnologies.gallerycdn.vsassets.io/extensions/pythagoratechnologies/pythagora-vs-code/2.6.19/1765812517616/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "pythagoratechnologies.pythagora-vs-code"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-captainstack-captain-stack",
+  "name": "Captain Stack",
+  "vendor": "Captain Stack",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Code faster with AI, or find snippets from StackOverflow, Gist",
+  "website": "https://marketplace.visualstudio.com/items?itemName=captainstack.captain-stack",
+  "logo": "https://captainstack.gallerycdn.vsassets.io/extensions/captainstack/captain-stack/0.6.1/1721134451858/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "captainstack.captain-stack"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-mutable-ai-mutable-ai",
+  "name": "Mutable.ai",
+  "vendor": "mutable-ai",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "AI Accelerated Programming: Copilot alternative (autocomplete and more): Python, Go, Javascript, Typescript, Rust, Solidity & more",
+  "website": "https://marketplace.visualstudio.com/items?itemName=mutable-ai.mutable-ai",
+  "logo": "https://mutable-ai.gallerycdn.vsassets.io/extensions/mutable-ai/mutable-ai/3.1.4/1704293662830/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "mutable-ai.mutable-ai"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-kimseungtae-aicodehelper",
+  "name": "AICodeHelper",
+  "vendor": "Kim seungtae",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "AI-based coding assistant",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Kimseungtae.aicodehelper",
+  "logo": "https://kimseungtae.gallerycdn.vsassets.io/extensions/kimseungtae/aicodehelper/0.0.103/1709976084462/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "kimseungtae.aicodehelper"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-denizhandaklr-glm-chat-provider",
+  "name": "GLM Chat Provider",
+  "vendor": "Denizhan Dakılır",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Z.AI GLM models as VS Code Language Model Chat Provider",
+  "website": "https://marketplace.visualstudio.com/items?itemName=DenizhanDaklr.glm-chat-provider",
+  "logo": "https://denizhandaklr.gallerycdn.vsassets.io/extensions/denizhandaklr/glm-chat-provider/0.9.5/1792686319359/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "denizhandaklr.glm-chat-provider"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-huasheng-cursor-rules-huasheng",
+  "name": "花生: 中文 Cursor Rules",
+  "vendor": "huasheng",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "YouTube/B站博主 AI进化论-花生出品的Cursor rules插件，自动帮你创建中文.cursorrules文件",
+  "website": "https://marketplace.visualstudio.com/items?itemName=huasheng.cursor-rules-huasheng",
+  "logo": "https://huasheng.gallerycdn.vsassets.io/extensions/huasheng/cursor-rules-huasheng/0.0.8/1736578345997/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "huasheng.cursor-rules-huasheng"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-iflow-cli-iflow-cli-vscode-ide-companion",
+  "name": "iFlow",
+  "vendor": "iFlow",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "JavaScript, Python, Java, Typescript & all other languages - AI Code completion plugin.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=iflow-cli.iflow-cli-vscode-ide-companion",
+  "logo": "https://iflow-cli.gallerycdn.vsassets.io/extensions/iflow-cli/iflow-cli-vscode-ide-companion/0.3.9/1772781137739/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "iflow-cli.iflow-cli-vscode-ide-companion"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-easycodeai-copilot-chatgpt-vscode",
+  "name": "EasyCode Copilot Chat",
+  "vendor": "EasyCode AI",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Your AI Copilot with chat, autocomplete, and codebase understanding. No account or API key required.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=EasyCodeAI.copilot-chatgpt-vscode",
+  "logo": "https://easycodeai.gallerycdn.vsassets.io/extensions/easycodeai/copilot-chatgpt-vscode/0.8.8/1686038439140/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "easycodeai.copilot-chatgpt-vscode"
+  ],
+  "rating": 1,
+  "rating_label": "fraco"
+ },
+ {
+  "id": "mkt-pcsoftware-readable",
+  "name": "Readable - AI Generated Comments",
+  "vendor": "Puri Chapman Software LLC",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "🚀 Instantly generate detailed comments for your code using AI. Supports Javascript, TypeScript, Python, JSX/TSX, C, C#, C++, Java, and PHP",
+  "website": "https://marketplace.visualstudio.com/items?itemName=pcsoftware.readable",
+  "logo": "https://pcsoftware.gallerycdn.vsassets.io/extensions/pcsoftware/readable/2.1.1/1717069156176/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "pcsoftware.readable"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-leonkohli-snapsource",
+  "name": "Copy4AI - Copy Project Code to ChatGPT",
+  "vendor": "Leon Kohli",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Easily copy file and folder contents with project tree structure to clipboard for AI (LLM/ChatGPT/Claude/...) context.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=LeonKohli.snapsource",
+  "logo": "https://leonkohli.gallerycdn.vsassets.io/extensions/leonkohli/snapsource/2.3.0/1790843205103/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "leonkohli.snapsource"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-srdcloud-srd-copilot-vscode",
+  "name": "SRD CodeFree",
+  "vendor": "China Telecom Research Institute",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Your AI programming assistant, helping you focus on improving productivity.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=srdcloud.srd-copilot-vscode",
+  "logo": "https://srdcloud.gallerycdn.vsassets.io/extensions/srdcloud/srd-copilot-vscode/3.4.1/1796982799718/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "srdcloud.srd-copilot-vscode"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-ms-daw-tca-ado-productivity-copilot",
+  "name": "Git DevOps Assistant (MCP Powered)",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "AI-powered Azure DevOps and GitHub assistant for GitHub Copilot — work items, pull requests, issues, pipelines, GitHub Actions, and code search in VS Code",
+  "website": "https://marketplace.visualstudio.com/items?itemName=MS-DAW-TCA.ado-productivity-copilot",
+  "logo": "https://ms-daw-tca.gallerycdn.vsassets.io/extensions/ms-daw-tca/ado-productivity-copilot/1.9.3/1795091843894/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ms-daw-tca.ado-productivity-copilot"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-saoudrizwan-cline-nightly",
+  "name": "Cline (Nightly)",
+  "vendor": "Cline",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Autonomous coding agent right in your IDE, capable of creating/editing files, running commands, using the browser, and more with your permission every step of the way.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=saoudrizwan.cline-nightly",
+  "logo": "https://saoudrizwan.gallerycdn.vsassets.io/extensions/saoudrizwan/cline-nightly/4.1.1787120839/1787121153883/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "saoudrizwan.cline-nightly"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-supercomplete-vscode-supercomplete",
+  "name": "∞ AI Agent & Formatter - Format plaintext, txt, xml, python, java, markdown, lat",
+  "vendor": "Supercomplete",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Multi Window Unlimited AI + Text Formatter for plaintext, txt, xml, python, java, markdown, latex, etc. and Free AI Agentic Chat",
+  "website": "https://marketplace.visualstudio.com/items?itemName=supercomplete.vscode-supercomplete",
+  "logo": "https://supercomplete.gallerycdn.vsassets.io/extensions/supercomplete/vscode-supercomplete/1.4.20/1797371888977/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "supercomplete.vscode-supercomplete"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-ms-windows-ai-studio-microsoft-ai-tools-pack",
+  "name": "Microsoft AI Tools Extension Pack",
+  "vendor": "Microsoft",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "A curated set of essential extensions for building generative AI applications and agents in Visual Studio Code.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=ms-windows-ai-studio.microsoft-ai-tools-pack",
+  "logo": "https://ms-windows-ai-studio.gallerycdn.vsassets.io/extensions/ms-windows-ai-studio/microsoft-ai-tools-pack/0.1.0/1747193878899/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "ms-windows-ai-studio.microsoft-ai-tools-pack"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-namdang-ollama-copilot-vscode",
+  "name": "Ollama Copilot VS Code",
+  "vendor": "namdang",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Ollama Copilot: Harness the power of Ollama with autocomplete and chat without leaving VS Code",
+  "website": "https://marketplace.visualstudio.com/items?itemName=namdang.ollama-copilot-vscode",
+  "logo": "https://namdang.gallerycdn.vsassets.io/extensions/namdang/ollama-copilot-vscode/1.0.1/1769691270425/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "namdang.ollama-copilot-vscode"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-acrolinx-vscode-sidebar",
+  "name": "Acrolinx for Visual Studio Code",
+  "vendor": "Acrolinx",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Acrolinx is an AI-powered platform that eliminates content chaos and delivers strategy-aligned content, at scale.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=acrolinx.vscode-sidebar",
+  "logo": "https://acrolinx.gallerycdn.vsassets.io/extensions/acrolinx/vscode-sidebar/1.2.3/1705940795804/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "acrolinx.vscode-sidebar"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-specstory-specstory-vscode",
+  "name": "SpecStory",
+  "vendor": "SpecStory",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Save, export, search and share AI chat history from Cursor, VS Code Copilot, Claude Code, Codex, Gemini, OpenCode and more",
+  "website": "https://marketplace.visualstudio.com/items?itemName=SpecStory.specstory-vscode",
+  "logo": "https://specstory.gallerycdn.vsassets.io/extensions/specstory/specstory-vscode/2.5.0/1793987928958/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "specstory.specstory-vscode"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-andrewzhang-scribeai",
+  "name": "ChatGPT & GPT extension - ScribeAI",
+  "vendor": "Andrew Zhang",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "🚀 Use ChatGPT & GPT right inside VSCode to enhance and automate your coding with AI-powered assistance",
+  "website": "https://marketplace.visualstudio.com/items?itemName=AndrewZhang.scribeai",
+  "logo": "https://andrewzhang.gallerycdn.vsassets.io/extensions/andrewzhang/scribeai/1.2.1/1685119082812/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "andrewzhang.scribeai"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-badboy17g-clara-copilot",
+  "name": "clara-copilot",
+  "vendor": "BadBoy17G",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Clara Copilot V3",
+  "website": "https://marketplace.visualstudio.com/items?itemName=BadBoy17G.clara-copilot",
+  "logo": "https://marketplace.visualstudio.com/favicon.ico",
+  "extension_tokens": [
+   "badboy17g.clara-copilot"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-aquilalabs-superflex",
+  "name": "Superflex: AI Frontend Assistant, Figma to React/Vue/NextJS/Angular (Powered by ",
+  "vendor": "Aquila Labs",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Transform Figma designs into production-ready code with Superflex, your AI-powered assistant in VSCode. Built on GPT & Claude, Superflex generates clean, reusable code in second...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=aquilalabs.superflex",
+  "logo": "https://aquilalabs.gallerycdn.vsassets.io/extensions/aquilalabs/superflex/1.4.4/1763559224523/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "aquilalabs.superflex"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-aone-aone-copilot",
+  "name": "Aone Copilot",
+  "vendor": "Aone",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "JavaScript, Python, Java, Typescript & all other languages - AI Code completion plugin.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Aone.aone-copilot",
+  "logo": "https://aone.gallerycdn.vsassets.io/extensions/aone/aone-copilot/3.2.99/1778086057414/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "aone.aone-copilot"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-codeparrot-ai-codeparrot",
+  "name": "CodeParrot AI: Figma to Code || Design To Code Copilot",
+  "vendor": "CodeParrot.ai",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Code Parrot converts Design to code. Get production ready UI components from Figma files or Images. Supports React, Flutter, HTML and more. Ship stunning UI lightning Fast.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=CodeParrot-ai.codeParrot",
+  "logo": "https://codeparrot-ai.gallerycdn.vsassets.io/extensions/codeparrot-ai/codeparrot/1.13.0/1744261294134/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "codeparrot-ai.codeparrot"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-buildwithlayer-sqlalchemy-integration-expert-jyszg",
+  "name": "SQLAlchemy",
+  "vendor": "buildwithlayer",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "An AI Chat System Trained on the latest SQLAlchemy Documentation",
+  "website": "https://marketplace.visualstudio.com/items?itemName=buildwithlayer.sqlalchemy-integration-expert-jYSzG",
+  "logo": "https://buildwithlayer.gallerycdn.vsassets.io/extensions/buildwithlayer/sqlalchemy-integration-expert-jyszg/0.0.13/1740523961608/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "buildwithlayer.sqlalchemy-integration-expert-jyszg"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-punal100-antigravity-copilot",
+  "name": "Antigravity for Copilot",
+  "vendor": "punal100",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Use Google Antigravity models (Claude, Gemini) in GitHub Copilot Chat via CLIProxyAPI",
+  "website": "https://marketplace.visualstudio.com/items?itemName=punal100.antigravity-copilot",
+  "logo": "https://punal100.gallerycdn.vsassets.io/extensions/punal100/antigravity-copilot/1.6.0/1768843627846/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "punal100.antigravity-copilot"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-locofy-locofy-vs-code-extension",
+  "name": "Locofy.ai - Frontend development accelerated with design to code AI",
+  "vendor": "Locofy.ai",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Easily bring Locofy.ai generated code from your design files into VS Code, Cursor and Antigravity.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Locofy.locofy-vs-code-extension",
+  "logo": "https://locofy.gallerycdn.vsassets.io/extensions/locofy/locofy-vs-code-extension/1.1.18/1778680143757/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "locofy.locofy-vs-code-extension"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-amanvishnoi777-xcode",
+  "name": "xcode",
+  "vendor": "AmanVishnoi777",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Visual Studio Code extension for AI-powered code completion.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=AmanVishnoi777.xcode",
+  "logo": "https://marketplace.visualstudio.com/favicon.ico",
+  "extension_tokens": [
+   "amanvishnoi777.xcode"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-run-ai-vscode-genv",
+  "name": "GPU Environments",
+  "vendor": "Run.ai",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Lets you interactively control, configure and monitor the GPU resources that you are using.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=run-ai.vscode-genv",
+  "logo": "https://run-ai.gallerycdn.vsassets.io/extensions/run-ai/vscode-genv/0.3.0/1686557726086/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "run-ai.vscode-genv"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-thinker-font-awesome",
+  "name": "Font Awesome",
+  "vendor": "Thinker",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Browse 50,000+ free icons from multiple popular libraries in VS Code. MCP tools help AI find and use icons in your pages. Search, copy, save, or add custom folders, archives, an...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Thinker.font-awesome",
+  "logo": "https://thinker.gallerycdn.vsassets.io/extensions/thinker/font-awesome/8.2.0/1798124133088/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "thinker.font-awesome"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-vegamo-deepcode-vscode",
+  "name": "Deep Code",
+  "vendor": "VegaMo",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Deep Code VSCode companion — AI-assisted development in your editor",
+  "website": "https://marketplace.visualstudio.com/items?itemName=vegamo.deepcode-vscode",
+  "logo": "https://vegamo.gallerycdn.vsassets.io/extensions/vegamo/deepcode-vscode/0.7.2/1797569721671/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "vegamo.deepcode-vscode"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-qiskit-qiskit-vscode",
+  "name": "Qiskit Code Assistant (Beta)",
+  "vendor": "qiskit",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Write and optimize Qiskit code with a generative AI code assistant powered by IBM watsonx",
+  "website": "https://marketplace.visualstudio.com/items?itemName=qiskit.qiskit-vscode",
+  "logo": "https://qiskit.gallerycdn.vsassets.io/extensions/qiskit/qiskit-vscode/0.16.1/1771255452649/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "qiskit.qiskit-vscode"
+  ],
+  "rating": 4,
+  "rating_label": "muito bom"
+ },
+ {
+  "id": "mkt-abacusai-abacusai-agent",
+  "name": "Abacus AI Agent: AI Coding Agent for Any Model",
+  "vendor": "AbacusAI",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Coding agent for VS Code with any model. Use one Abacus AI plan, your ChatGPT subscription, your own API keys, or local models like Ollama.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=AbacusAI.abacusai-agent",
+  "logo": "https://abacusai.gallerycdn.vsassets.io/extensions/abacusai/abacusai-agent/1.91.4/1798040535951/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "abacusai.abacusai-agent"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-codesnippetsai-codesnippetsai",
+  "name": "Code Snippets AI - GPT-4 & Google PaLM2",
+  "vendor": "Code Snippets AI",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Turn Your Questions Into Code with ChatGPT, GPT-4 & Google PaLM2. Works with JavaScript, TypeScript, Python, C++, Java, PHP, Ruby & Others.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=CodeSnippetsAI.codesnippetsai",
+  "logo": "https://codesnippetsai.gallerycdn.vsassets.io/extensions/codesnippetsai/codesnippetsai/1.1.4/1688128196177/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "codesnippetsai.codesnippetsai"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-deepecon-stata-mcp",
+  "name": "Stata MCP",
+  "vendor": "OpenEcon.ai",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Stata MCP Extension for VS Code, Cursor, and Antigravity IDE",
+  "website": "https://marketplace.visualstudio.com/items?itemName=DeepEcon.stata-mcp",
+  "logo": "https://deepecon.gallerycdn.vsassets.io/extensions/deepecon/stata-mcp/0.5.3/1783301895517/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "deepecon.stata-mcp"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-rajuppadhyay-specflow-steps-definition-generator",
+  "name": "Reqnroll/SpecFlow Steps Definition Generator (With AI Assistant)",
+  "vendor": "Raj Uppadhyay",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Tool to generate the Reqnroll/SpecFlow step definition in VS Code with with familiar Visual Studio IDE experince with additional options to generate full Binding class.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=RajUppadhyay.specflow-steps-definition-generator",
+  "logo": "https://rajuppadhyay.gallerycdn.vsassets.io/extensions/rajuppadhyay/specflow-steps-definition-generator/2.1.1/1738409524405/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "rajuppadhyay.specflow-steps-definition-generator"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-denizhandaklr-minimax-vscode",
+  "name": "MiniMax (coding)",
+  "vendor": "Denizhan Dakılır",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Language model provider for GitHub Copilot in VS Code: use MiniMax text models for programming with a Token Plan API key. Does not add speech, video, or image generation APIs.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=DenizhanDaklr.minimax-vscode",
+  "logo": "https://denizhandaklr.gallerycdn.vsassets.io/extensions/denizhandaklr/minimax-vscode/1.6.6/1792686271024/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "denizhandaklr.minimax-vscode"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-aiqubit-claude",
+  "name": "Claude(Claude for Visual Studio Code)",
+  "vendor": "aiqubit",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Claude integration for Visual Studio Code.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=aiqubit.claude",
+  "logo": "https://aiqubit.gallerycdn.vsassets.io/extensions/aiqubit/claude/0.1.0/1710567211618/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "aiqubit.claude"
+  ],
+  "rating": 1,
+  "rating_label": "fraco"
+ },
+ {
+  "id": "mkt-vivswan-litellm-vscode-chat",
+  "name": "LiteLLM Provider for GitHub Copilot Chat",
+  "vendor": "Vivswan",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Use 100+ LLMs in GitHub Copilot Chat through your LiteLLM proxy: streaming, tool calling, vision, reasoning, and multiple servers. Works with OpenAI, Anthropic, Gemini, Bedrock,...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=vivswan.litellm-vscode-chat",
+  "logo": "https://vivswan.gallerycdn.vsassets.io/extensions/vivswan/litellm-vscode-chat/1.2.1/1797227106733/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "vivswan.litellm-vscode-chat"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-aryansrao-deekseek-extension",
+  "name": "DeepSeek extension",
+  "vendor": "aryansrao",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "An unofficial deepseek extension for vscode",
+  "website": "https://marketplace.visualstudio.com/items?itemName=aryansrao.deekseek-extension",
+  "logo": "https://aryansrao.gallerycdn.vsassets.io/extensions/aryansrao/deekseek-extension/1.0.1/1741102923330/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "aryansrao.deekseek-extension"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-vicanent-gcmp",
+  "name": "AI Chat Models",
+  "vendor": "VicBilibily",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Extension that provides ZhipuAI, MiniMax, MoonshotAI, DeepSeek, DashScope, Volcengine, Tencent Cloud, Xiaomi MiMo, Baidu Qianfan, StepFun, Ant Ling, XunFei Astron, and LongCat m...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=vicanent.gcmp",
+  "logo": "https://vicanent.gallerycdn.vsassets.io/extensions/vicanent/gcmp/0.29.15/1798110130762/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "vicanent.gcmp"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-unitychina-codely",
+  "name": "Codely - 您的贴身代码助手",
+  "vendor": "Unity China",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Codely 是您的内部 AI 代码智能助手，基于 VS Code + Continue.Dev 构建",
+  "website": "https://marketplace.visualstudio.com/items?itemName=UnityChina.codely",
+  "logo": "https://unitychina.gallerycdn.vsassets.io/extensions/unitychina/codely/5.0.0/1796726433792/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "unitychina.codely"
+  ],
+  "rating": 3,
+  "rating_label": "bom"
+ },
+ {
+  "id": "mkt-sigasi-sigasi-visual-hdl",
+  "name": "VHDL & SystemVerilog IDE by Sigasi",
+  "vendor": "Sigasi",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Real-time linting, navigation, diagrams, and UVM for SystemVerilog, Verilog, and VHDL. MCP for coding agents. Free Community Edition.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Sigasi.sigasi-visual-hdl",
+  "logo": "https://sigasi.gallerycdn.vsassets.io/extensions/sigasi/sigasi-visual-hdl/2026.6.2026121609/1797430094070/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "sigasi.sigasi-visual-hdl"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-timheuer-awesome-copilot",
+  "name": "Awesome Copilot",
+  "vendor": "Tim Heuer",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Browse and download instructions, prompts, chat modes, and agents from the Awesome Copilot community",
+  "website": "https://marketplace.visualstudio.com/items?itemName=TimHeuer.awesome-copilot",
+  "logo": "https://timheuer.gallerycdn.vsassets.io/extensions/timheuer/awesome-copilot/0.1.42/1772819996446/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "timheuer.awesome-copilot"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-darrison-python-essentials-pack",
+  "name": "Python Essentials Pack",
+  "vendor": "darrison",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "A lean, curated extension pack for Python in VS Code: language support, Ruff linting and formatting, Jupyter notebooks, GitLens, Docker, WSL, Postman, and Claude Code.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=darrison.python-essentials-pack",
+  "logo": "https://darrison.gallerycdn.vsassets.io/extensions/darrison/python-essentials-pack/1.0.1/1790560400158/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "darrison.python-essentials-pack"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-anytechiestudio-graphify-vscode",
+  "name": "Graphify",
+  "vendor": "Anytechie Studio",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Interactive Knowledge Graphs for AI-assisted coding",
+  "website": "https://marketplace.visualstudio.com/items?itemName=AnytechieStudio.graphify-vscode",
+  "logo": "https://anytechiestudio.gallerycdn.vsassets.io/extensions/anytechiestudio/graphify-vscode/0.1.35/1779443008389/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "anytechiestudio.graphify-vscode"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-sema4ai-sema4ai",
+  "name": "Sema4.ai SDK",
+  "vendor": "Sema4.ai",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Sema4.ai SDK: Visual Studio Code Extension for Automation Tasks development",
+  "website": "https://marketplace.visualstudio.com/items?itemName=sema4ai.sema4ai",
+  "logo": "https://sema4ai.gallerycdn.vsassets.io/extensions/sema4ai/sema4ai/3.0.1/1797934179767/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "sema4ai.sema4ai"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-tianguaduizhang-claude-dev-china",
+  "name": "AI Code: Cline, Chat, Deepseek, 中文版",
+  "vendor": "甜瓜队长",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "在您的IDE中自动编码代理，能够在您的许可下创建/编辑文件、执行命令等等。支持deepseek模型",
+  "website": "https://marketplace.visualstudio.com/items?itemName=tianguaduizhang.claude-dev-china",
+  "logo": "https://tianguaduizhang.gallerycdn.vsassets.io/extensions/tianguaduizhang/claude-dev-china/4.0.12/1785171146429/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "tianguaduizhang.claude-dev-china"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-lyzoai-lyzo-ai",
+  "name": "Lyzo AI",
+  "vendor": "Lyzo",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Lyzo AI is your intelligent coding assistant—built to help you write, understand, and optimize code effortlessly.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=LyzoAI.lyzo-ai",
+  "logo": "https://lyzoai.gallerycdn.vsassets.io/extensions/lyzoai/lyzo-ai/8.0.2/1770812425872/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "lyzoai.lyzo-ai"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-anikghosh-ollama-copilot",
+  "name": "Ollama Copilot",
+  "vendor": "Anik Ghosh",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "AI-powered Coding Assistant",
+  "website": "https://marketplace.visualstudio.com/items?itemName=AnikGhosh.ollama-copilot",
+  "logo": "https://anikghosh.gallerycdn.vsassets.io/extensions/anikghosh/ollama-copilot/1.4.0/1711288435517/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "anikghosh.ollama-copilot"
+  ],
+  "rating": 1,
+  "rating_label": "fraco"
+ },
+ {
+  "id": "mkt-stardog-union-vscode-langserver-sparql",
+  "name": "SPARQL Language Server (with Stardog extensions)",
+  "vendor": "Stardog Union",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Language intelligence (autocomplete, diagnostics, etc.) for SPARQL (W3C + Stardog extensions)",
+  "website": "https://marketplace.visualstudio.com/items?itemName=stardog-union.vscode-langserver-sparql",
+  "logo": "https://marketplace.visualstudio.com/favicon.ico",
+  "extension_tokens": [
+   "stardog-union.vscode-langserver-sparql"
+  ],
+  "rating": 2,
+  "rating_label": "regular"
+ },
+ {
+  "id": "mkt-joouis-agent-maestro",
+  "name": "Agent Maestro",
+  "vendor": "Joouis",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Use GitHub Copilot models in Claude Code, Codex, Gemini CLI and more via local APIs. With Podium, review changes, approve commands and reply from your phone.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Joouis.agent-maestro",
+  "logo": "https://joouis.gallerycdn.vsassets.io/extensions/joouis/agent-maestro/3.1.0/1798110575458/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "joouis.agent-maestro"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-codeai-codeaipro",
+  "name": "Cline Pro - CodeAI",
+  "vendor": "CodeAI",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Cline中文增强版，完美替代Cursor",
+  "website": "https://marketplace.visualstudio.com/items?itemName=CodeAI.codeaipro",
+  "logo": "https://codeai.gallerycdn.vsassets.io/extensions/codeai/codeaipro/1.0.4/1757861754239/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "codeai.codeaipro"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-cgaspard-lmstudio-code",
+  "name": "LM Studio Code",
+  "vendor": "Corey Gaspard",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Agentic coding panel for your local LM Studio models. A Claude Code / Codex–style chat experience powered by the open-source OpenCode agent, running entirely against your local...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=cgaspard.lmstudio-code",
+  "logo": "https://cgaspard.gallerycdn.vsassets.io/extensions/cgaspard/lmstudio-code/0.38.0/1797171852742/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "cgaspard.lmstudio-code"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-grayhat-v0",
+  "name": "v0",
+  "vendor": "Grayhat",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "A vs-code extension for the infamous v0.dev. Create components using AI right here in your beloved IDE, VSCode!",
+  "website": "https://marketplace.visualstudio.com/items?itemName=grayhat.v0",
+  "logo": "https://grayhat.gallerycdn.vsassets.io/extensions/grayhat/v0/0.0.4/1704194596290/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "grayhat.v0"
+  ],
+  "rating": 1,
+  "rating_label": "fraco"
+ },
+ {
+  "id": "mkt-gen-sage-vscode",
+  "name": "Gen Sage",
+  "vendor": "Gen",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Safety for Agents — protects AI agent tool calls against dangerous commands, malicious URLs, and harmful file writes.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=Gen.sage-vscode",
+  "logo": "https://gen.gallerycdn.vsassets.io/extensions/gen/sage-vscode/0.15.0/1794234124393/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "gen.sage-vscode"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-zgsm-ai-zgsm",
+  "name": "CoStrict",
+  "vendor": "zgsm-ai",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "CoStrict - strict AI coder for enterprises, quality first, including AI Agent, AI CodeReview, AI Completion.",
+  "website": "https://marketplace.visualstudio.com/items?itemName=zgsm-ai.zgsm",
+  "logo": "https://zgsm-ai.gallerycdn.vsassets.io/extensions/zgsm-ai/zgsm/3.0.23/1790760354871/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "zgsm-ai.zgsm"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-mohammedabdulraffay-code-completer",
+  "name": "Codex-AI",
+  "vendor": "Mohammed Abdul Raffay",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "An AI code completion assistant powered by Gemini. Offers real-time ghost text suggestions in all languages — just press Tab to accept. 100% free, no hidden costs — simply plug...",
+  "website": "https://marketplace.visualstudio.com/items?itemName=MohammedAbdulRaffay.code-completer",
+  "logo": "https://mohammedabdulraffay.gallerycdn.vsassets.io/extensions/mohammedabdulraffay/code-completer/0.0.7/1748099759671/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "mohammedabdulraffay.code-completer"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ },
+ {
+  "id": "mkt-maazsaboowala-prompt2image-ai-generator",
+  "name": "Prompt2Image : AI Image Generator",
+  "vendor": "Maaz Saboowala",
+  "kind": "Extensão VS Code / IA (Marketplace)",
+  "description": "Generate images from text prompts directly into your project using AI",
+  "website": "https://marketplace.visualstudio.com/items?itemName=MaazSaboowala.prompt2image-ai-generator",
+  "logo": "https://maazsaboowala.gallerycdn.vsassets.io/extensions/maazsaboowala/prompt2image-ai-generator/1.0.2/1757340737425/Microsoft.VisualStudio.Services.Icons.Default",
+  "extension_tokens": [
+   "maazsaboowala.prompt2image-ai-generator"
+  ],
+  "rating": 5,
+  "rating_label": "excelente"
+ }
+]

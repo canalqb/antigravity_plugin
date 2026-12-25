@@ -734,11 +734,12 @@ class ModelSyncPreferenceTests(PluginTestBase):
              mock.patch.object(editors, "_installed_extension_dirs", return_value=extensions), \
              mock.patch.object(editors, "_workbuddy_detected", return_value=False):
             apps = editors.ai_apps_state()
-        self.assertGreaterEqual(len(apps), 50)
+        self.assertGreaterEqual(len(apps), 290)
         ids = {a["id"] for a in apps}
         self.assertIn("cline", ids)
         self.assertIn("github-copilot", ids)
         self.assertIn("antigravity", ids)
+        self.assertEqual(len(apps), len(ids))
         detected = [a for a in apps if a["detected"]]
         not_detected = [a for a in apps if not a["detected"]]
         self.assertEqual([a["id"] for a in detected], ["antigravity", "cline"])
