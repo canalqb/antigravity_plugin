@@ -349,11 +349,14 @@ class Handler(BaseHTTPRequestHandler):
         try:
             from . import editors
             wb = editors.sync_workbuddy_from_antigravity()
+            km = editors.sync_kimi_from_antigravity()
             if isinstance(res, dict):
                 res["workbuddy_sync"] = wb
+                res["kimi_sync"] = km
         except Exception as exc:
             if isinstance(res, dict):
                 res["workbuddy_sync"] = {"ok": False, "message": type(exc).__name__}
+                res["kimi_sync"] = {"ok": False, "message": type(exc).__name__}
         return res
 
     def _handle_write(self, method: str) -> None:
@@ -690,6 +693,7 @@ def make_server(host: str = "127.0.0.1", port: int | None = None) -> ThreadingHT
     try:
         from . import editors
         editors.sync_workbuddy_from_antigravity()
+        editors.sync_kimi_from_antigravity()
     except Exception:
         pass
     port = int(port or proxy_manager.get_web_port())

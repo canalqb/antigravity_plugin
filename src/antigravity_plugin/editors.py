@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import tomllib
 from pathlib import Path
 
 from . import db, providers, proxy_manager
@@ -867,6 +868,12 @@ def ai_apps_state() -> list[dict]:
             "rating": rating,
             "rating_label": app.get("rating_label") or RATING_LABELS.get(rating, "bom"),
             "config_path": cfg_path,
+            "integrated": bool(
+                path and (
+                    app["id"] in ("antigravity", "workbuddy")
+                    or (app["id"] == "kimi" and _kimi_integrated())
+                )
+            ),
             "detected": bool(path), "detected_path": path, "detected_source": source,
             "_order": idx,
         })
@@ -1027,6 +1034,91 @@ def sync_workbuddy_from_antigravity() -> dict:
         "managed": len(managed_entries), "managed_before": managed_before,
         "total": len(merged), "config_path": str(path),
     }
+
+KIMI_BLOCK_BEGIN = "# BEGIN ANTIGRAVITY CANALQB GATEWAY"
+KIMI_BLOCK_END = "# END ANTIGRAVITY CANALQB GATEWAY"
+
+def _kimi_config_path() -> Path:
+    return Path(os.path.expanduser("~")) / ".kimi-code" / "config.toml"
+
+def _kimi_integrated() -> bool:
+    try:
+        p = _kimi_config_path()
+        return p.is_file() and KIMI_BLOCK_BEGIN in p.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+
+def sync_kimi_from_antigravity() -> dict:
+    """Adiciona/atualiza um provedor OpenAI-compativel do gateway local no config do Kimi Code CLI."""
+    kimi_app = next((a for a in AI_AGENT_APPS if a["id"] == "kimi"), None)
+    if not kimi_app:
+        return {"ok": True, "skipped": True, "reason": "kimi_catalog_missing"}
+    detected_path, _ = _detect_ai_app(kimi_app, [])
+    if not detected_path:
+        return {"ok": True, "skipped": True, "reason": "kimi_not_detected"}
+    gateway = {m["id"]: m for m in providers.list_gateway_models()}
+    state = providers.list_antigravity_models_state()
+    selected: list[dict] = []
+    seen: set[str] = set()
+    for item in state.get("models") or []:
+        if not item.get("effective_in_antigravity") or not item.get("chat_compatible"):
+            continue
+        gm = gateway.get(item.get("id"))
+        if not gm:
+            continue
+        ext = str(gm.get("external_model_id") or "").strip()
+        if not ext or ext in seen:
+            continue
+        seen.add(ext)
+        selected.append(gm)
+    path = _kimi_config_path()
+    original = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
+    pattern = re.compile(re.escape(KIMI_BLOCK_BEGIN) + r".*?" + re.escape(KIMI_BLOCK_END) + r"\n?", re.S)
+    base_text = pattern.sub("", original).rstrip() + "\n"
+    def q(v: object) -> str:
+        return json.dumps(str(v), ensure_ascii=False)
+    lines = [
+        KIMI_BLOCK_BEGIN,
+        "[providers.antigravity-canalqb]",
+        'type = "openai"',
+        'base_url = %s' % q(_gateway_base()),
+        'api_key = "none"',
+        "",
+    ]
+    for gm in selected:
+        ext = str(gm.get("external_model_id") or "")
+        key = "canalqb/" + ext
+        lines += [
+            "[models.%s]" % q(key),
+            'provider = "antigravity-canalqb"',
+            "model = %s" % q(ext),
+            "display_name = %s" % q(gm.get("display_name") or ext),
+            "max_context_size = %d" % int(gm.get("context_window") or 131072),
+            'capabilities = ["tool_use"]',
+            "",
+        ]
+    lines.append(KIMI_BLOCK_END)
+    new_text = base_text + "\n".join(lines) + "\n"
+    if new_text == original:
+        return {"ok": True, "skipped": False, "changed": False, "models": len(selected), "config_path": str(path)}
+    try:
+        old_obj = tomllib.loads(original) if original.strip() else {}
+        new_obj = tomllib.loads(new_text)
+        if not isinstance(new_obj, dict):
+            raise ValueError("TOML invalido")
+    except Exception as exc:
+        return {"ok": False, "skipped": False, "error": "TOML invalido: %s" % type(exc).__name__}
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            backup = path.with_name(path.name + ".bak-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
+            shutil.copyfile(path, backup)
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(new_text, encoding="utf-8")
+        os.replace(tmp, path)
+    except Exception as exc:
+        return {"ok": False, "skipped": False, "error": type(exc).__name__}
+    return {"ok": True, "skipped": False, "changed": True, "models": len(selected), "config_path": str(path)}
 
 def set_workbuddy_models(model_ids: list[str], add: bool) -> dict:
     ids = [str(x).strip() for x in (model_ids or []) if str(x).strip()]

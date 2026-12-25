@@ -16,10 +16,10 @@
 <meta property="og:title" content="Antigravity CanalQb">
 <meta property="og:description" content="Sua IA favorita no Google Antigravity">
 <meta property="og:url" content="https://antigravity.canalqb.com.br/">
-<meta property="og:image" content="https://antigravity.canalqb.com.br/assets/og-image.png">
-<meta property="og:image:url" content="https://antigravity.canalqb.com.br/assets/og-image.png">
-<meta property="og:image:secure_url" content="https://antigravity.canalqb.com.br/assets/og-image.png">
-<meta property="og:image:type" content="image/png">
+<meta property="og:image" content="https://antigravity.canalqb.com.br/assets/og-image.jpg">
+<meta property="og:image:url" content="https://antigravity.canalqb.com.br/assets/og-image.jpg">
+<meta property="og:image:secure_url" content="https://antigravity.canalqb.com.br/assets/og-image.jpg">
+<meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Logo do Antigravity CanalQb com o texto: Sua IA favorita no Google Antigravity">
@@ -28,12 +28,12 @@
 <meta name="twitter:creator" content="@canalqb__">
 <meta name="twitter:title" content="Antigravity CanalQb">
 <meta name="twitter:description" content="Sua IA favorita no Google Antigravity">
-<meta name="twitter:image" content="https://antigravity.canalqb.com.br/assets/og-image.png">
-<meta name="twitter:image:src" content="https://antigravity.canalqb.com.br/assets/og-image.png">
+<meta name="twitter:image" content="https://antigravity.canalqb.com.br/assets/og-image.jpg">
+<meta name="twitter:image:src" content="https://antigravity.canalqb.com.br/assets/og-image.jpg">
 <meta name="twitter:image:alt" content="Logo do Antigravity CanalQb com o texto: Sua IA favorita no Google Antigravity">
-<link rel="image_src" href="https://antigravity.canalqb.com.br/assets/og-image.png">
+<link rel="image_src" href="https://antigravity.canalqb.com.br/assets/og-image.jpg">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Antigravity CanalQb","alternateName":"Antigravity plugin canalqb","description":"Sua IA favorita no Google Antigravity. Plugin local para gerenciar modelos de IA, tokens e failover no Google Antigravity IDE.","url":"https://antigravity.canalqb.com.br/","image":"https://antigravity.canalqb.com.br/assets/og-image.png","applicationCategory":"DeveloperApplication","operatingSystem":"Windows","inLanguage":"pt-BR","author":{"@type":"Organization","name":"CanalQb","url":"https://canalqb.com.br"},"keywords":"Antigravity CanalQb, Google Antigravity, Antigravity IDE, plugin Antigravity, IA, inteligência artificial, modelos de IA, proxy local, CanalQb"}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Antigravity CanalQb","alternateName":"Antigravity plugin canalqb","description":"Sua IA favorita no Google Antigravity. Plugin local para gerenciar modelos de IA, tokens e failover no Google Antigravity IDE.","url":"https://antigravity.canalqb.com.br/","image":"https://antigravity.canalqb.com.br/assets/og-image.jpg","applicationCategory":"DeveloperApplication","operatingSystem":"Windows","inLanguage":"pt-BR","author":{"@type":"Organization","name":"CanalQb","url":"https://canalqb.com.br"},"keywords":"Antigravity CanalQb, Google Antigravity, Antigravity IDE, plugin Antigravity, IA, inteligência artificial, modelos de IA, proxy local, CanalQb"}
 </script>
 <link rel="icon" href="assets/tray.ico" type="image/x-icon">
 <link rel="shortcut icon" href="assets/tray.ico" type="image/x-icon">
@@ -303,10 +303,10 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
 <div class="cfg-modal-bg" id="cfg-modal-bg" onclick="if(event.target===this)closeConfigModal()">
   <div class="cfg-modal" role="dialog" aria-modal="true" aria-labelledby="cfg-modal-title">
     <div class="row between" style="align-items:flex-start;gap:8px">
-      <h3 id="cfg-modal-title">Configuração de modelos — <span id="cfg-modal-name"></span></h3>
+      <h3 id="cfg-modal-title">Copiar — <span id="cfg-modal-name"></span></h3>
       <button type="button" class="btn sm sec ico" id="cfg-modal-close" data-tip="Fechar" aria-label="Fechar" onclick="closeConfigModal()"><i class="fas fa-xmark" aria-hidden="true"></i></button>
     </div>
-    <div class="small" style="margin-top:8px">Caminho do arquivo de configuração dos modelos customizados:</div>
+    <div class="small" id="cfg-modal-label" style="margin-top:8px">Caminho do arquivo de configuração dos modelos customizados:</div>
     <div class="cfg-path-box"><code id="cfg-modal-path"></code><button type="button" class="btn sm" data-tip="Copiar caminho" aria-label="Copiar caminho" onclick="copyConfigPath(this)"><i class="fas fa-copy" aria-hidden="true"></i> Copiar</button></div>
     <div class="small">Clique fora deste modal ou no X para fechar.</div>
   </div>
@@ -1393,9 +1393,10 @@ function shortConfigPath(path, max){
   if(parts.length>3) return parts[0]+"\\…\\"+parts.slice(-2).join("\\");
   return "…"+s.slice(-(limit-1));
 }
-function openConfigPathModal(path,name){
+function openConfigPathModal(path,name,label){
   const bg=document.getElementById("cfg-modal-bg"); if(!bg) return;
   const nm=document.getElementById("cfg-modal-name"); if(nm) nm.textContent=name||"";
+  const lb=document.getElementById("cfg-modal-label"); if(lb) lb.textContent=label||"Caminho do arquivo de configuração dos modelos customizados:";
   const pv=document.getElementById("cfg-modal-path"); if(pv) pv.textContent=path||"";
   bg.classList.add("open");
   const closeBtn=document.getElementById("cfg-modal-close"); if(closeBtn) closeBtn.focus();
@@ -1418,15 +1419,17 @@ async function loadAgents(){
 function renderAgents(){
   const el=document.getElementById("tab-agents"); if(!el) return;
   const listed=(state.editors&&state.editors.ai_apps)||[];
+  const gatewayUrl=(state.editors&&state.editors.gateway_base)||"http://127.0.0.1:50998/v1";
   const detected=listed.filter(a=>a.detected).length;
   const cards=listed.map(a=>{
     const initials=String(a.name||"?").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase();
     const rating=Math.max(1,Math.min(5,parseInt(a.rating||3,10)||3));
     const ratingLabel=a.rating_label||({5:"excelente",4:"muito bom",3:"bom",2:"regular",1:"fraco"}[rating]||"bom");
     const ratingHtml=`<span class="agent-rating" data-tip="Nota ${rating} de 5 — ${ratingLabel}" aria-label="Nota ${rating} de 5, ${ratingLabel}"><span class="rating-num">${rating}</span><span class="rating-star" style="--fill:${rating*20}%" aria-hidden="true"><i class="fas fa-star rating-star-base"></i><i class="fas fa-star rating-star-fill"></i><span class="seg s1"></span><span class="seg s2"></span><span class="seg s3"></span><span class="seg s4"></span></span></span>`;
-    const status=a.detected?'<span class="tag v">instalado neste PC</span>':'<span class="tag">não instalado</span>';
+    const status=`<div class="row" style="gap:4px;justify-content:flex-end">${a.detected?'<span class="tag v">instalado neste PC</span>':'<span class="tag">não instalado</span>'}${a.integrated?'<span class="tag v">integrado ao gateway</span>':''}</div>`;
     const pathInfo=a.detected?`<div class="small mono agent-path" title="${esc(a.detected_path||"")}">${esc(a.detected_source?("detectado via "+a.detected_source+": "):"")}${esc(a.detected_path||"")}</div>`:"";
     const cfgInfo=(a.detected && a.config_path)?`<button type="button" class="agent-config" data-tip="${esc(a.config_path)}" aria-label="Abrir caminho do arquivo de configuração: ${esc(a.config_path)}" data-path="${esc(a.config_path)}" data-name="${esc(a.name)}" onclick="openConfigPathModal(this.dataset.path,this.dataset.name)">${ico("folder")}<span class="cfg-text">${esc(shortConfigPath(a.config_path))}</span>${ico("copy")}</button>`:"";
+    const gwInfo=`<button type="button" class="agent-config" data-tip="Endpoint OpenAI compatível do gateway local: ${esc(gatewayUrl)}" aria-label="Abrir endpoint do gateway local: ${esc(gatewayUrl)}" onclick="openConfigPathModal('${esc(gatewayUrl)}','Gateway local OpenAI compatível','Endpoint OpenAI compatível do gateway local:')">${ico("link")}<span class="cfg-text">Gateway: ${esc(gatewayUrl)}</span>${ico("copy")}</button>`;
     const action=a.detected
       ? `<span class="small">Disponível neste computador</span>`
       : `<a class="btn sm" data-tip="Abrir o site oficial para baixar e instalar" aria-label="Baixar ${esc(a.name)} no site oficial" href="${esc(a.website)}" target="_blank" rel="noopener noreferrer">${ico("download")} Baixar / site oficial</a>`;
@@ -1440,6 +1443,7 @@ function renderAgents(){
         <div class="small agent-vendor">${esc(a.vendor||"")}${a.kind?" · "+esc(a.kind):""}</div>
         <div class="small agent-desc">${esc(a.description||"")}</div>
         ${cfgInfo}
+        ${gwInfo}
         ${pathInfo}
         <div class="row agent-actions">${action}</div>
       </div>

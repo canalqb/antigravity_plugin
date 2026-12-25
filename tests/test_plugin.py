@@ -712,6 +712,41 @@ class ModelSyncPreferenceTests(PluginTestBase):
             self.assertTrue(data2[1]["supportsImages"])
             self.assertFalse(data2[1]["supportsReasoning"])
 
+    def test_kimi_sync_adds_gateway_provider_preserving_existing_config(self):
+        import tomllib
+        from antigravity_plugin import editors, providers, proxy_manager
+        providers.add_credential("tokenrouter", "t1", "sk-TR-1111")
+        m = providers.create_custom_model("tokenrouter", {
+            "external_model_id": "deepseek/modelo-kimi", "display_name": "Modelo Kimi",
+            "context_window": 65536, "capabilities": ["text", "reasoning"],
+        })
+        self.db.set_setting("antigravity_models_curated", "1", "test")
+        providers.set_antigravity_models([m["id"]], True)
+        cfg = self.tmp / "kimi-config.toml"
+        cfg.write_text('default_model = "canalqb/deepseek/modelo-kimi"\n[providers.nvidia]\ntype = "openai"\nbase_url = "https://exemplo.test/v1"\napi_key = "teste"\n', encoding="utf-8")
+        sync_file = {"matched_ids": set(), "display_by_id": {}}
+        with mock.patch.object(editors, "_kimi_config_path", return_value=cfg), \
+             mock.patch.object(editors, "_detect_ai_app", return_value=("/fake/kimi.exe", "CLI")), \
+             mock.patch.object(proxy_manager, "sync_antigravity_models_from_file", return_value=sync_file):
+            res = editors.sync_kimi_from_antigravity()
+            self.assertTrue(res["ok"])
+            self.assertTrue(res["changed"])
+            self.assertEqual(res["models"], 1)
+            text = cfg.read_text(encoding="utf-8")
+            self.assertIn(editors.KIMI_BLOCK_BEGIN, text)
+            self.assertIn("[providers.antigravity-canalqb]", text)
+            self.assertIn("[models.\"canalqb/deepseek/modelo-kimi\"]", text)
+            data = tomllib.loads(text)
+            self.assertEqual(data["default_model"], "canalqb/deepseek/modelo-kimi")
+            self.assertEqual(data["providers"]["nvidia"]["base_url"], "https://exemplo.test/v1")
+            self.assertEqual(data["providers"]["antigravity-canalqb"]["type"], "openai")
+            self.assertEqual(data["models"]["canalqb/deepseek/modelo-kimi"]["provider"], "antigravity-canalqb")
+            self.assertEqual(data["models"]["canalqb/deepseek/modelo-kimi"]["model"], "deepseek/modelo-kimi")
+            # Segunda execucao sem mudancas nao altera.
+            res2 = editors.sync_kimi_from_antigravity()
+            self.assertFalse(res2["changed"])
+            self.assertEqual(cfg.read_text(encoding="utf-8"), text)
+
     def test_workbuddy_sync_is_skipped_when_not_detected(self):
         from antigravity_plugin import editors
         wbdir = self.tmp / "wb-ausente"
