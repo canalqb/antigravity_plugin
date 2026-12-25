@@ -25,6 +25,7 @@ class PluginTestBase(unittest.TestCase):
         self.data = self.tmp / "data"
         self.data.mkdir()
         os.environ["ANTIGRAVITY_PLUGIN_DATA_DIR"] = str(self.data)
+        os.environ["ANTIGRAVITY_WORKBUDDY_DIR"] = str(self.tmp / "workbuddy-ai")
         from antigravity_plugin import db, paths
         self.paths = paths
         self.db = db
@@ -34,6 +35,7 @@ class PluginTestBase(unittest.TestCase):
 
     def tearDown(self):
         os.environ.pop("ANTIGRAVITY_PLUGIN_DATA_DIR", None)
+        os.environ.pop("ANTIGRAVITY_WORKBUDDY_DIR", None)
         shutil.rmtree(self.tmp, ignore_errors=True)
 
 
@@ -641,6 +643,108 @@ class ModelSyncPreferenceTests(PluginTestBase):
         self.assertEqual(providers.get_model(m["id"])["availability_status"], "available")
         self.assertEqual(providers.get_model(m["id"])["tested"], 1)
         self.assertTrue(any("Modelo recuperado" in n["title"] for n in notifications.list_notifications()))
+
+    def test_workbuddy_sync_replicates_antigravity_selected_models_preserving_personal(self):
+        from antigravity_plugin import editors, providers, proxy_manager
+
+        wbdir = self.tmp / "wb-config"
+        wbdir.mkdir()
+        path = wbdir / "models.json"
+        personal = {
+            "id": "pessoal", "name": "Pessoal", "vendor": "Custom",
+            "url": "https://exemplo.test/v1/chat/completions", "apiKey": "chave-pessoal",
+        }
+        old_managed = {
+            "id": "antigo", "name": "Antigo", "vendor": "Custom",
+            "url": "http://127.0.0.1:50996/v1/chat/completions", "apiKey": "none",
+        }
+        path.write_text(json.dumps([personal, old_managed]), encoding="utf-8")
+        providers.add_credential("tokenrouter", "t1", "sk-TR-1111")
+        m1 = providers.create_custom_model("tokenrouter", {
+            "external_model_id": "deepseek/modelo-a", "display_name": "Modelo A",
+            "context_window": 65536, "output_limit": 8192, "capabilities": ["text", "reasoning"],
+        })
+        m2 = providers.create_custom_model("tokenrouter", {
+            "external_model_id": "deepseek/modelo-b", "display_name": "Modelo B",
+            "context_window": 131072, "output_limit": 16384, "capabilities": ["text", "vision"],
+            "show_in_antigravity": False,
+        })
+        self.db.set_setting("antigravity_models_curated", "1", "test")
+        providers.set_antigravity_models([m1["id"]], True)
+        providers.set_antigravity_models([m2["id"]], False)
+
+        sync_file = {"matched_ids": set(), "display_by_id": {}}
+        with mock.patch.object(editors, "_workbuddy_dir", return_value=wbdir), \
+             mock.patch.object(proxy_manager, "sync_antigravity_models_from_file", return_value=sync_file):
+            res = editors.sync_workbuddy_from_antigravity()
+            self.assertTrue(res["ok"])
+            self.assertFalse(res["skipped"])
+            self.assertTrue(res["changed"])
+            self.assertEqual(res["managed"], 1)
+            data = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(data[0], personal)
+            self.assertEqual(len(data), 2)
+            entry = data[1]
+            self.assertEqual(entry["id"], "deepseek/modelo-a")
+            self.assertEqual(entry["name"], "Modelo A")
+            self.assertEqual(entry["vendor"], "Custom")
+            self.assertTrue(entry["url"].endswith("/v1/chat/completions"))
+            self.assertEqual(entry["apiKey"], "none")
+            self.assertEqual(entry["maxInputTokens"], 65536)
+            self.assertEqual(entry["maxOutputTokens"], 8192)
+            self.assertTrue(entry["supportsReasoning"])
+            self.assertEqual(entry["reasoning"]["defaultEffort"], "medium")
+            self.assertTrue(entry["supportsToolCall"])
+            self.assertFalse(entry["supportsImages"])
+            self.assertEqual(entry["useCustomProtocol"], False)
+
+            # Sem mudanças, não reescreve nem cria backup novo.
+            res_same = editors.sync_workbuddy_from_antigravity()
+            self.assertFalse(res_same["changed"])
+
+            # Alterar a seleção no Antigravity reflete no WorkBuddy (mantendo a entrada pessoal).
+            providers.set_antigravity_models([m2["id"]], True)
+            providers.set_antigravity_models([m1["id"]], False)
+            res2 = editors.sync_workbuddy_from_antigravity()
+            self.assertTrue(res2["changed"])
+            data2 = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual([x["id"] for x in data2], ["pessoal", "deepseek/modelo-b"])
+            self.assertTrue(data2[1]["supportsImages"])
+            self.assertFalse(data2[1]["supportsReasoning"])
+
+    def test_workbuddy_sync_is_skipped_when_not_detected(self):
+        from antigravity_plugin import editors
+        wbdir = self.tmp / "wb-ausente"
+        with mock.patch.object(editors, "_workbuddy_dir", return_value=wbdir), \
+             mock.patch.object(editors, "_workbuddy_detected", return_value=False):
+            res = editors.sync_workbuddy_from_antigravity()
+        self.assertTrue(res["skipped"])
+        self.assertFalse((wbdir / "models.json").exists())
+
+    def test_ai_apps_catalog_has_detected_first_and_extension_detection(self):
+        from antigravity_plugin import editors
+        exe = self.tmp / "Antigravity IDE.exe"
+        exe.write_text("", encoding="utf-8")
+        def fake_candidates(folders, exes):
+            if "Antigravity IDE" in folders and "Antigravity IDE.exe" in exes:
+                return [exe]
+            return []
+        extensions = [("saoudrizwan.claude-dev-3.0.0", str(self.tmp / "ext-cline"))]
+        with mock.patch.object(editors, "_exe_candidates", side_effect=fake_candidates), \
+             mock.patch.object(editors, "_installed_extension_dirs", return_value=extensions), \
+             mock.patch.object(editors, "_workbuddy_detected", return_value=False):
+            apps = editors.ai_apps_state()
+        self.assertGreaterEqual(len(apps), 25)
+        detected = [a for a in apps if a["detected"]]
+        not_detected = [a for a in apps if not a["detected"]]
+        self.assertEqual([a["id"] for a in detected], ["antigravity", "cline"])
+        # Todos os detectados sempre vem antes dos nao detectados.
+        self.assertEqual(apps[:len(detected)], detected)
+        self.assertTrue(all(a["logo"] for a in apps))
+        self.assertTrue(all(a["website"].startswith("https://") for a in apps))
+        self.assertTrue(all("kind" in a and a["description"] for a in not_detected))
+        cline = detected[1]
+        self.assertEqual(cline["detected_source"], "extensão")
 
     def test_audio_speech_model_is_not_chat_compatible(self):
         from antigravity_plugin import providers, routing

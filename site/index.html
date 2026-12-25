@@ -220,6 +220,20 @@ a.btn{display:inline-block;text-decoration:none}
 .ag-item-side{text-align:right;white-space:nowrap}
 .ag-arrow-btn{min-width:30px;min-height:30px;padding:0;width:30px;height:30px}
 .ag-empty{border:1px dashed var(--borda);border-radius:8px;padding:18px;text-align:center;color:#777;font-size:12px}
+.agents-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.agent-card{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--borda);border-radius:10px;padding:12px;min-height:154px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.agent-card.detected{border-color:#9bdcae;background:#f8fdf9;box-shadow:0 0 0 2px rgba(40,167,69,.07)}
+.agent-logo-box{width:54px;height:54px;border-radius:12px;border:1px solid var(--borda);background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}
+.agent-logo{width:36px;height:36px;object-fit:contain;display:block}
+.agent-logo.off{filter:grayscale(1);opacity:.35}
+.agent-logo-fallback{width:36px;height:36px;border-radius:8px;background:#eef5f0;color:var(--verde-esc);font-weight:700;font-size:13px;align-items:center;justify-content:center}
+.agent-body{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.agent-body h3{margin:0;font-size:14px}
+.agent-vendor{color:var(--texto2)}
+.agent-desc{color:var(--texto2);line-height:1.35}
+.agent-path{color:#666;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.agent-actions{margin-top:auto;padding-top:6px;gap:6px}
+@media(max-width:700px){.agents-grid{grid-template-columns:1fr}}
 @media(max-width:900px){.ag-dnd-wrap{grid-template-columns:1fr}}
 .flexcol{display:flex;flex-direction:column;gap:8px}
 footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);font-size:12px;color:var(--texto2);text-align:center}
@@ -247,6 +261,7 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
   <button data-tab="providers">Fornecedores</button>
   <button data-tab="models">Modelos</button>
   <button data-tab="antigravity">Modelos no Antigravity</button>
+  <button data-tab="agents">Agentes de IA</button>
   <button data-tab="editors" id="nav-editors" style="display:none">Editores de IA</button>
   <button data-tab="notifications">Notificações</button>
   <button data-tab="settings">Configurações</button>
@@ -258,6 +273,7 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
   <section class="tab" id="tab-providers"></section>
   <section class="tab" id="tab-models"></section>
   <section class="tab" id="tab-antigravity"></section>
+  <section class="tab" id="tab-agents"></section>
   <section class="tab" id="tab-editors"></section>
   <section class="tab" id="tab-notifications"></section>
   <section class="tab" id="tab-settings"></section>
@@ -327,6 +343,7 @@ const ICONS = {
   shield:'fa-shield-halved',
   cube:'fa-cube',
   copy:'fa-copy',
+  download:'fa-download',
 };
 function ico(name){
   const cls=ICONS[name]||"fa-circle-info";
@@ -1323,8 +1340,8 @@ function renderEditors(){
   const avail=models.filter(m=>!m.in_workbuddy);
   const gw=ed.gateway_base||"http://127.0.0.1:50998/v1";
   const wbHtml=wb.detected?`
-    <h2 class="sec">Modelos no WorkBuddyAI</h2>
-    <div class="hint">Configure os modelos abaixo para o WorkBuddyAI. As alterações são gravadas automaticamente em <span class="mono">${esc(wb.config_path||"")}</span> (com backup).</div>
+    <div class="row between" style="gap:8px;flex-wrap:wrap"><h2 class="sec" style="margin:0">Modelos no WorkBuddyAI</h2><button class="btn sm sec ico" data-tip="Sincronizar agora os modelos de Modelos no Antigravity para o WorkBuddyAI" aria-label="Sincronizar modelos com o WorkBuddyAI" onclick="wbSyncNow()">${ico("refresh")}</button></div>
+    <div class="hint">Esta lista replica automaticamente os modelos selecionados em <strong>Modelos no Antigravity</strong> no arquivo <span class="mono">${esc(wb.config_path||"")}</span>. Adicionar ou remover aqui também atualiza a seleção do Antigravity; suas entradas pessoais com outras URLs são preservadas.</div>
     <div class="card" style="margin-bottom:10px"><div class="small">Endpoint OpenAI compatível: <span class="mono">${esc(gw)}</span> <button class="btn sm sec ico" data-tip="Copiar endpoint OpenAI compatível" aria-label="Copiar endpoint" onclick="copyText('${esc(gw)}',this)">${ico("copy")}</button></div></div>
     <div class="ag-dnd-wrap">
       <section class="ag-pane"><h2>No WorkBuddyAI (<span>${sel.length}</span>)</h2>
@@ -1340,11 +1357,53 @@ function renderEditors(){
       <div class="table-scroll"><table class="tbl"><thead><tr><th>Editor</th><th>Executável</th><th>Status</th></tr></thead><tbody>${apps.map(a=>`<tr><td><strong>${esc(a.name)}</strong></td><td class="small mono">${esc(a.exe)}</td><td>${a.supported?'<span class="tag v">configuração automática</span>':'<span class="tag w">use endpoint /v1</span>'}</td></tr>`).join("")}</tbody></table></div></div>`:"";
   el.innerHTML=wbHtml+appsHtml+`<div class="small" style="margin-top:10px">Modelos disponíveis no gateway: <span class="mono">${esc(gw)}/models</span>. A lista de editores cobre os top 100 estilos VSCode; só são exibidos os que existem neste computador.</div>`;
 }
+async function loadAgents(){
+  try{
+    const ed=await api("GET","/api/editors");
+    state.editors=ed;
+    renderAgents();
+  }catch(e){}
+}
+function renderAgents(){
+  const el=document.getElementById("tab-agents"); if(!el) return;
+  const listed=(state.editors&&state.editors.ai_apps)||[];
+  const detected=listed.filter(a=>a.detected).length;
+  const cards=listed.map(a=>{
+    const initials=String(a.name||"?").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase();
+    const status=a.detected?'<span class="tag v">instalado neste PC</span>':'<span class="tag">não instalado</span>';
+    const pathInfo=a.detected?`<div class="small mono agent-path" title="${esc(a.detected_path||"")}">${esc(a.detected_source?("detectado via "+a.detected_source+": "):"")}${esc(a.detected_path||"")}</div>`:"";
+    const action=a.detected
+      ? `<span class="small">Disponível neste computador</span>`
+      : `<a class="btn sm" data-tip="Abrir o site oficial para baixar e instalar" aria-label="Baixar ${esc(a.name)} no site oficial" href="${esc(a.website)}" target="_blank" rel="noopener noreferrer">${ico("download")} Baixar / site oficial</a>`;
+    return `<div class="agent-card ${a.detected?"detected":""}">
+      <div class="agent-logo-box">
+        <img class="agent-logo ${a.detected?"active":"off"}" src="${esc(a.logo||"")}" alt="Logo ${esc(a.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+        <span class="agent-logo-fallback" style="display:none">${esc(initials)}</span>
+      </div>
+      <div class="agent-body">
+        <div class="row between" style="align-items:flex-start;gap:6px"><h3>${esc(a.name)}</h3>${status}</div>
+        <div class="small agent-vendor">${esc(a.vendor||"")}${a.kind?" · "+esc(a.kind):""}</div>
+        <div class="small agent-desc">${esc(a.description||"")}</div>
+        ${pathInfo}
+        <div class="row agent-actions">${action}</div>
+      </div>
+    </div>`;
+  }).join("");
+  el.innerHTML=`<div class="row between" style="flex-wrap:wrap;gap:8px;margin-bottom:8px">
+      <h2 class="sec" style="margin:0">Agentes e editores de IA</h2>
+      <span class="pill ok">${detected} instalado(s) de ${listed.length}</span>
+    </div>
+    <div class="hint">Os aplicativos detectados neste computador aparecem sempre primeiro, com o logo ativo. Os que não estão instalados aparecem com o logo apagado e um botão para abrir o site oficial de download. O catálogo reúne editores/forks baseados em VS Code e extensões de agentes de IA.</div>
+    <div class="agents-grid">${cards||'<div class="small">Catálogo indisponível no momento.</div>'}</div>`;
+}
+async function wbSyncNow(){
+  try{ const r=await api("POST","/api/workbuddy-models/sync",{}); if(r.state) state.editors.workbuddy=r.state; renderEditors(); toast(r.skipped?"WorkBuddyAI não detectado neste computador":("WorkBuddyAI sincronizado com Modelos no Antigravity ("+(r.managed||0)+" modelo(s))"), r.skipped?"err":"ok"); }catch(e){}
+}
 async function wbAddModel(id){
-  try{ const r=await api("POST","/api/workbuddy-models/add",{model_ids:[id]}); if(r.state) state.editors.workbuddy=r.state; renderEditors(); toast("Modelo adicionado ao WorkBuddyAI","ok"); }catch(e){}
+  try{ const r=await api("POST","/api/workbuddy-models/add",{model_ids:[id]}); if(r.state) state.editors.workbuddy=r.state; renderEditors(); toast("Modelo adicionado ao WorkBuddyAI e ao Antigravity","ok"); }catch(e){}
 }
 async function wbRemoveModel(id){
-  try{ const r=await api("POST","/api/workbuddy-models/remove",{model_ids:[id]}); if(r.state) state.editors.workbuddy=r.state; renderEditors(); toast("Modelo removido do WorkBuddyAI","ok"); }catch(e){}
+  try{ const r=await api("POST","/api/workbuddy-models/remove",{model_ids:[id]}); if(r.state) state.editors.workbuddy=r.state; renderEditors(); toast("Modelo removido do WorkBuddyAI e do Antigravity","ok"); }catch(e){}
 }
 
 // ---------------- NOTIFICATIONS
@@ -1585,7 +1644,7 @@ async function saveRetestInterval(){
 }
 
 // ---------------- TABS
-const VALID_TABS = ["overview", "providers", "models", "antigravity", "editors", "notifications", "settings"];
+const VALID_TABS = ["overview", "providers", "models", "antigravity", "agents", "editors", "notifications", "settings"];
 function resolveInitialTab(){
   try{
     const qtab=(new URLSearchParams(location.search).get("tab")||"").toLowerCase();
@@ -1614,6 +1673,7 @@ function showTab(name, updateHash){
   else if(name==="providers") refreshAll(loadProviders);
   else if(name==="models") refreshAll(loadModels);
   else if(name==="antigravity") refreshAll(loadAntigravityModels);
+  else if(name==="agents") refreshAll(loadAgents);
   else if(name==="editors") refreshAll(loadEditors);
   else if(name==="notifications") refreshAll(loadNotifications);
   else if(name==="settings") refreshAll(loadSettings);

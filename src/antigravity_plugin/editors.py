@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime
 import json
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -144,13 +145,356 @@ def detect_editors() -> list[dict]:
     return found
 
 # ---------------------------------------------------------------------------
+# Catalogo de aplicativos com agentes/IA baseados em VS Code (editores, forks e extensoes)
+# ---------------------------------------------------------------------------
+def _favicon(domain: str) -> str:
+    return "https://www.google.com/s2/favicons?domain=%s&sz=128" % domain
+
+
+AI_AGENT_APPS: list[dict] = [
+    # Editores / forks baseados em VS Code / Code OSS
+    {
+        "id": "antigravity", "name": "Google Antigravity", "vendor": "Google",
+        "kind": "IDE agêntico (fork VS Code)",
+        "description": "Plataforma de desenvolvimento agêntica do Google com agentes paralelos e integração com Gemini e Claude.",
+        "website": "https://antigravity.google/", "logo": "assets/tray.ico",
+        "exes": ("Antigravity IDE.exe",), "folders": ("Antigravity IDE",), "extension_tokens": (),
+    },
+    {
+        "id": "workbuddy", "name": "WorkBuddy AI", "vendor": "Tencent",
+        "kind": "Agente desktop / IDE compatível com VS Code",
+        "description": "Agente de IA para produtividade, programação e automação de tarefas; aceita modelos customizados via models.json.",
+        "website": "https://www.workbuddy.ai/", "logo": _favicon("workbuddy.ai"),
+        "exes": ("WorkBuddyAI.exe",), "folders": ("WorkBuddyAI",), "extension_tokens": (),
+        "workbuddy_config": True,
+    },
+    {
+        "id": "codebuddy", "name": "CodeBuddy IDE", "vendor": "Tencent",
+        "kind": "IDE e assistente de código (base VS Code)",
+        "description": "IDE e agente de programação da Tencent com Craft, Plan, MCP e integração ao ecossistema Tencent Cloud.",
+        "website": "https://www.codebuddy.ai/", "logo": _favicon("codebuddy.ai"),
+        "exes": ("CodeBuddy.exe", "CodeBuddy IDE.exe"), "folders": ("CodeBuddy", "CodeBuddy IDE"),
+        "extension_tokens": ("tencent-cloud.coding-copilot", "codebuddy"),
+    },
+    {
+        "id": "cursor", "name": "Cursor", "vendor": "Anysphere",
+        "kind": "IDE (fork VS Code)",
+        "description": "IDE com Tab completion, Composer, modo agente e agentes em segundo plano usando Claude, GPT ou Gemini.",
+        "website": "https://cursor.com/", "logo": _favicon("cursor.com"),
+        "exes": ("Cursor.exe",), "folders": ("Cursor", "cursor"), "extension_tokens": (),
+    },
+    {
+        "id": "windsurf", "name": "Windsurf", "vendor": "Cognition",
+        "kind": "IDE (fork VS Code)",
+        "description": "IDE agêntico com Cascade para raciocínio sobre o repositório e edições em múltiplos arquivos.",
+        "website": "https://windsurf.com/", "logo": _favicon("windsurf.com"),
+        "exes": ("Windsurf.exe", "Windsurf - Next.exe"), "folders": ("Windsurf", "Codeium", "Windsurf Next"),
+        "extension_tokens": (),
+    },
+    {
+        "id": "trae", "name": "Trae", "vendor": "ByteDance",
+        "kind": "IDE (fork VS Code)",
+        "description": "IDE nativo de IA com chat, modo agente multiarquivo, Builder e SOLO para tarefas ponta a ponta.",
+        "website": "https://www.trae.ai/", "logo": _favicon("trae.ai"),
+        "exes": ("Trae.exe", "Trae CN.exe"), "folders": ("Trae", "Trae CN"), "extension_tokens": (),
+    },
+    {
+        "id": "kiro", "name": "Kiro", "vendor": "AWS",
+        "kind": "IDE agêntico (fork Code OSS)",
+        "description": "IDE da AWS com desenvolvimento guiado por especificações, tarefas e agentes autônomos.",
+        "website": "https://kiro.dev/", "logo": _favicon("kiro.dev"),
+        "exes": ("Kiro.exe", "Kiro Next.exe"), "folders": ("Kiro", "Kiro Next"), "extension_tokens": (),
+    },
+    {
+        "id": "qoder", "name": "Qoder", "vendor": "Alibaba",
+        "kind": "IDE agêntico (fork Code OSS)",
+        "description": "IDE agêntico da Alibaba com Quest Mode, Repo Wiki, Spec-driven e execução de tarefas longas.",
+        "website": "https://qoder.com/", "logo": _favicon("qoder.com"),
+        "exes": ("Qoder.exe",), "folders": ("Qoder",), "extension_tokens": (),
+    },
+    {
+        "id": "void", "name": "Void", "vendor": "Void Editor",
+        "kind": "IDE open source (fork VS Code)",
+        "description": "Editor open source com agentes de IA, alternativa comunitária ao Cursor.",
+        "website": "https://voideditor.com/", "logo": _favicon("voideditor.com"),
+        "exes": ("Void.exe",), "folders": ("Void",), "extension_tokens": (),
+    },
+    {
+        "id": "pearai", "name": "PearAI", "vendor": "PearAI",
+        "kind": "IDE open source (fork VS Code)",
+        "description": "IDE de IA open source com chat, agentes e suporte a modelos locais e provedores externos.",
+        "website": "https://www.trypear.ai/", "logo": _favicon("trypear.ai"),
+        "exes": ("PearAI.exe",), "folders": ("PearAI",), "extension_tokens": (),
+    },
+    {
+        "id": "positron", "name": "Positron", "vendor": "Posit",
+        "kind": "IDE (fork VS Code)",
+        "description": "IDE da Posit para ciência de dados com assistente de IA integrado e compatibilidade com extensões VS Code.",
+        "website": "https://positron.posit.co/", "logo": _favicon("posit.co"),
+        "exes": ("Positron.exe", "Positron - Next.exe"), "folders": ("Positron", "Positron Next"),
+        "extension_tokens": (),
+    },
+    {
+        "id": "comate", "name": "Comate AI IDE", "vendor": "Baidu",
+        "kind": "IDE e extensão (base Code OSS/VS Code)",
+        "description": "Assistente de programação da Baidu com modo agente e IDE próprio baseado no ecossistema VS Code.",
+        "website": "https://comate.baidu.com/", "logo": _favicon("comate.baidu.com"),
+        "exes": ("Comate.exe", "Comate IDE.exe"), "folders": ("Comate", "Comate IDE", "Baidu Comate"),
+        "extension_tokens": ("comate", "baidu"),
+    },
+    {
+        "id": "vscode", "name": "Visual Studio Code", "vendor": "Microsoft",
+        "kind": "Editor base VS Code",
+        "description": "Editor da Microsoft com GitHub Copilot e amplo ecossistema de extensões de agentes de IA.",
+        "website": "https://code.visualstudio.com/", "logo": _favicon("code.visualstudio.com"),
+        "exes": ("Code.exe",), "folders": ("Microsoft VS Code", "Visual Studio Code"), "extension_tokens": (),
+    },
+    {
+        "id": "vscode-insiders", "name": "VS Code Insiders", "vendor": "Microsoft",
+        "kind": "Editor base VS Code (canal de testes)",
+        "description": "Canal de pré-visualização do Visual Studio Code com recursos de IA antes do lançamento estável.",
+        "website": "https://code.visualstudio.com/insiders/", "logo": _favicon("code.visualstudio.com"),
+        "exes": ("Code - Insiders.exe",), "folders": ("Microsoft VS Code Insiders", "Visual Studio Code Insiders"),
+        "extension_tokens": (),
+    },
+    {
+        "id": "vscodium", "name": "VSCodium", "vendor": "VSCodium",
+        "kind": "Editor open source (base VS Code)",
+        "description": "Distribuição livre do VS Code sem telemetria da Microsoft, compatível com extensões e agentes de IA.",
+        "website": "https://vscodium.com/", "logo": _favicon("vscodium.com"),
+        "exes": ("VSCodium.exe",), "folders": ("VSCodium",), "extension_tokens": (),
+    },
+    # Extensões e agentes para VS Code / editores compatíveis
+    {
+        "id": "github-copilot", "name": "GitHub Copilot", "vendor": "Microsoft / GitHub",
+        "kind": "Extensão VS Code / agente",
+        "description": "Completions, chat e modo agente integrados ao VS Code, com ecossistema GitHub e revisão de código.",
+        "website": "https://github.com/features/copilot", "logo": _favicon("github.com"),
+        "exes": (), "folders": (), "extension_tokens": ("github.copilot",),
+    },
+    {
+        "id": "gemini-code-assist", "name": "Gemini Code Assist", "vendor": "Google",
+        "kind": "Extensão VS Code",
+        "description": "Assistente de código com modelos Gemini integrado ao VS Code e ao Google Cloud.",
+        "website": "https://codeassist.google/", "logo": _favicon("google.com"),
+        "exes": (), "folders": (), "extension_tokens": ("google.geminicodeassist",),
+    },
+    {
+        "id": "claude-code", "name": "Claude Code", "vendor": "Anthropic",
+        "kind": "Extensão VS Code / agente",
+        "description": "Agente de programação da Anthropic para tarefas grandes, com extensão para VS Code e uso via terminal.",
+        "website": "https://claude.com/product/claude-code", "logo": _favicon("claude.ai"),
+        "exes": (), "folders": (), "extension_tokens": ("anthropic.claude-code", "claude-code"),
+    },
+    {
+        "id": "codex", "name": "Codex", "vendor": "OpenAI",
+        "kind": "Extensão VS Code / agente",
+        "description": "Agente de código da OpenAI com extensão para VS Code, execução local e delegação de tarefas na nuvem.",
+        "website": "https://openai.com/codex/", "logo": _favicon("openai.com"),
+        "exes": (), "folders": (), "extension_tokens": ("openai.chatgpt", "openai.codex", "openai."),
+    },
+    {
+        "id": "cline", "name": "Cline", "vendor": "Cline Bot",
+        "kind": "Extensão VS Code (agente open source)",
+        "description": "Agente open source com aprovação passo a passo, suporte a MCP e qualquer provedor de modelo.",
+        "website": "https://cline.bot/", "logo": _favicon("cline.bot"),
+        "exes": (), "folders": (), "extension_tokens": ("saoudrizwan.claude-dev", "cline"),
+    },
+    {
+        "id": "kilo-code", "name": "Kilo Code", "vendor": "Kilo",
+        "kind": "Extensão VS Code (agente open source)",
+        "description": "Agente open source com modos Code, Plan, Ask, Debug e Review, além de mais de 500 modelos.",
+        "website": "https://kilo.ai/", "logo": _favicon("kilo.ai"),
+        "exes": (), "folders": (), "extension_tokens": ("kilocode.kilo-code", "kilocode"),
+    },
+    {
+        "id": "continue", "name": "Continue", "vendor": "Continue",
+        "kind": "Extensão VS Code (chat/agente open source)",
+        "description": "Chat, autocomplete e agentes open source com suporte a modelos locais e provedores personalizados.",
+        "website": "https://continue.dev/", "logo": _favicon("continue.dev"),
+        "exes": (), "folders": (), "extension_tokens": ("continue.continue",),
+    },
+    {
+        "id": "roo-code", "name": "Roo Code", "vendor": "Roo Code (legado)",
+        "kind": "Extensão VS Code (agente legado)",
+        "description": "Agente open source derivado do Cline; projeto arquivado em 2026, com migração recomendada para o Kilo Code.",
+        "website": "https://github.com/RooCodeInc/Roo-Code", "logo": _favicon("github.com"),
+        "exes": (), "folders": (), "extension_tokens": ("rooveterinaryinc.roo-cline",),
+    },
+    {
+        "id": "amazon-q", "name": "Amazon Q Developer", "vendor": "AWS",
+        "kind": "Extensão VS Code / agente",
+        "description": "Assistente e agente de código da AWS com integração a serviços de nuvem e Java, Python e .NET.",
+        "website": "https://aws.amazon.com/q/developer/", "logo": _favicon("aws.amazon.com"),
+        "exes": (), "folders": (), "extension_tokens": ("amazonwebservices.amazon-q-vscode", "amazon-q", "aws.amazon"),
+    },
+    {
+        "id": "augment", "name": "Augment Code", "vendor": "Augment",
+        "kind": "Extensão VS Code / agente",
+        "description": "Agente focado em bases de código grandes, com compreensão de contexto e revisão de mudanças.",
+        "website": "https://www.augmentcode.com/", "logo": _favicon("augmentcode.com"),
+        "exes": (), "folders": (), "extension_tokens": ("augment.vscode-augment", "augment"),
+    },
+    {
+        "id": "cody", "name": "Sourcegraph Cody", "vendor": "Sourcegraph",
+        "kind": "Extensão VS Code",
+        "description": "Assistente de código com busca contextual no repositório e integração com o ecossistema Sourcegraph.",
+        "website": "https://sourcegraph.com/docs/cody", "logo": _favicon("sourcegraph.com"),
+        "exes": (), "folders": (), "extension_tokens": ("sourcegraph.cody-ai", "sourcegraph"),
+    },
+    {
+        "id": "tabnine", "name": "Tabnine", "vendor": "Tabnine",
+        "kind": "Extensão VS Code",
+        "description": "Assistente de código com foco em privacidade, opções enterprise e modelos hospedados ou locais.",
+        "website": "https://www.tabnine.com/", "logo": _favicon("tabnine.com"),
+        "exes": (), "folders": (), "extension_tokens": ("tabnine.tabnine-vscode", "tabnine"),
+    },
+    {
+        "id": "qodo", "name": "Qodo", "vendor": "Qodo",
+        "kind": "Extensão VS Code",
+        "description": "Ferramentas de qualidade, testes e revisão de código com agentes de IA para desenvolvedores.",
+        "website": "https://www.qodo.ai/", "logo": _favicon("qodo.ai"),
+        "exes": (), "folders": (), "extension_tokens": ("qodo", "codiumai", "codium"),
+    },
+    {
+        "id": "codegpt", "name": "CodeGPT", "vendor": "CodeGPT",
+        "kind": "Extensão VS Code",
+        "description": "Extensão para usar múltiplos provedores e modelos de IA no VS Code, com agentes e chat.",
+        "website": "https://www.codegpt.co/", "logo": _favicon("codegpt.co"),
+        "exes": (), "folders": (), "extension_tokens": ("danielsanmedium.dscodegpt", "codegpt"),
+    },
+    {
+        "id": "blackbox", "name": "Blackbox AI", "vendor": "Blackbox",
+        "kind": "Extensão VS Code",
+        "description": "Assistente de código com busca, chat, autocomplete e geração de código a partir de linguagem natural.",
+        "website": "https://www.blackbox.ai/", "logo": _favicon("blackbox.ai"),
+        "exes": (), "folders": (), "extension_tokens": ("blackboxapp.blackbox", "blackbox"),
+    },
+    {
+        "id": "tabby", "name": "Tabby", "vendor": "TabbyML",
+        "kind": "Extensão VS Code / assistente self-hosted",
+        "description": "Assistente de código open source e auto-hospedável com autocomplete e chat para equipes.",
+        "website": "https://www.tabbyml.com/", "logo": _favicon("tabbyml.com"),
+        "exes": (), "folders": (), "extension_tokens": ("tabbyml", "tabby"),
+    },
+    {
+        "id": "refact", "name": "Refact.ai", "vendor": "Refact",
+        "kind": "Extensão VS Code / agente open source",
+        "description": "Agente de programação open source com chat, completions e edição de código com contexto do repositório.",
+        "website": "https://refact.ai/", "logo": _favicon("refact.ai"),
+        "exes": (), "folders": (), "extension_tokens": ("refact", "smallcloud"),
+    },
+    {
+        "id": "codegeex", "name": "CodeGeeX", "vendor": "Zhipu AI",
+        "kind": "Extensão VS Code",
+        "description": "Extensão de código com IA da Zhipu AI com autocomplete, chat e agentes para múltiplas linguagens.",
+        "website": "https://codegeex.cn/", "logo": _favicon("codegeex.cn"),
+        "exes": (), "folders": (), "extension_tokens": ("aminer.codegeex", "codegeex"),
+    },
+]
+
+def _installed_extension_dirs() -> list[tuple[str, str]]:
+    """Lista pastas de extensoes instaladas nos principais editores compativeis com VS Code."""
+    home = Path.home()
+    base_names = (
+        ".vscode", ".vscode-insiders", ".cursor", ".windsurf", ".trae", ".trae-cn", ".kiro",
+        ".qoder", ".codebuddy", ".codebuddy-ai", ".void", ".pearai", ".positron",
+        ".antigravity-ide", ".workbuddy-ai", ".workbuddy", ".comate", ".codium",
+    )
+    found: list[tuple[str, str]] = []
+    for name in base_names:
+        ext_dir = home / name / "extensions"
+        if not ext_dir.is_dir():
+            continue
+        try:
+            for child in ext_dir.iterdir():
+                if child.is_dir():
+                    found.append((child.name.lower(), str(child)))
+        except OSError:
+            continue
+    return found
+
+def _detect_ai_app(app: dict, extensions: list[tuple[str, str]]) -> tuple[str, str]:
+    exes = tuple(app.get("exes") or ())
+    folders = tuple(app.get("folders") or ())
+    if exes and folders:
+        for cand in _exe_candidates(folders, exes):
+            if cand.is_file():
+                return str(cand), "app"
+    if app.get("workbuddy_config") and _workbuddy_detected():
+        return str(_workbuddy_models_path()), "config"
+    tokens = tuple(str(t).lower() for t in (app.get("extension_tokens") or ()))
+    if tokens:
+        for name, path in extensions:
+            if any(tok in name for tok in tokens):
+                return path, "extensão"
+    return "", ""
+
+def ai_apps_state() -> list[dict]:
+    extensions = _installed_extension_dirs()
+    apps: list[dict] = []
+    for idx, app in enumerate(AI_AGENT_APPS):
+        path, source = _detect_ai_app(app, extensions)
+        apps.append({
+            "id": app["id"], "name": app["name"], "vendor": app.get("vendor", ""),
+            "kind": app.get("kind", ""), "description": app.get("description", ""),
+            "website": app.get("website", ""), "logo": app.get("logo", ""),
+            "detected": bool(path), "detected_path": path, "detected_source": source,
+            "_order": idx,
+        })
+    apps.sort(key=lambda a: (0 if a["detected"] else 1, a["_order"]))
+    for app in apps:
+        app.pop("_order", None)
+    return apps
+
+# ---------------------------------------------------------------------------
 # WorkBuddyAI: ~/.workbuddy-ai/models.json
 # ---------------------------------------------------------------------------
 def _workbuddy_dir() -> Path:
+    override = os.environ.get("ANTIGRAVITY_WORKBUDDY_DIR", "").strip()
+    if override:
+        return Path(override)
     return Path(os.path.expanduser("~")) / ".workbuddy-ai"
 
 def _workbuddy_models_path() -> Path:
     return _workbuddy_dir() / "models.json"
+
+def _workbuddy_detected() -> bool:
+    """Detecta o WorkBuddy pela pasta de configuracao ou pelo executavel instalado."""
+    try:
+        if _workbuddy_dir().is_dir() or _workbuddy_models_path().exists():
+            return True
+    except OSError:
+        pass
+    for cand in _exe_candidates(("WorkBuddyAI",), ("WorkBuddyAI.exe",)):
+        if cand.is_file():
+            return True
+    return False
+
+def _is_managed_workbuddy_entry(m: object) -> bool:
+    """Entrada criada pelo plugin (gateway local), que pode ser recriada pela sincronizacao."""
+    if not isinstance(m, dict):
+        return False
+    url = str(m.get("url") or "").strip().rstrip("/")
+    gw = _gateway_chat_url().rstrip("/")
+    if url == gw:
+        return True
+    if re.match(r"^http://(127\.0\.0\.1|localhost):\d+/v1/chat/completions$", url):
+        return str(m.get("apiKey") or "") == "none" and str(m.get("vendor") or "") == "Custom"
+    return False
+
+def _write_workbuddy_models(items: list[dict]) -> None:
+    path = _workbuddy_models_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        try:
+            backup = path.with_name(path.name + ".bak-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
+            shutil.copyfile(path, backup)
+        except Exception:
+            pass
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(items, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
 
 def _gateway_base() -> str:
     return "http://127.0.0.1:%d/v1" % proxy_manager.get_web_port()
@@ -169,7 +513,7 @@ def _read_workbuddy_models() -> list[dict]:
         return []
 
 def workbuddy_state() -> dict:
-    detected = (Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / "WorkBuddyAI" / "WorkBuddyAI.exe").is_file()
+    detected = _workbuddy_detected()
     file_models = _read_workbuddy_models()
     gw = _gateway_chat_url()
     in_file = {str(m.get("id") or "") for m in file_models if isinstance(m, dict) and str(m.get("url") or "").rstrip("/") == gw.rstrip("/")}
@@ -194,8 +538,8 @@ def workbuddy_state() -> dict:
 
 def _wb_entry(m: dict) -> dict:
     caps = [str(c).lower() for c in (m.get("capabilities") or [])]
-    thinking_enabled = False
-    return {
+    thinking_enabled = bool("reasoning" in caps or "thinking" in caps)
+    entry = {
         "id": m["external_model_id"],
         "name": m.get("display_name") or m["external_model_id"],
         "vendor": "Custom",
@@ -209,6 +553,51 @@ def _wb_entry(m: dict) -> dict:
         "supportsReasoning": thinking_enabled,
         "onlyReasoning": False,
         "useCustomProtocol": False,
+    }
+    if thinking_enabled:
+        entry["reasoning"] = {
+            "defaultEffort": "medium",
+            "supportedEfforts": ["low", "medium", "high"],
+            "canDisableThinking": True,
+        }
+    return entry
+
+def sync_workbuddy_from_antigravity() -> dict:
+    """Replica os modelos selecionados em 'Modelos no Antigravity' no models.json do WorkBuddyAI.
+
+    Preserva todas as entradas pessoais que nao usam o gateway local do plugin e
+    substitui apenas as entradas gerenciadas pelo plugin.
+    """
+    if not _workbuddy_detected():
+        return {"ok": True, "skipped": True, "reason": "workbuddy_not_detected", "managed": 0, "total": 0}
+    gateway = {m["id"]: m for m in providers.list_gateway_models()}
+    state = providers.list_antigravity_models_state()
+    selected: list[dict] = []
+    seen_ext: set[str] = set()
+    for item in state.get("models") or []:
+        if not item.get("effective_in_antigravity") or not item.get("chat_compatible"):
+            continue
+        gw_model = gateway.get(item.get("id"))
+        if not gw_model:
+            continue
+        ext = str(gw_model.get("external_model_id") or "").strip()
+        if not ext or ext in seen_ext:
+            continue
+        seen_ext.add(ext)
+        selected.append(gw_model)
+    path = _workbuddy_models_path()
+    current = _read_workbuddy_models() if path.exists() else []
+    unmanaged = [m for m in current if isinstance(m, dict) and not _is_managed_workbuddy_entry(m)]
+    managed_before = sum(1 for m in current if _is_managed_workbuddy_entry(m))
+    managed_entries = [_wb_entry(m) for m in selected]
+    merged = unmanaged + managed_entries
+    changed = merged != current
+    if changed:
+        _write_workbuddy_models(merged)
+    return {
+        "ok": True, "skipped": False, "changed": changed,
+        "managed": len(managed_entries), "managed_before": managed_before,
+        "total": len(merged), "config_path": str(path),
     }
 
 def set_workbuddy_models(model_ids: list[str], add: bool) -> dict:
@@ -257,4 +646,4 @@ def set_workbuddy_models(model_ids: list[str], add: bool) -> dict:
 def editors_state() -> dict:
     apps = detect_editors()
     wb = workbuddy_state()
-    return {"editors": apps, "workbuddy": wb, "gateway_base": _gateway_base()}
+    return {"editors": apps, "workbuddy": wb, "gateway_base": _gateway_base(), "ai_apps": ai_apps_state()}

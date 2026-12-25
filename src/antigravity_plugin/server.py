@@ -343,9 +343,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def _after_catalog_change(self) -> dict:
         try:
-            return proxy_manager.write_addon_models()
+            res = proxy_manager.write_addon_models()
         except Exception as exc:
-            return {"ok": False, "message": type(exc).__name__}
+            res = {"ok": False, "message": type(exc).__name__}
+        try:
+            from . import editors
+            wb = editors.sync_workbuddy_from_antigravity()
+            if isinstance(res, dict):
+                res["workbuddy_sync"] = wb
+        except Exception as exc:
+            if isinstance(res, dict):
+                res["workbuddy_sync"] = {"ok": False, "message": type(exc).__name__}
+        return res
 
     def _handle_write(self, method: str) -> None:
         try:
@@ -479,17 +488,25 @@ class Handler(BaseHTTPRequestHandler):
                 self._after_catalog_change()
                 self._json(res)
                 return
+            if path == "/api/workbuddy-models/sync" and method == "POST":
+                from . import editors
+                res = editors.sync_workbuddy_from_antigravity()
+                res["state"] = editors.workbuddy_state()
+                self._json(res)
+                return
             if path == "/api/workbuddy-models/add" and method == "POST":
                 from . import editors
                 ids = data.get("model_ids") or ([data["model_id"]] if data.get("model_id") else [])
-                res = editors.set_workbuddy_models(ids, True)
+                res = providers.set_antigravity_models(ids, True)
+                res["addon_write"] = self._after_catalog_change()
                 res["state"] = editors.workbuddy_state()
                 self._json(res)
                 return
             if path == "/api/workbuddy-models/remove" and method == "POST":
                 from . import editors
                 ids = data.get("model_ids") or ([data["model_id"]] if data.get("model_id") else [])
-                res = editors.set_workbuddy_models(ids, False)
+                res = providers.set_antigravity_models(ids, False)
+                res["addon_write"] = self._after_catalog_change()
                 res["state"] = editors.workbuddy_state()
                 self._json(res)
                 return
@@ -524,12 +541,19 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/antigravity-models/sync" and method == "POST":
                 state = providers.list_antigravity_models_state()
+                wb_sync = None
+                try:
+                    from . import editors
+                    wb_sync = editors.sync_workbuddy_from_antigravity()
+                except Exception:
+                    pass
                 self._json({
                     "ok": True,
                     "in_file_count": state.get("in_file_count", 0),
                     "selected_count": state.get("selected_count", 0),
                     "synced_imported": state.get("synced_imported", 0),
                     "addon_file_path": state.get("addon_file_path", ""),
+                    "workbuddy_sync": wb_sync,
                 })
                 return
             if path == "/api/preferences" and method == "POST":
@@ -661,6 +685,11 @@ def make_server(host: str = "127.0.0.1", port: int | None = None) -> ThreadingHT
     try:
         if providers.deduplicate_credentials() > 0:
             proxy_manager.write_addon_models()
+    except Exception:
+        pass
+    try:
+        from . import editors
+        editors.sync_workbuddy_from_antigravity()
     except Exception:
         pass
     port = int(port or proxy_manager.get_web_port())
