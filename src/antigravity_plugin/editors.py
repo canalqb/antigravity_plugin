@@ -393,6 +393,181 @@ AI_AGENT_APPS: list[dict] = [
     },
 ]
 
+AI_AGENT_APPS.extend([
+    # Editores/IDEs em nuvem ou plataformas baseadas em VS Code/Code OSS
+    {
+        "id": "firebase-studio", "name": "Firebase Studio", "vendor": "Google",
+        "kind": "IDE em nuvem (base Code OSS)",
+        "description": "Ambiente de desenvolvimento com agentes de IA do Google para criar apps full-stack direto no navegador.",
+        "website": "https://firebase.studio/", "logo": _favicon("firebase.google.com"),
+        "exes": (), "folders": (), "extension_tokens": ("firebase",),
+    },
+    {
+        "id": "theia-ide", "name": "Theia IDE / Eclipse Theia", "vendor": "Eclipse Foundation",
+        "kind": "IDE/plataforma (arquitetura VS Code)",
+        "description": "Plataforma de IDE open source compatível com a arquitetura de extensões do VS Code e com recursos de IA.",
+        "website": "https://theia-ide.org/", "logo": _favicon("theia-ide.org"),
+        "exes": ("TheiaIDE.exe", "Theia.exe", "theia.exe"), "folders": ("Theia IDE", "Theia", "Eclipse Theia"),
+        "extension_tokens": ("theia",),
+    },
+    {
+        "id": "code-server", "name": "code-server (Coder)", "vendor": "Coder",
+        "kind": "VS Code no navegador",
+        "description": "VS Code executado em servidor/navegador, compatível com extensões de agentes e modelos de IA.",
+        "website": "https://coder.com/docs/code-server", "logo": _favicon("coder.com"),
+        "exes": ("code-server.exe", "code-server.cmd"), "folders": ("code-server", "coder"),
+        "extension_tokens": (),
+    },
+    {
+        "id": "gitpod", "name": "Gitpod", "vendor": "Gitpod",
+        "kind": "IDE em nuvem (VS Code no navegador)",
+        "description": "Ambientes de desenvolvimento efêmeros na nuvem com VS Code e agentes de IA integrados.",
+        "website": "https://www.gitpod.io/", "logo": _favicon("gitpod.io"),
+        "exes": ("Gitpod.exe", "Gitpod Next.exe", "Gitpod Classic.exe"),
+        "folders": ("Gitpod", "Gitpod Next", "Gitpod Classic"), "extension_tokens": (),
+    },
+    {
+        "id": "github-codespaces", "name": "GitHub Codespaces", "vendor": "GitHub / Microsoft",
+        "kind": "VS Code em nuvem",
+        "description": "Ambiente VS Code hospedado no GitHub com GitHub Copilot e extensões de agentes de IA.",
+        "website": "https://github.com/features/codespaces", "logo": _favicon("github.com"),
+        "exes": ("Codespaces.exe",), "folders": ("Codespaces",), "extension_tokens": (),
+    },
+    {
+        "id": "eclipse-che", "name": "Eclipse Che", "vendor": "Eclipse Foundation",
+        "kind": "IDE em Kubernetes (editor VS Code)",
+        "description": "IDE open source para Kubernetes com editor baseado no VS Code e suporte a extensões e agentes de IA.",
+        "website": "https://eclipse.dev/che/", "logo": _favicon("eclipse.org"),
+        "exes": (), "folders": (), "extension_tokens": (),
+    },
+    {
+        "id": "openshift-dev-spaces", "name": "Red Hat OpenShift Dev Spaces", "vendor": "Red Hat",
+        "kind": "IDE em Kubernetes (base VS Code)",
+        "description": "Ambiente de desenvolvimento em OpenShift com editor VS Code, extensões e assistentes de IA.",
+        "website": "https://www.redhat.com/en/technologies/cloud-computing/openshift/dev-spaces",
+        "logo": _favicon("redhat.com"), "exes": (), "folders": (), "extension_tokens": (),
+    },
+    # Extensoes e agentes adicionais
+    {
+        "id": "codeium", "name": "Codeium (legado Windsurf)", "vendor": "Codeium / Cognition",
+        "kind": "Extensão VS Code (legado)",
+        "description": "Extensão legada de autocomplete e chat com IA do ecossistema Codeium/Windsurf.",
+        "website": "https://windsurf.com/", "logo": _favicon("codeium.com"),
+        "exes": (), "folders": (), "extension_tokens": ("codeium.codeium", "codeium"),
+    },
+    {
+        "id": "bito", "name": "Bito AI", "vendor": "Bito",
+        "kind": "Extensão VS Code",
+        "description": "Assistente de código com chat, geração de testes, explicação e revisão usando múltiplos modelos.",
+        "website": "https://bito.ai/", "logo": _favicon("bito.ai"),
+        "exes": (), "folders": (), "extension_tokens": ("bito.bito", "bito"),
+    },
+    {
+        "id": "askcodi", "name": "AskCodi", "vendor": "AskCodi",
+        "kind": "Extensão VS Code",
+        "description": "Assistente de código com chat, geração de código, documentação e testes para várias linguagens.",
+        "website": "https://www.askcodi.com/", "logo": _favicon("askcodi.com"),
+        "exes": (), "folders": (), "extension_tokens": ("askcodi",),
+    },
+    {
+        "id": "sourcery", "name": "Sourcery", "vendor": "Sourcery",
+        "kind": "Extensão VS Code",
+        "description": "Assistente e revisor de código com foco em refatoração e sugestões automáticas, especialmente Python.",
+        "website": "https://sourcery.ai/", "logo": _favicon("sourcery.ai"),
+        "exes": (), "folders": (), "extension_tokens": ("sourcery",),
+    },
+    {
+        "id": "intellicode", "name": "IntelliCode", "vendor": "Microsoft",
+        "kind": "Extensão VS Code",
+        "description": "Completions assistidas por IA da Microsoft integradas ao IntelliSense para várias linguagens.",
+        "website": "https://marketplace.visualstudio.com/items?itemName=VisualStudioExptTeam.vscodeintellicode",
+        "logo": _favicon("visualstudio.com"), "exes": (), "folders": (),
+        "extension_tokens": ("visualstudioexptteam.vscodeintellicode",),
+    },
+    {
+        "id": "ai-toolkit", "name": "AI Toolkit for VS Code", "vendor": "Microsoft",
+        "kind": "Extensão VS Code",
+        "description": "Kit da Microsoft para experimentar, testar e integrar modelos generativos e agentes em aplicações.",
+        "website": "https://github.com/microsoft/vscode-ai-toolkit", "logo": _favicon("github.com"),
+        "exes": (), "folders": (), "extension_tokens": ("ms-windows-ai-studio.windows-ai-studio",),
+    },
+    {
+        "id": "aider", "name": "Aider", "vendor": "Aider",
+        "kind": "Agente open source (extensão VS Code / CLI)",
+        "description": "Agente de programação open source focado em edição de código no terminal, com extensão para VS Code.",
+        "website": "https://aider.chat/", "logo": _favicon("aider.chat"),
+        "exes": (), "folders": (), "extension_tokens": ("aider",),
+    },
+    {
+        "id": "sourcegraph-amp", "name": "Amp", "vendor": "Sourcegraph",
+        "kind": "Extensão VS Code / agente",
+        "description": "Agente de programação da Sourcegraph com foco em tarefas complexas e uso de modelos avançados.",
+        "website": "https://ampcode.com/", "logo": _favicon("ampcode.com"),
+        "exes": (), "folders": (), "extension_tokens": ("sourcegraph.amp", "ampcode"),
+    },
+    {
+        "id": "pieces", "name": "Pieces for Developers", "vendor": "Pieces",
+        "kind": "Extensão VS Code",
+        "description": "Assistente com memória de contexto, snippets e integração de IA para fluxo de desenvolvimento.",
+        "website": "https://pieces.app/", "logo": _favicon("pieces.app"),
+        "exes": (), "folders": (), "extension_tokens": ("pieces.pieces-vscode", "pieces"),
+    },
+    {
+        "id": "coderabbit", "name": "CodeRabbit", "vendor": "CodeRabbit",
+        "kind": "Extensão VS Code",
+        "description": "Revisão de código com IA e sugestões automatizadas diretamente no editor e em pull requests.",
+        "website": "https://www.coderabbit.ai/", "logo": _favicon("coderabbit.ai"),
+        "exes": (), "folders": (), "extension_tokens": ("coderabbit",),
+    },
+    {
+        "id": "goose", "name": "Goose", "vendor": "Block",
+        "kind": "Agente open source (extensão VS Code / desktop)",
+        "description": "Agente de programação open source da Block com automação de tarefas e integração via MCP.",
+        "website": "https://block.github.io/goose/", "logo": _favicon("github.com"),
+        "exes": ("goose.exe",), "folders": ("Goose",), "extension_tokens": ("block.goose", "goose"),
+    },
+    {
+        "id": "twinny", "name": "Twinny", "vendor": "Twinny",
+        "kind": "Extensão VS Code (IA local)",
+        "description": "Extensão open source de autocomplete e chat com IA usando modelos locais via Ollama ou servidores compatíveis.",
+        "website": "https://github.com/twinnydotdev/twinny", "logo": _favicon("github.com"),
+        "exes": (), "folders": (), "extension_tokens": ("twinny",),
+    },
+    {
+        "id": "tongyi-lingma", "name": "Tongyi Lingma", "vendor": "Alibaba",
+        "kind": "Extensão VS Code",
+        "description": "Assistente de programação com IA da Alibaba com autocomplete, chat, testes e compreensão de repositório.",
+        "website": "https://lingma.aliyun.com/", "logo": _favicon("aliyun.com"),
+        "exes": (), "folders": (), "extension_tokens": ("alibabacloud.tongyi-lingma", "tongyi", "lingma"),
+    },
+])
+
+# Nota de qualidade de 1 (fraco) a 5 (excelente) para cada agente/editor.
+AI_APP_RATINGS: dict[str, int] = {
+    "antigravity": 5, "workbuddy": 4, "codebuddy": 4, "cursor": 5, "windsurf": 4,
+    "trae": 4, "kiro": 4, "qoder": 4, "void": 3, "pearai": 3, "positron": 3,
+    "comate": 3, "vscode": 5, "vscode-insiders": 4, "vscodium": 4,
+    "github-copilot": 5, "gemini-code-assist": 4, "claude-code": 5, "codex": 5,
+    "cline": 4, "kilo-code": 4, "continue": 4, "roo-code": 3, "amazon-q": 3,
+    "augment": 4, "cody": 3, "tabnine": 3, "qodo": 3, "codegpt": 3,
+    "blackbox": 3, "tabby": 3, "refact": 3, "codegeex": 3,
+    "firebase-studio": 4, "theia-ide": 3, "code-server": 4, "gitpod": 3,
+    "github-codespaces": 4, "eclipse-che": 3, "openshift-dev-spaces": 3,
+    "codeium": 3, "bito": 3, "askcodi": 2, "sourcery": 3, "intellicode": 3,
+    "ai-toolkit": 3, "aider": 4, "sourcegraph-amp": 4, "pieces": 3,
+    "coderabbit": 3, "goose": 3, "twinny": 3, "tongyi-lingma": 3,
+}
+
+RATING_LABELS = {
+    5: "excelente", 4: "muito bom", 3: "bom", 2: "regular", 1: "fraco",
+}
+
+# A aba mostra somente agentes/editores que sao forks do VS Code / Code OSS.
+VSCODE_FORK_IDS = {
+    "antigravity", "workbuddy", "codebuddy", "cursor", "windsurf", "trae",
+    "kiro", "qoder", "void", "pearai", "positron", "comate",
+}
+
 def _installed_extension_dirs() -> list[tuple[str, str]]:
     """Lista pastas de extensoes instaladas nos principais editores compativeis com VS Code."""
     home = Path.home()
@@ -439,6 +614,8 @@ def ai_apps_state() -> list[dict]:
             "id": app["id"], "name": app["name"], "vendor": app.get("vendor", ""),
             "kind": app.get("kind", ""), "description": app.get("description", ""),
             "website": app.get("website", ""), "logo": app.get("logo", ""),
+            "rating": int(AI_APP_RATINGS.get(app["id"], 3)),
+            "rating_label": RATING_LABELS.get(int(AI_APP_RATINGS.get(app["id"], 3)), "bom"),
             "detected": bool(path), "detected_path": path, "detected_source": source,
             "_order": idx,
         })

@@ -721,7 +721,7 @@ class ModelSyncPreferenceTests(PluginTestBase):
         self.assertTrue(res["skipped"])
         self.assertFalse((wbdir / "models.json").exists())
 
-    def test_ai_apps_catalog_has_detected_first_and_extension_detection(self):
+    def test_ai_apps_catalog_has_all_agents_detected_first_with_ratings(self):
         from antigravity_plugin import editors
         exe = self.tmp / "Antigravity IDE.exe"
         exe.write_text("", encoding="utf-8")
@@ -734,17 +734,22 @@ class ModelSyncPreferenceTests(PluginTestBase):
              mock.patch.object(editors, "_installed_extension_dirs", return_value=extensions), \
              mock.patch.object(editors, "_workbuddy_detected", return_value=False):
             apps = editors.ai_apps_state()
-        self.assertGreaterEqual(len(apps), 25)
+        self.assertGreaterEqual(len(apps), 50)
+        ids = {a["id"] for a in apps}
+        self.assertIn("cline", ids)
+        self.assertIn("github-copilot", ids)
+        self.assertIn("antigravity", ids)
         detected = [a for a in apps if a["detected"]]
         not_detected = [a for a in apps if not a["detected"]]
         self.assertEqual([a["id"] for a in detected], ["antigravity", "cline"])
-        # Todos os detectados sempre vem antes dos nao detectados.
         self.assertEqual(apps[:len(detected)], detected)
+        self.assertEqual(detected[1]["detected_source"], "extensão")
         self.assertTrue(all(a["logo"] for a in apps))
         self.assertTrue(all(a["website"].startswith("https://") for a in apps))
+        self.assertTrue(all(1 <= a["rating"] <= 5 for a in apps))
+        self.assertEqual(detected[0]["rating"], 5)
+        self.assertEqual(detected[0]["rating_label"], "excelente")
         self.assertTrue(all("kind" in a and a["description"] for a in not_detected))
-        cline = detected[1]
-        self.assertEqual(cline["detected_source"], "extensão")
 
     def test_audio_speech_model_is_not_chat_compatible(self):
         from antigravity_plugin import providers, routing

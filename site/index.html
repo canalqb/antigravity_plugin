@@ -229,6 +229,15 @@ a.btn{display:inline-block;text-decoration:none}
 .agent-logo-fallback{width:36px;height:36px;border-radius:8px;background:#eef5f0;color:var(--verde-esc);font-weight:700;font-size:13px;align-items:center;justify-content:center}
 .agent-body{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
 .agent-body h3{margin:0;font-size:14px}
+.agent-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.agent-rating{display:inline-flex;align-items:center;gap:4px;font-weight:700;color:#7a5600;background:#fff8e1;border:1px solid #f0d58c;border-radius:12px;padding:1px 6px;font-size:12px;line-height:1.4;flex-shrink:0}
+.rating-num{font-size:12px;font-weight:800;min-width:8px;text-align:center;font-variant-numeric:tabular-nums}
+.rating-star{position:relative;display:inline-block;width:15px;height:15px;line-height:15px;flex-shrink:0}
+.rating-star-base,.rating-star-fill{position:absolute;left:0;top:0;width:15px;height:15px;line-height:15px;font-size:15px;text-align:center}
+.rating-star-base{color:#d5dbd7}
+.rating-star-fill{color:#f5b301;clip-path:inset(calc(100% - var(--fill,60%)) 0 0 0)}
+.rating-star .seg{position:absolute;left:2px;right:2px;height:1px;background:rgba(255,255,255,.88);pointer-events:none;z-index:2}
+.rating-star .seg.s1{top:20%}.rating-star .seg.s2{top:40%}.rating-star .seg.s3{top:60%}.rating-star .seg.s4{top:80%}
 .agent-vendor{color:var(--texto2)}
 .agent-desc{color:var(--texto2);line-height:1.35}
 .agent-path{color:#666;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -1370,6 +1379,9 @@ function renderAgents(){
   const detected=listed.filter(a=>a.detected).length;
   const cards=listed.map(a=>{
     const initials=String(a.name||"?").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase();
+    const rating=Math.max(1,Math.min(5,parseInt(a.rating||3,10)||3));
+    const ratingLabel=a.rating_label||({5:"excelente",4:"muito bom",3:"bom",2:"regular",1:"fraco"}[rating]||"bom");
+    const ratingHtml=`<span class="agent-rating" data-tip="Nota ${rating} de 5 — ${ratingLabel}" aria-label="Nota ${rating} de 5, ${ratingLabel}"><span class="rating-num">${rating}</span><span class="rating-star" style="--fill:${rating*20}%" aria-hidden="true"><i class="fas fa-star rating-star-base"></i><i class="fas fa-star rating-star-fill"></i><span class="seg s1"></span><span class="seg s2"></span><span class="seg s3"></span><span class="seg s4"></span></span></span>`;
     const status=a.detected?'<span class="tag v">instalado neste PC</span>':'<span class="tag">não instalado</span>';
     const pathInfo=a.detected?`<div class="small mono agent-path" title="${esc(a.detected_path||"")}">${esc(a.detected_source?("detectado via "+a.detected_source+": "):"")}${esc(a.detected_path||"")}</div>`:"";
     const action=a.detected
@@ -1381,7 +1393,7 @@ function renderAgents(){
         <span class="agent-logo-fallback" style="display:none">${esc(initials)}</span>
       </div>
       <div class="agent-body">
-        <div class="row between" style="align-items:flex-start;gap:6px"><h3>${esc(a.name)}</h3>${status}</div>
+        <div class="row between" style="align-items:flex-start;gap:6px"><h3 class="agent-title">${ratingHtml}<span>${esc(a.name)}</span></h3>${status}</div>
         <div class="small agent-vendor">${esc(a.vendor||"")}${a.kind?" · "+esc(a.kind):""}</div>
         <div class="small agent-desc">${esc(a.description||"")}</div>
         ${pathInfo}
@@ -1393,7 +1405,7 @@ function renderAgents(){
       <h2 class="sec" style="margin:0">Agentes e editores de IA</h2>
       <span class="pill ok">${detected} instalado(s) de ${listed.length}</span>
     </div>
-    <div class="hint">Os aplicativos detectados neste computador aparecem sempre primeiro, com o logo ativo. Os que não estão instalados aparecem com o logo apagado e um botão para abrir o site oficial de download. O catálogo reúne editores/forks baseados em VS Code e extensões de agentes de IA.</div>
+    <div class="hint">Catálogo completo com forks do VS Code, editores em nuvem e extensões de agentes de IA. Os detectados neste computador aparecem sempre primeiro, com o logo ativo. Os que não estão instalados aparecem com o logo apagado e um botão para abrir o site oficial de download. A nota de 1 a 5 aparece antes do nome, com a estrela preenchida em 5 faixas verticais.</div>
     <div class="agents-grid">${cards||'<div class="small">Catálogo indisponível no momento.</div>'}</div>`;
 }
 async function wbSyncNow(){
