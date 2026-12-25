@@ -511,6 +511,7 @@ AI_AGENT_APPS.extend([
         "description": "Agente de programação da Sourcegraph com foco em tarefas complexas e uso de modelos avançados.",
         "website": "https://ampcode.com/", "logo": _favicon("ampcode.com"),
         "exes": (), "folders": (), "extension_tokens": ("sourcegraph.amp", "ampcode"),
+        "cli_commands": ("amp",),
     },
     {
         "id": "pieces", "name": "Pieces for Developers", "vendor": "Pieces",
@@ -550,6 +551,113 @@ AI_AGENT_APPS.extend([
     },
 ])
 
+AI_AGENT_APPS.extend([
+    {
+        "id": "opencode", "name": "OpenCode", "vendor": "OpenCode",
+        "kind": "Agente de código CLI/TUI (open source)",
+        "description": "Agente de programação open source para terminal com TUI, suporte a múltiplos modelos, MCP e sessões paralelas.",
+        "website": "https://opencode.ai/", "logo": _favicon("opencode.ai"),
+        "exes": ("opencode.exe",), "folders": ("opencode",), "extension_tokens": ("sst-dev.opencode", "opencode"),
+        "cli_commands": ("opencode",),
+    },
+    {
+        "id": "hermes", "name": "Hermes Agent", "vendor": "Nous Research",
+        "kind": "Agente CLI / automação (open source)",
+        "description": "Agente de IA open source para terminal com memória, skills reutilizáveis, MCP, cron e integração com mensageria.",
+        "website": "https://hermesagent.com/", "logo": _favicon("hermesagent.com"),
+        "exes": ("hermes.exe",), "folders": ("hermes",), "extension_tokens": (),
+        "cli_commands": ("hermes",),
+    },
+    {
+        "id": "kimi", "name": "Kimi Code CLI", "vendor": "Moonshot AI",
+        "kind": "Agente CLI open source",
+        "description": "Agente de programação open source da Moonshot AI para terminal, com TUI, MCP, subagentes e modelos Kimi.",
+        "website": "https://www.kimi.com/coding", "logo": _favicon("kimi.com"),
+        "exes": ("kimi.exe",), "folders": (".kimi-code", "kimi"), "extension_tokens": ("moonshotai.kimi", "kimi"),
+        "cli_commands": ("kimi", "kimi-code"),
+    },
+    {
+        "id": "freebuff", "name": "Freebuff / Codebuff", "vendor": "Codebuff",
+        "kind": "Agente desktop / CLI",
+        "description": "Agente de programação desktop e CLI com edição de código e execução de tarefas; inclui a versão Freebuff.",
+        "website": "https://freebuff.com/", "logo": _favicon("codebuff.com"),
+        "exes": ("Freebuff.exe", "Codebuff.exe"), "folders": ("@codebufffreebuff-desktop", "Codebuff", "Freebuff"),
+        "extension_tokens": (), "cli_commands": ("codebuff", "freebuff"),
+    },
+    {
+        "id": "zed", "name": "Zed", "vendor": "Zed Industries",
+        "kind": "Editor nativo com agentes de IA",
+        "description": "Editor rápido em Rust com agente de IA integrado, suporte a ACP e colaboração em tempo real.",
+        "website": "https://zed.dev/", "logo": _favicon("zed.dev"),
+        "exes": ("Zed.exe",), "folders": ("Zed",), "extension_tokens": (),
+        "cli_commands": ("zed",),
+    },
+    {
+        "id": "qwen-code", "name": "Qwen Code", "vendor": "Qwen / Alibaba",
+        "kind": "Agente CLI open source",
+        "description": "Agente de programação open source baseado no Qwen para terminal, com suporte a múltiplos modelos e MCP.",
+        "website": "https://github.com/QwenLM/qwen-code", "logo": _favicon("qwen.ai"),
+        "exes": (), "folders": (), "extension_tokens": (),
+        "cli_commands": ("qwen", "qwen-code"),
+    },
+    {
+        "id": "crush", "name": "Crush", "vendor": "Charm",
+        "kind": "Agente CLI open source",
+        "description": "Agente de código para terminal feito em Go pela Charm, com TUI e suporte a múltiplos provedores.",
+        "website": "https://github.com/charmbracelet/crush", "logo": _favicon("github.com"),
+        "exes": (), "folders": (), "extension_tokens": (),
+        "cli_commands": ("crush",),
+    },
+    {
+        "id": "openhands", "name": "OpenHands", "vendor": "All Hands AI",
+        "kind": "Agente open source (CLI/desktop)",
+        "description": "Agente de desenvolvimento open source com execução de tarefas, sandbox e integração via CLI/interface web.",
+        "website": "https://www.openhands.dev/", "logo": _favicon("openhands.dev"),
+        "exes": (), "folders": (), "extension_tokens": (),
+        "cli_commands": ("openhands",),
+    },
+    {
+        "id": "factory-droid", "name": "Factory Droid", "vendor": "Factory",
+        "kind": "Agente CLI/desktop",
+        "description": "Agente de programação autônomo da Factory para terminal e IDE, com execução de tarefas e ferramentas.",
+        "website": "https://factory.com/", "logo": _favicon("factory.ai"),
+        "exes": ("Droid.exe", "Factory.exe"), "folders": ("Factory", "Droid"), "extension_tokens": (),
+        "cli_commands": ("droid", "factory"),
+    },
+    {
+        "id": "devin", "name": "Devin", "vendor": "Cognition",
+        "kind": "Agente de software (desktop/CLI/cloud)",
+        "description": "Agente de engenharia de software da Cognition com ambiente próprio e execução de tarefas ponta a ponta.",
+        "website": "https://devin.ai/", "logo": _favicon("devin.ai"),
+        "exes": ("Devin.exe",), "folders": ("Devin",), "extension_tokens": (),
+        "cli_commands": ("devin",),
+    },
+    {
+        "id": "warp", "name": "Warp", "vendor": "Warp",
+        "kind": "Terminal agêntico",
+        "description": "Terminal moderno com agentes de IA, fluxos de comando e automação para desenvolvimento.",
+        "website": "https://www.warp.dev/", "logo": _favicon("warp.dev"),
+        "exes": ("Warp.exe",), "folders": ("Warp",), "extension_tokens": (),
+        "cli_commands": ("warp",),
+    },
+    {
+        "id": "gptme", "name": "gptme", "vendor": "gptme",
+        "kind": "Agente CLI open source",
+        "description": "Agente de terminal open source para programar, executar ferramentas e automatizar tarefas com LLMs.",
+        "website": "https://gptme.org/", "logo": _favicon("gptme.org"),
+        "exes": (), "folders": (), "extension_tokens": (),
+        "cli_commands": ("gptme",),
+    },
+    {
+        "id": "ra-aid", "name": "RA.Aid", "vendor": "RA.Aid",
+        "kind": "Agente CLI open source",
+        "description": "Agente de pesquisa e programação autônomo para terminal com planejamento e execução de tarefas.",
+        "website": "https://www.ra-aid.ai/", "logo": _favicon("ra-aid.ai"),
+        "exes": (), "folders": (), "extension_tokens": (),
+        "cli_commands": ("ra-aid",),
+    },
+])
+
 # Nota de qualidade de 1 (fraco) a 5 (excelente) para cada agente/editor.
 AI_APP_RATINGS: dict[str, int] = {
     "antigravity": 5, "workbuddy": 4, "codebuddy": 4, "cursor": 5, "windsurf": 4,
@@ -564,6 +672,9 @@ AI_APP_RATINGS: dict[str, int] = {
     "codeium": 3, "bito": 3, "askcodi": 2, "sourcery": 3, "intellicode": 3,
     "ai-toolkit": 3, "aider": 4, "sourcegraph-amp": 4, "pieces": 3,
     "coderabbit": 3, "goose": 3, "twinny": 3, "tongyi-lingma": 3,
+    "opencode": 5, "hermes": 5, "kimi": 5, "freebuff": 4, "zed": 4,
+    "qwen-code": 4, "crush": 4, "openhands": 4, "factory-droid": 5,
+    "devin": 5, "warp": 4, "gptme": 3, "ra-aid": 3,
 }
 
 RATING_LABELS = {
