@@ -703,6 +703,16 @@ AI_AGENT_APPS.extend([
     },
 ])
 
+AI_AGENT_APPS.append({
+    "id": "locally-uncensored", "name": "Locally Uncensored", "vendor": "PurpleDoubleD",
+    "kind": "Estúdio local de IA (chat, imagens, vídeo e agente)",
+    "description": "Aplicativo desktop open source com chat local, agente de código, geração de imagens/vídeo, MCP e API local OpenAI-compatível.",
+    "website": "https://locallyuncensored.com/", "logo": _favicon("locallyuncensored.com"),
+    "exes": ("Locally Uncensored.exe", "LocallyUncensored.exe", "locally-uncensored.exe"),
+    "folders": ("Locally Uncensored", "locally-uncensored", "LocallyUncensored"),
+    "extension_tokens": (), "cli_commands": (),
+})
+
 AI_APP_CONFIG_PATHS: dict[str, str] = {
     "antigravity": r"~\.gemini\antigravity\custom_models.json",
     "workbuddy": r"~\.workbuddy-ai\models.json",
@@ -747,6 +757,7 @@ AI_APP_RATINGS: dict[str, int] = {
     "qwen-code": 4, "crush": 4, "openhands": 4, "factory-droid": 5,
     "devin": 5, "warp": 4, "gptme": 3, "ra-aid": 3,
     "cua": 4, "ollama": 4, "comfyui": 4, "invoke": 3,
+    "locally-uncensored": 4,
 }
 
 RATING_LABELS = {
