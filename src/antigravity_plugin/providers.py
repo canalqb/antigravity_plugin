@@ -16,6 +16,10 @@ from . import db, http_pool, notifications, security
 
 USER_AGENT = "Antigravity-plugin-canalqb/%s" % db.paths.version()
 
+# Modelo padrao escolhido pelo proprio gateway para clientes que enviam nomes claude-*
+# (ex.: Claude Code), sem manter catalogo ou regras de modelo no cliente.
+DEFAULT_ANTHROPIC_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+
 # Estados de credencial (secao 11 da especificacao)
 STATE_VALID = "valid"
 STATE_UNTESTED = "untested"
@@ -1330,6 +1334,10 @@ def resolve_gateway_model(model_ref: str) -> dict | None:
     ref = (model_ref or "").strip()
     if not ref:
         return None
+    if ref.lower().startswith("claude-"):
+        preferred = (db.get_setting("anthropic_default_model", DEFAULT_ANTHROPIC_MODEL) or "").strip()
+        if preferred and preferred.lower() != ref.lower() and not preferred.lower().startswith("claude-"):
+            ref = preferred
     conn = db.connect()
     try:
         row = conn.execute(

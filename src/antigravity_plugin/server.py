@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from . import db, notifications, paths, presence, probe_support, providers, proxy_manager, routing, startup
+from . import anthropic_bridge, db, notifications, paths, presence, probe_support, providers, proxy_manager, routing, startup
 
 UI_FILE = Path(__file__).resolve().parent / "ui.html"
 
@@ -210,6 +210,97 @@ class Handler(BaseHTTPRequestHandler):
         self._relay_reply(m["provider_id"], "chat/completions", "POST", raw_body, timeout=600.0,
                           extra_headers={"X-CQb-Model-Id": m["id"]})
 
+    def _anthropic_error(self, status: int, message: str, err_type: str = "invalid_request_error") -> None:
+        self._json({"type": "error", "error": {"type": err_type, "message": message}}, status)
+
+    def _handle_v1_messages(self) -> None:
+        """Endpoint Anthropic Messages: o Claude usa o mesmo catalogo e roteamento do gateway."""
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length > 20 * 1024 * 1024:
+            self._anthropic_error(413, "Corpo muito grande")
+            return
+        raw_body = self.rfile.read(length) if length > 0 else b""
+        try:
+            body = json.loads(raw_body.decode("utf-8"))
+        except Exception:
+            self._anthropic_error(400, "JSON invalido")
+            return
+        ref = body.get("model") if isinstance(body, dict) else None
+        if not isinstance(ref, str) or not ref.strip():
+            self._anthropic_error(400, "Campo model obrigatorio")
+            return
+        m = providers.resolve_gateway_model(ref)
+        if not m:
+            self._anthropic_error(404, "Modelo nao encontrado ou indisponivel: %s" % ref)
+            return
+        openai_body = anthropic_bridge.to_openai(body, m.get("external_model_id") or ref)
+        converted = json.dumps(openai_body, ensure_ascii=False).encode("utf-8")
+        incoming = {k: v for k, v in self.headers.items()}
+        incoming["X-CQb-Model-Id"] = m["id"]
+        incoming.pop("Content-Length", None)
+        status, resp_hdrs, stream_resp, err_body = routing.relay_upstream_open(
+            m["provider_id"], "chat/completions", "POST", converted, incoming, timeout=600.0
+        )
+        ctype = ""
+        for k, v in resp_hdrs.items():
+            if k.lower() == "content-type":
+                ctype = str(v).lower()
+                break
+        if status >= 300 or stream_resp is None:
+            raw_err = err_body if err_body is not None else (stream_resp.read() if stream_resp else b"")
+            try:
+                parsed = json.loads(raw_err.decode("utf-8", "replace"))
+                err = parsed.get("error") or parsed
+                message = err.get("message") if isinstance(err, dict) else str(parsed)
+                err_type = err.get("type") if isinstance(err, dict) else None
+            except Exception:
+                message = raw_err.decode("utf-8", "replace")[:400] or "Falha no provedor"
+                err_type = None
+            self._anthropic_error(status, str(message or "Falha no provedor"), err_type or "api_error")
+            return
+        if "text/event-stream" in ctype:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            reader = getattr(stream_resp, "read1", stream_resp.read)
+
+            def _chunks():
+                while True:
+                    piece = reader(8192)
+                    if not piece:
+                        break
+                    yield piece
+
+            try:
+                for event in anthropic_bridge.iter_anthropic_sse(_chunks(), m.get("external_model_id") or ref):
+                    self.wfile.write(event)
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+            finally:
+                try:
+                    stream_resp.close()
+                except Exception:
+                    pass
+            return
+        try:
+            raw = stream_resp.read()
+        finally:
+            try:
+                stream_resp.close()
+            except Exception:
+                pass
+        try:
+            converted_resp = anthropic_bridge.from_openai(json.loads(raw.decode("utf-8", "replace")))
+            self._json(converted_resp)
+        except Exception:
+            self._anthropic_error(502, "Resposta invalida do provedor", "api_error")
+
     # ------------------------------------------------------------------ GET
     def do_GET(self) -> None:  # noqa: N802
         try:
@@ -368,6 +459,12 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/v1/chat/completions" and method == "POST":
                 self._handle_v1_chat()
+                return
+            if path == "/v1/messages" and method == "POST":
+                self._handle_v1_messages()
+                return
+            if path == "/v1/messages/count_tokens" and method == "POST":
+                self._json(anthropic_bridge.count_tokens(self._read_json()))
                 return
             data = self._read_json() if method in ("POST", "PATCH", "PUT") else {}
             seg = [urllib.parse.unquote(p) for p in path.split("/") if p]

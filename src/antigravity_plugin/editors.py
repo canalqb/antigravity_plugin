@@ -713,6 +713,15 @@ AI_AGENT_APPS.append({
     "extension_tokens": (), "cli_commands": (),
 })
 
+AI_AGENT_APPS.append({
+    "id": "nvidia-noca", "name": "NVIDIA NOCA", "vendor": "NVIDIA",
+    "kind": "Agente de computer use (CLI + sandbox)",
+    "description": "Toolkit experimental da NVIDIA para executar agentes de IA em desktops, navegadores e terminais isolados, com aprovações, auditoria e MCP.",
+    "website": "https://github.com/NVIDIA/NOCA", "logo": _favicon("nvidia.com"),
+    "exes": ("noca.exe", "noca"), "folders": ("NOCA", "noca"),
+    "extension_tokens": (), "cli_commands": ("noca",),
+})
+
 AI_APP_CONFIG_PATHS: dict[str, str] = {
     "antigravity": r"~\.gemini\antigravity\custom_models.json",
     "workbuddy": r"~\.workbuddy-ai\models.json",
@@ -758,6 +767,7 @@ AI_APP_RATINGS: dict[str, int] = {
     "devin": 5, "warp": 4, "gptme": 3, "ra-aid": 3,
     "cua": 4, "ollama": 4, "comfyui": 4, "invoke": 3,
     "locally-uncensored": 4,
+    "nvidia-noca": 4,
 }
 
 RATING_LABELS = {
