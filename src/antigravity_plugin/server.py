@@ -166,6 +166,12 @@ class Handler(BaseHTTPRequestHandler):
 
     # ------------------------------------------------------------------ GATEWAY OpenAI unificado (/v1)
     def _handle_v1_models(self) -> None:
+        parsed = urllib.parse.urlparse(self.path)
+        qs = urllib.parse.parse_qs(parsed.query)
+        anthropic_discovery = qs.get("limit") == ["1000"] or bool(self.headers.get("anthropic-version"))
+        if anthropic_discovery:
+            self._json({"object": "list", "data": providers.list_anthropic_gateway_models()})
+            return
         data = []
         seen = set()
         for m in providers.list_gateway_models():

@@ -1334,7 +1334,12 @@ def resolve_gateway_model(model_ref: str) -> dict | None:
     ref = (model_ref or "").strip()
     if not ref:
         return None
-    if ref.lower().startswith("claude-"):
+    # Alias gerado para o Claude Code Gateway Discovery: claude/<modelo real>
+    if ref.lower().startswith("claude/"):
+        inner = ref[7:].strip()
+        if inner:
+            ref = inner
+    elif ref.lower().startswith("claude-"):
         preferred = (db.get_setting("anthropic_default_model", DEFAULT_ANTHROPIC_MODEL) or "").strip()
         if preferred and preferred.lower() != ref.lower() and not preferred.lower().startswith("claude-"):
             ref = preferred
@@ -1388,6 +1393,30 @@ def list_gateway_models() -> list[dict]:
         return out
     finally:
         conn.close()
+
+
+def list_anthropic_gateway_models() -> list[dict]:
+    """Catalogo no formato exigido pelo Claude Code Gateway Discovery (/v1/models?limit=1000).
+
+    O Claude descarta qualquer modelo cujo ID nao contenha 'claude' ou 'anthropic'.
+    Expomos aliases 'claude/<modelo real>' rotulados com o fornecedor real, que o
+    gateway resolve de volta ao modelo correspondente em resolve_gateway_model.
+    """
+    out: list[dict] = []
+    seen: set[str] = set()
+    for m in list_gateway_models():
+        ext = m.get("external_model_id") or ""
+        if not ext or ext in seen:
+            continue
+        seen.add(ext)
+        provider = m.get("provider_name") or m.get("provider_id") or ""
+        display = m.get("display_name") or ext
+        out.append({
+            "id": "claude/" + ext,
+            "display_name": ("%s - %s" % (provider, display)) if provider else display,
+            "description": "Fornecedor: %s | Modelo: %s" % (provider, ext),
+        })
+    return out
 
 
 def get_model(model_id: str) -> dict | None:
