@@ -1729,11 +1729,32 @@ def ensure_fresh_antigravity_defaults() -> dict:
         conn.close()
 
 
+_ANTIGRAVITY_SYNC_CACHE: dict[str, tuple[tuple[int, int], dict]] = {}
+
+
+def _antigravity_sync_cached() -> dict:
+    """Reaproveita a sincronização do custom_models.json enquanto o arquivo não muda."""
+    from . import proxy_manager
+
+    dest = proxy_manager._addon_data_dir() / "custom_models.json"
+    try:
+        st = dest.stat()
+        sig = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        sig = (0, 0)
+    cached = _ANTIGRAVITY_SYNC_CACHE.get(str(dest))
+    if cached and cached[0] == sig:
+        return cached[1]
+    res = proxy_manager.sync_antigravity_models_from_file()
+    _ANTIGRAVITY_SYNC_CACHE[str(dest)] = (sig, res)
+    return res
+
+
 def list_antigravity_models_state() -> dict:
     """Retorna todos os modelos sincronizados com o custom_models.json real do Antigravity IDE."""
     from . import proxy_manager
 
-    sync_info = proxy_manager.sync_antigravity_models_from_file()
+    sync_info = _antigravity_sync_cached()
     in_file_ids: set[str] = sync_info.get("matched_ids") or set()
     display_by_id: dict[str, str] = sync_info.get("display_by_id") or {}
 
