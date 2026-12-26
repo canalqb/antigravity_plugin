@@ -118,6 +118,20 @@ class AnthropicBridgeTests(unittest.TestCase):
         self.assertEqual(resolved["external_model_id"], "mistralai/mistral-large-2512")
         self.assertEqual(conn.execute.call_args[0][1], ("mistralai/mistral-large-2512", "mistralai/mistral-large-2512"))
 
+    def test_anthropic_route_map_resolves_to_configured_real_model(self):
+        from antigravity_plugin import providers
+        conn = mock.Mock()
+        conn.execute.return_value.fetchone.return_value = {
+            "id": "mdl_3", "provider_id": "nvidia", "external_model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "display_name": "Nemotron", "capabilities": "[]", "pricing_metadata": "{}",
+            "provider_name": "NVIDIA NIM", "provider_auth_type": "bearer",
+        }
+        with mock.patch.object(providers.db, "get_setting", return_value='{"claude-opus-5-6": "nvidia/nemotron-3.5-super-vl-120b-a12b"}'), \
+             mock.patch.object(providers.db, "connect", return_value=conn):
+            resolved = providers.resolve_gateway_model("claude-opus-5-6")
+        self.assertEqual(resolved["external_model_id"], "nvidia/nemotron-3.5-super-vl-120b-a12b")
+        self.assertEqual(conn.execute.call_args[0][1], ("nvidia/nemotron-3.5-super-vl-120b-a12b", "nvidia/nemotron-3.5-super-vl-120b-a12b"))
+
     def test_anthropic_catalog_uses_claude_prefix_and_real_provider_label(self):
         from antigravity_plugin import providers
         with mock.patch.object(providers, "list_gateway_models", return_value=[

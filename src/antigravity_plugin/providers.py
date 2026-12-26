@@ -1329,13 +1329,25 @@ def list_models(filters: dict | None = None) -> list[dict]:
     return out
 
 
+def anthropic_route_map() -> dict[str, str]:
+    """Mapa de nomes Anthropic (usados pelo app Claude) para modelos reais do gateway."""
+    try:
+        data = json.loads(db.get_setting("anthropic_route_map", "{}") or "{}")
+        return {str(k): str(v) for k, v in data.items() if str(k) and str(v)} if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
 def resolve_gateway_model(model_ref: str) -> dict | None:
     """Resolve um modelo para o gateway OpenAI unificado (/v1) por external_model_id ou id interno."""
     ref = (model_ref or "").strip()
     if not ref:
         return None
+    mapped = anthropic_route_map().get(ref)
+    if mapped:
+        ref = mapped
     # Alias gerado para o Claude Code Gateway Discovery: claude/<modelo real>
-    if ref.lower().startswith("claude/"):
+    elif ref.lower().startswith("claude/"):
         inner = ref[7:].strip()
         if inner:
             ref = inner
