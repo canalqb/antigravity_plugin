@@ -20,6 +20,12 @@ USER_AGENT = "Antigravity-plugin-canalqb/%s" % db.paths.version()
 # (ex.: Claude Code), sem manter catalogo ou regras de modelo no cliente.
 DEFAULT_ANTHROPIC_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 
+# Sufixo das variantes que desligam o raciocinio (thinking=disabled)
+THINKING_DISABLED_SUFFIX = "--thinking-disabled"
+# Provedores cujo endpoint OpenAI-compativel aceita o campo "thinking": {"type": "disabled"}
+THINKING_DISABLE_PAYLOAD_PROVIDERS = frozenset({"tokenrouter", "anthropic"})
+THINKING_DISABLE_PAYLOAD = {"thinking": {"type": "disabled"}}
+
 # Estados de credencial (secao 11 da especificacao)
 STATE_VALID = "valid"
 STATE_UNTESTED = "untested"
@@ -1363,24 +1369,33 @@ def resolve_gateway_model(model_ref: str) -> dict | None:
             ref = preferred
     conn = db.connect()
     try:
-        row = conn.execute(
-            """SELECT m.id, m.provider_id, m.external_model_id, m.display_name, m.capabilities,
-                      m.pricing_metadata, p.name AS provider_name, p.auth_type AS provider_auth_type
-               FROM models m JOIN providers p ON p.id=m.provider_id
-               WHERE (m.external_model_id=? OR m.id=?)
-                 AND m.enabled=1 AND COALESCE(m.availability_status,'available')!='unavailable'
-                 AND p.enabled=1
-               ORDER BY CASE WHEN LOWER(COALESCE(p.auth_type,'bearer'))='none'
-                               OR EXISTS (SELECT 1 FROM credentials c WHERE c.provider_id=p.id AND c.enabled=1 AND COALESCE(c.secret,'')<>'')
-                             THEN 0 ELSE 1 END, m.updated_at DESC
-               LIMIT 1""",
-            (ref, ref),
-        ).fetchone()
+        def _lookup(value: str):
+            return conn.execute(
+                """SELECT m.id, m.provider_id, m.external_model_id, m.display_name, m.capabilities,
+                          m.pricing_metadata, p.name AS provider_name, p.auth_type AS provider_auth_type
+                   FROM models m JOIN providers p ON p.id=m.provider_id
+                   WHERE (m.external_model_id=? OR m.id=?)
+                     AND m.enabled=1 AND COALESCE(m.availability_status,'available')!='unavailable'
+                     AND p.enabled=1
+                   ORDER BY CASE WHEN LOWER(COALESCE(p.auth_type,'bearer'))='none'
+                                   OR EXISTS (SELECT 1 FROM credentials c WHERE c.provider_id=p.id AND c.enabled=1 AND COALESCE(c.secret,'')<>'')
+                                 THEN 0 ELSE 1 END, m.updated_at DESC
+                   LIMIT 1""",
+                (value, value),
+            ).fetchone()
+
+        row = _lookup(ref)
+        thinking_disabled = False
+        if row is None and ref.endswith(THINKING_DISABLED_SUFFIX):
+            row = _lookup(ref[:-len(THINKING_DISABLED_SUFFIX)])
+            thinking_disabled = row is not None
         if not row:
             return None
         d = db.row_to_dict(row)
         if chat_incompatibility_reason(d):
             return None
+        if thinking_disabled:
+            d["thinking_disabled"] = True
         return d
     finally:
         conn.close()

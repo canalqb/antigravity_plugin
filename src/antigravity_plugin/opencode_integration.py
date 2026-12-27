@@ -460,15 +460,30 @@ def _object_children(tokens: list[tuple[str, int, int]], text: str,
     return children
 
 
+def _model_variants(m: dict) -> list[tuple[str, dict]]:
+    """Entradas do OpenCode para um modelo: original + variante thinking=disabled se raciocina."""
+    ext = str(m.get("external_model_id") or "")
+    entry = _model_entry(m)
+    variants = [(ext, entry)]
+    if entry["reasoning"] and not ext.endswith(providers.THINKING_DISABLED_SUFFIX):
+        disabled = dict(entry)
+        disabled["name"] = str(entry["name"]) + " (thinking=disabled)"
+        disabled["reasoning"] = False
+        variants.append((ext + providers.THINKING_DISABLED_SUFFIX, disabled))
+    return variants
+
+
 def _render_provider_block(models: list[dict], base_url: str, indent: str, eol: str) -> str:
     ind = indent
     i1 = ind + "  "
     i2 = i1 + "  "
     i3 = i2 + "  "
-    models = sorted(models, key=lambda m: (
-        str(m.get("external_model_id") or "").casefold(),
-        str(m.get("external_model_id") or ""),
-    ))
+    entries: dict[str, dict] = {}
+    for m in models:
+        for key, entry in _model_variants(m):
+            if key not in entries:
+                entries[key] = entry
+    ordered = sorted(entries.items(), key=lambda kv: (kv[0].casefold(), kv[0]))
     lines = [
         ind + '"%s": {' % PROVIDER_ID,
         i1 + '"npm": %s,' % json.dumps(NPM_PACKAGE),
@@ -481,14 +496,13 @@ def _render_provider_block(models: list[dict], base_url: str, indent: str, eol: 
         comma = "," if idx < len(PROVIDER_TIMEOUTS) - 1 else ""
         lines.append(i2 + "%s: %d%s" % (json.dumps(name), value, comma))
     lines.append(i1 + "},")
-    if not models:
+    if not ordered:
         lines.append(i1 + '"models": {}')
     else:
         lines.append(i1 + '"models": {')
-        for idx, m in enumerate(models):
-            entry = _model_entry(m)
-            com = "," if idx < len(models) - 1 else ""
-            lines.append(i2 + "%s: {" % json.dumps(m["external_model_id"], ensure_ascii=False))
+        for idx, (key, entry) in enumerate(ordered):
+            com = "," if idx < len(ordered) - 1 else ""
+            lines.append(i2 + "%s: {" % json.dumps(key, ensure_ascii=False))
             fields = [
                 '"name": %s' % json.dumps(entry["name"], ensure_ascii=False),
                 '"limit": { "context": %d, "output": %d }' % (entry["limit"]["context"], entry["limit"]["output"]),

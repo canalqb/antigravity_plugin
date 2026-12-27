@@ -157,7 +157,8 @@ class OpenCodeSyncTests(_Base):
         self.assertEqual(block["npm"], "@ai-sdk/openai-compatible")
         self.assertEqual(block["options"]["baseURL"], "http://127.0.0.1:50996/v1")
         self.assertEqual(block["options"]["apiKey"], "antigravity-local")
-        self.assertEqual(set(block["models"]), {"claude-opus-5-6", "gemini-3-pro"})
+        self.assertEqual(set(block["models"]),
+                         {"claude-opus-5-6", "claude-opus-5-6--thinking-disabled", "gemini-3-pro"})
         opus = block["models"]["claude-opus-5-6"]
         self.assertEqual(opus["name"], "Claude Opus 5.6")
         self.assertEqual(opus["limit"], {"context": 200000, "output": 32000})
@@ -171,7 +172,7 @@ class OpenCodeSyncTests(_Base):
         # estado reflete a integracao
         self.assertTrue(oi.is_integrated())
         st = oi.state()
-        self.assertEqual(st["models_in_block"], 2)
+        self.assertEqual(st["models_in_block"], 3)
         self.assertEqual(st["base_url"], "http://127.0.0.1:50996/v1")
 
     def test_sync_sorts_provider_keys_alphabetically_keeping_comments_attached(self):
@@ -244,6 +245,61 @@ class OpenCodeSyncTests(_Base):
         self.assertEqual([m["external_model_id"] for m in selected],
                          ["anthropic/claude-opus-5-6", "Beta/model", "z-ai/glm-5.3-flash"])
 
+    def test_resolve_gateway_model_accepts_thinking_disabled_suffix(self):
+        conn = db.connect()
+        try:
+            ts = db.now_iso()
+            conn.execute(
+                "INSERT OR IGNORE INTO providers (id, name, base_url, auth_type, created_at, updated_at) VALUES (?,?,?,?,?,?)",
+                ("tokenrouter", "TokenRouter", "https://api.tokenrouter.com/v1", "none", ts, ts),
+            )
+            conn.execute(
+                """INSERT INTO models (id, provider_id, external_model_id, display_name, capabilities,
+                   first_seen_at, last_seen_at, enabled, show_in_antigravity, created_at, updated_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                ("m1", "tokenrouter", "deepseek/deepseek-v4.1-flash-1214-free",
+                 "DeepSeek Free", json.dumps(["reasoning", "text"]), ts, ts, 1, 1, ts, ts),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        base = providers.resolve_gateway_model("deepseek/deepseek-v4.1-flash-1214-free")
+        suffix = providers.THINKING_DISABLED_SUFFIX
+        disabled = providers.resolve_gateway_model("deepseek/deepseek-v4.1-flash-1214-free" + suffix)
+        self.assertEqual(base["id"], "m1")
+        self.assertEqual(disabled["id"], "m1")
+        self.assertFalse(base.get("thinking_disabled"))
+        self.assertTrue(disabled.get("thinking_disabled"))
+
+    def test_render_provider_block_adds_thinking_disabled_variant_for_reasoning_models(self):
+        def model(mid, ext, caps, name):
+            return {"id": mid, "provider_id": "p-" + mid, "external_model_id": ext,
+                    "display_name": name, "capabilities": caps,
+                    "pricing_metadata": "{}", "context_window": 0, "output_limit": 0,
+                    "updated_at": "", "provider_name": "Gateway"}
+        models = [
+            model("m1", "z-ai/reasoning", ["reasoning", "text"], "Z Raciocina"),
+            model("m2", "alpha/plain", ["text"], "Alpha Simples"),
+        ]
+        self._write(SAMPLE_JSONC)
+        res = self._sync(models=models)
+        self.assertTrue(res["ok"])
+        block = json.loads(oi.jsonc_to_json(self._read()))["provider"]["antigravity-canalqb"]["models"]
+        keys = list(block)
+        self.assertEqual(keys, sorted(keys, key=str.casefold))
+        self.assertEqual(keys, [
+            "alpha/plain", "z-ai/reasoning", "z-ai/reasoning--thinking-disabled",
+        ])
+        self.assertTrue(block["z-ai/reasoning"]["reasoning"])
+        self.assertEqual(block["z-ai/reasoning"]["name"], "Z Raciocina")
+        disabled = block["z-ai/reasoning--thinking-disabled"]
+        self.assertFalse(disabled["reasoning"])
+        self.assertEqual(disabled["name"], "Z Raciocina (thinking=disabled)")
+        self.assertEqual(disabled["limit"], block["z-ai/reasoning"]["limit"])
+        self.assertNotIn("alpha/plain--thinking-disabled", block)
+        second = self._sync(models=models)
+        self.assertFalse(second["changed"])
+
     def test_second_sync_is_idempotent(self):
         self._write(SAMPLE_JSONC)
         first = self._sync()
@@ -262,7 +318,8 @@ class OpenCodeSyncTests(_Base):
         res = self._sync(models=models)
         self.assertTrue(res["changed"])
         data = oi.parse_jsonc(self._read())
-        self.assertEqual(set(data["provider"]["antigravity-canalqb"]["models"]), {"claude-opus-5-6"})
+        self.assertEqual(set(data["provider"]["antigravity-canalqb"]["models"]),
+                         {"claude-opus-5-6", "claude-opus-5-6--thinking-disabled"})
         self.assertIn("nvidia", data["provider"])
 
     def test_sync_preserves_crlf(self):
@@ -430,7 +487,7 @@ class OpenCodeServerRouteTests(_Base):
                 self.assertEqual(st, 200)
                 self.assertTrue(data["detected"])
                 self.assertTrue(data["integrated"])
-                self.assertEqual(data["models_in_block"], 2)
+                self.assertEqual(data["models_in_block"], 3)
 
                 st, res = call("POST", "/api/opencode/sync", {"repair_only": True})
                 self.assertEqual(st, 200)

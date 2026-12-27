@@ -302,6 +302,10 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": {"message": "Modelo nao encontrado ou indisponivel: %s" % ref,
                                   "type": "invalid_request_error", "code": "model_not_found"}}, 404)
             return
+        if m.get("thinking_disabled") and m.get("provider_id") in providers.THINKING_DISABLE_PAYLOAD_PROVIDERS:
+            merged = dict(body)
+            merged.update(providers.THINKING_DISABLE_PAYLOAD)
+            raw_body = json.dumps(merged, ensure_ascii=False).encode("utf-8")
         self._relay_reply(m["provider_id"], "chat/completions", "POST", raw_body, timeout=600.0,
                           extra_headers={"X-CQb-Model-Id": m["id"]})
 
