@@ -3,6 +3,16 @@
 Todas as mudanças relevantes do projeto são registradas aqui.
 Formato baseado em Keep a Changelog; versão em `VERSION` (fonte única).
 
+## [1.2.0] — 27/12/2026
+
+### Adicionado
+- **Botão "Revalidar todas"** na Central de notificações e rota `POST /api/notifications/revalidate-all`: revalida todos os tokens pendentes de uma vez; cada notificação resolvida é **excluída imediatamente**, junto com o seu histórico de eventos.
+- **Identidade própria de notificação no Windows**: AUMID `CanalQb.AntigravityPlugin` com nome de exibição **Antigravity CanalQb** e o ícone do tray, para que as notificações apareçam como "Antigravity CanalQb" em vez de "Windows PowerShell 5.1"; envio por toast nativo (WinRT) com queda para balão quando indisponível.
+
+### Corrigido
+- **Ícone da systray** abre o site oficial `https://antigravity.canalqb.com.br/` (com `?api_port=<porta>`) em vez de `http://127.0.0.1:50998/`; a segunda instância, o comando `ensure-server --open` e o resumo do instalador também apontam para o site.
+- **Notificações resolvidas** deixam de aguardar 1 hora: ao validar o token, a notificação resolvida é excluída imediatamente na revalidação manual, automática ou em lote.
+
 ## [1.1.0] — 27/12/2026
 
 ### Adicionado

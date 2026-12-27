@@ -677,7 +677,7 @@ Write-Host "  $ProductName v$Version instalado com sucesso." -ForegroundColor Gr
 Write-Host '============================================================' -ForegroundColor Green
 Write-Host "  Instalacao : $InstallDir"
 Write-Host "  Dados      : $DataDir"
-Write-Host "  Interface  : http://127.0.0.1:50998/"
+Write-Host "  Interface  : https://antigravity.canalqb.com.br/"
 Write-Host "  Gateway IA : http://127.0.0.1:50998/v1  (OpenAI compativel: WorkBuddyAI e editores VSCode-style)" -ForegroundColor Cyan
 Write-Host "  Editores   : aba 'Editores de IA' detecta WorkBuddyAI e editores VSCode-style instalados" -ForegroundColor Cyan
 Write-Host "  Proxy IDE  : http://127.0.0.1:$Port"

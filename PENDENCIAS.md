@@ -7,13 +7,13 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`; há commits locais ainda
 
 | Situação | Quantidade |
 |---|---:|
-| Concluídos | 30 |
+| Concluídos | 32 |
 | Pendentes | 6 |
-| **Total** | **36** |
+| **Total** | **38** |
 
 ---
 
-## Concluídos (30)
+## Concluídos (32)
 
 | # | Item | Evidência |
 |---|---|---|
@@ -47,6 +47,8 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`; há commits locais ainda
 | 28 | **Correção do instalador (parte 1): encerra processos do plugin antes de copiar e evita `src\src` aninhado** (`Get-PluginProcessIds`, `Stop-PluginProcesses`, `Sync-PluginDirectories`, validação de `src\antigravity_plugin\__main__.py`) | `install/INSTALADOR.ps1`, `install/install_helpers.ps1`, `tests/test_installer.py` (4 OK); suíte completa com 146 testes OK; commit local `1e55a59` |
 | 29 | **Diagnóstico do `Post "http://127.0.0.1:50999/v1internal:loadCodeAssist": connection refused`** | Portas 50998 e 50999 escutando; `GET /v1/models` HTTP 200; `tray.log` das 07:00:11 registra `No module named antigravity_plugin` na instalação real (com `src\src\antigravity_plugin` aninhado); a recusa ocorreu na janela de reinício do proxy (~07:00:11–07:00:23) e voltou ao normal após o addon subir |
 | 30 | **Validação das propostas Linux (`opencode-linux.md` e `instalacao.md`)** | Guia validado adicionado em `docs/PORTABILIDADE_LINUX.md`: modo gateway via `PYTHONPATH=src` + `ANTIGRAVITY_PLUGIN_DATA_DIR`, endpoints, config OpenCode e lista dos bloqueios reais de portabilidade; itens específicos do ambiente Termux não entraram no repositório |
+| 31 | **Systray abre o site oficial e notificações com identidade "Antigravity CanalQb"** | `tray/antigravity_tray.ps1`: `Get-UiUrl` sempre `https://antigravity.canalqb.com.br/?api_port=<porta>`, segunda instância e "Abrir Provedores e Modelos" idem; AUMID `CanalQb.AntigravityPlugin` com `DisplayName=Antigravity CanalQb` e `IconUri` em `HKCU:\Software\Classes\AppUserModelId`, toast WinRT e fallback de balão; `ensure-server --open` e `INSTALADOR.ps1` apontam para o site; `tests/test_tray.py` (6 OK) |
+| 32 | **Central de notificações: botão "Revalidar todas" e exclusão imediata da notificação resolvida** | `notifications.revalidate_all_notifications`, `revalidate_notification`/`process_due_revalidations` com `deleted=True` e remoção de `notification_events`; rota `POST /api/notifications/revalidate-all`; botão `revalidateAllNotifs` em `ui.html`; `tests/test_plugin.py` (52 OK) e `tests/test_tray.py` (6 OK) |
 
 ---
 
@@ -55,7 +57,7 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`; há commits locais ainda
 | # | Item | Situação | Próximo passo |
 |---|---|---|---|
 | 1 | **Envio real de e-mail dos relatórios** | Código pronto e validado com SMTP mockado; não há credenciais Gmail no ambiente, no arquivo `nao_enviar_para_github/smtp.env` nem no Git | Executar `python -m antigravity_plugin smtp` e informar o e-mail Gmail + senha de aplicativo (ou definir `EMAIL_USER` e `EMAIL_PASSWORD`), depois disparar um relatório de teste e confirmar recebimento |
-| 2 | **Enviar commits locais ao GitHub e atualizar `update_state.json`** | `origin/main` está em `5f3446c`; há commits locais à frente (instalador `1e55a59` e documentação), e `docs/superpowers/specs/2026-12-27-systray-auto-update-design.md` ainda não está rastreado | Enviar com `git push origin main` (credencial armazenada) e rodar `python -m antigravity_plugin update --mark-current --json`, conferindo o `update_state.json` |
+| 2 | **Atualizar `update_state.json` após o envio dos commits locais** | `origin/main` está em `7f4cb95` (v1.1.0); os commits da v1.2.0 serão enviados em seguida | Rodar `python -m antigravity_plugin update --mark-current --json` após o push e conferir o `update_state.json` |
 | 3 | **Aplicar a correção do instalador na instalação real** | `%LOCALAPPDATA%\Programs\antigravity-plugin-canalqb` ainda contém `src\src\antigravity_plugin` aninhado e o tray antigo — causa do `No module named antigravity_plugin` | Com confirmação do usuário (pois encerra processos do plugin em uso), rodar o instalador/sincronização corrigidos e validar o serviço, o tray e `/v1/models` |
 | 4 | **Regra da lista Antigravity: modelos sem token de acesso não podem permanecer na lista** | Hoje a UI mostra `aguardando token` para `in_antigravity_file=false` (inclusive quando o fornecedor tem credencial ativa) e o modo curado não exige credencial; modelos como `aimlapi/ergo-1.0-uncensored` aparecem mesmo sem estarem ativos no `custom_models.json` | Alinhar `providers.list_antigravity_models_state`, `proxy_manager._build_addon_model_list`/`write_addon_models`/`sync_antigravity_models_from_file` e a UI para exigir credencial ativa com segredo quando `auth_type != 'none'` (mantendo `auth_type='none'` e os que não precisam de token); escrever teste que falha antes da correção |
 | 5 | **Atualização automática em segundo plano na bandeja (Abordagem 1)** | Design doc escrito em `docs/superpowers/specs/2026-12-27-systray-auto-update-design.md`, aguardando aprovação explícita do usuário | Após aprovação: invocar `writing-plans`, escrever testes que falham, implementar `updater.py` (travas, manifesto, `pending_restart`), CLI, `tray/antigravity_tray.ps1` (sem modal; aviso por menu/balão) e `tray/restart_for_update.ps1` |

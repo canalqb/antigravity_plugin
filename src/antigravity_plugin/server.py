@@ -987,6 +987,15 @@ class Handler(BaseHTTPRequestHandler):
                         pass
                 self._json(res)
                 return
+            if path == "/api/notifications/revalidate-all" and method == "POST":
+                res = notifications.revalidate_all_notifications(origin="manual")
+                if res.get("resolved"):
+                    try:
+                        self._after_catalog_change()
+                    except Exception:
+                        pass
+                self._json(res)
+                return
             if len(seg) == 3 and seg[:2] == ["api", "notifications"] and method == "DELETE":
                 try:
                     nid = int(seg[2])

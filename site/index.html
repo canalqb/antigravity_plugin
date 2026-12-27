@@ -1559,7 +1559,7 @@ function renderNotifications(){
     </div>`:"";
     const tip=n.auto_revalidate
       ? (resolved
-          ? `<div class="notif-tip ok">Token validado. Esta notificação será excluída automaticamente dentro de 1 hora${n.delete_after?(" (até "+fmtDate(n.delete_after)+")"):""}.</div>`
+          ? `<div class="notif-tip ok">Token validado. Notificação resolvida foi excluída automaticamente.</div>`
           : `<div class="notif-tip"><strong>Possível solução:</strong> revalidar o token de acesso. O teste automático de validação é feito a cada 1 hora.</div>`)
       : "";
     return `<div class="notif ${n.read?"":"unread"} ${esc(n.severity||"info")}" data-search="${esc(st)}">
@@ -1569,7 +1569,7 @@ function renderNotifications(){
     ${eventsHtml}
     <div class="row" style="gap:5px">${n.action_required?'<span class="tag w">ação necessária</span>':''}${resolved?'<span class="tag v">token validado</span>':''}${n.read?'<span class="tag">lida</span>':'<span class="tag b">não lida</span>'}${canReval?`<button class="btn sm sec ico" data-tip="Testar novamente a validação do token de acesso agora" aria-label="Revalidar token de acesso" onclick="revalidateNotif(${n.id})">${ico("refresh")}</button>`:""}${n.read?"":`<button class="btn sm sec ico" data-tip="Marcar notificação como lida" aria-label="Marcar como lida" onclick="markNotifRead(${n.id})">${ico("check")}</button>`}<button class="btn sm sec ico" data-tip="Explicar o que significa e o que fazer" aria-label="Explicar notificação" onclick="explainNotif(${n.id})">${ico("info")}</button><button class="btn sm danger ico" data-tip="Excluir esta notificação" aria-label="Excluir notificação" onclick="deleteNotif(${n.id})">${ico("trash")}</button></div>
   </div>`;}).join("");
-  el.innerHTML=`<div class="row between" style="margin-bottom:10px"><h2 class="sec" style="margin:0">Central de notificações</h2><div class="row"><button class="btn sec ico" data-tip="Remover notificações já lidas com mais de 24 horas" aria-label="Limpar notificações lidas com mais de 24 horas" onclick="purgeOldReadNotifs()">${ico("broom")}</button><button class="btn sec ico" data-tip="Marcar todas as notificações como lidas" aria-label="Marcar todas como lidas" onclick="markAllRead()">${ico("check")}</button><button class="btn danger ico" data-tip="Excluir permanentemente todas as notificações" aria-label="Excluir todas as notificações" onclick="clearAllNotifs()">${ico("trash")}</button></div></div>
+  el.innerHTML=`<div class="row between" style="margin-bottom:10px"><h2 class="sec" style="margin:0">Central de notificações</h2><div class="row"><button class="btn sec" data-tip="Revalidar o token de todas as notificações pendentes; as resolvidas são excluídas automaticamente" aria-label="Revalidar todas as notificações pendentes" onclick="revalidateAllNotifs()">${ico("refresh")} Revalidar todas</button><button class="btn sec ico" data-tip="Remover notificações já lidas com mais de 24 horas" aria-label="Limpar notificações lidas com mais de 24 horas" onclick="purgeOldReadNotifs()">${ico("broom")}</button><button class="btn sec ico" data-tip="Marcar todas as notificações como lidas" aria-label="Marcar todas como lidas" onclick="markAllRead()">${ico("check")}</button><button class="btn danger ico" data-tip="Excluir permanentemente todas as notificações" aria-label="Excluir todas as notificações" onclick="clearAllNotifs()">${ico("trash")}</button></div></div>
     <div class="toolbar"><input id="notif-search" class="searchbox" placeholder="Filtrar notificações (título, mensagem, gravidade, data...)" value="${esc(state.notifSearch)}" oninput="state.notifSearch=this.value; filterNotifications()"><span class="small" id="notif-count"></span></div>
     <div class="list-scroll" id="notif-list">${items||'<div class="small">Nenhuma notificação.</div>'}</div>`;
   filterNotifications();
@@ -1588,9 +1588,21 @@ async function revalidateNotif(id){
     toast("Testando validação do token de acesso...");
     const r=await api("POST","/api/notifications/"+encodeURIComponent(id)+"/revalidate",{});
     if(r.resolved){
-      toast(r.already_resolved?r.message:"Token validado com sucesso. Esta notificação será excluída dentro de 1 hora.","ok");
+      toast(r.message||(r.deleted?"Token validado com sucesso. Notificação resolvida excluída.":"Token validado com sucesso."),"ok");
     } else {
       toast(r.message||"Token ainda não validado. Nova tentativa automática em 1 hora.","err");
+    }
+    await loadNotifications(); await refreshAll();
+  }catch(e){}
+}
+async function revalidateAllNotifs(){
+  try{
+    toast("Revalidando todas as notificações pendentes...");
+    const r=await api("POST","/api/notifications/revalidate-all",{});
+    if(!r.checked){
+      toast("Nenhuma notificação pendente para revalidar");
+    } else {
+      toast("Revalidação concluída: "+r.checked+" verificada(s), "+r.resolved+" resolvida(s) e excluída(s), "+r.still_pending+" ainda pendente(s).", r.resolved?"ok":"err");
     }
     await loadNotifications(); await refreshAll();
   }catch(e){}
@@ -1697,7 +1709,7 @@ function explainNotif(id){
     <div class="hint" style="margin-bottom:10px"><strong>O que significa:</strong> ${esc(exp.cause)}</div>
     <div class="hint ${n.action_required?'warn':''}" style="margin-bottom:12px"><strong>O que fazer:</strong> ${esc(exp.action)}</div>
     ${eventsHtml}
-    <div class="small" style="margin-bottom:12px">Registrada em ${fmtDate(n.created_at)}${n.provider_id?(" · fornecedor: "+esc(n.provider_id)):""}${n.resolved_at?(" · token validado; exclusão automática"+(n.delete_after?(" até "+fmtDate(n.delete_after)):"")):""}</div>
+    <div class="small" style="margin-bottom:12px">Registrada em ${fmtDate(n.created_at)}${n.provider_id?(" · fornecedor: "+esc(n.provider_id)):""}${n.resolved_at?(" · token validado; notificação resolvida excluída"):""}</div>
     <div class="dialog-actions">
       <button type="button" class="btn sec" id="dlg-close">Fechar</button>
       ${(n.auto_revalidate&&!n.resolved_at)?`<button type="button" class="btn sec" id="dlg-reval">${ico("refresh")} Revalidar token</button>`:""}
@@ -2139,7 +2151,7 @@ function showOnboarding(){
   const el = document.getElementById("onboarding");
   el.innerHTML = `<div class="ob"><div class="ob-card">
     <h1>Antigravity plugin canalqb</h1>
-    <p class="small">v1.1.0 · CanalQb · <a href="https://canalqb.com.br" target="_blank" rel="noopener noreferrer">canalqb.com.br</a> · <em>Feito com Master Rules Claude v9.6</em></p>
+    <p class="small">v1.2.0 · CanalQb · <a href="https://canalqb.com.br" target="_blank" rel="noopener noreferrer">canalqb.com.br</a> · <em>Feito com Master Rules Claude v9.6</em></p>
     <div class="hint" style="margin-top:12px"><strong>Você ainda não tem o plugin instalado (ou o aplicativo não está em execução neste computador).</strong><br>
     Esta página é a interface na web. Para usar, instale o <strong>Antigravity plugin canalqb</strong> no seu Windows: ele cria o ícone na bandeja (systray), o proxy local em <span class="mono">http://127.0.0.1:50999</span> (porta editável) e conecta esta página ao seu computador. Tudo é instalado no seu usuário, sem precisar de administrador.</div>
     <h2>O que você precisa ter</h2>
@@ -2158,7 +2170,7 @@ function showOnboarding(){
         <button class="btn sm" onclick="copyText(${JSON.stringify(cmd1).replace(/"/g,'&quot;')}, this)">Copiar comandos</button>
         <div class="small">O comando baixa o <strong>INSTALADOR.ps1</strong> do GitHub e o executa. Ele prepara Node.js/Git/Python, o complemento do proxy, o ajuste do IDE, copia o plugin para <code>%LOCALAPPDATA%\\Programs\\antigravity-plugin-canalqb</code>, cria o atalho no Menu Iniciar, o ícone na systray e o início com o Windows.</div>
       </li>
-      <li><strong>Aguarde terminar.</strong> No fim aparece a mensagem <em>"Antigravity plugin canalqb v1.1.0 instalado com sucesso"</em> e o ícone <strong>Antigravity plugin canalqb</strong> surge na área de notificação (bandeja), ao lado do relógio. Se estiver oculto, clique na seta <code>^</code> e arraste o ícone para a barra.</li>
+      <li><strong>Aguarde terminar.</strong> No fim aparece a mensagem <em>"Antigravity plugin canalqb v1.2.0 instalado com sucesso"</em> e o ícone <strong>Antigravity plugin canalqb</strong> surge na área de notificação (bandeja), ao lado do relógio. Se estiver oculto, clique na seta <code>^</code> e arraste o ícone para a barra.</li>
       <li><strong>Se o plugin já está instalado mas o ícone da systray não está carregado:</strong> abra o Menu Iniciar e clique em <strong>Antigravity plugin canalqb</strong>, ou volte para esta página e clique em <em>Carregar ícone na systray</em> (aparece quando o plugin local já está respondendo). Se o plugin ainda não responde, instale/configurar pelo link <strong>Baixar INSTALADOR.ps1</strong> acima e repita os passos.</li>
       <li><strong>Use o ícone:</strong> clique com o botão <strong>esquerdo</strong> para abrir a interface; clique com o botão <strong>direito</strong> para o menu (Configurações, Alterar porta de acesso — padrão <strong>50999</strong>, Serviço, Atualizar catálogos, Notificações, Sair etc.).</li>
       <li><strong>Cadastre os tokens:</strong> na aba <em>Fornecedores</em>, clique em <em>Adicionar token</em> em cada fornecedor (o link <em>Obter token</em> leva direto à página da chave). O token alimenta automaticamente todos os modelos do fornecedor.</li>

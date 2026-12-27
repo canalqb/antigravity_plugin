@@ -356,10 +356,12 @@ def revalidate_notification(notification_id: int, origin: str = "manual",
         conn.close()
 
     if item.get("resolved_at"):
+        delete_notification(int(notification_id))
         return {
             "ok": True, "found": True, "resolved": True, "already_resolved": True,
-            "notification_id": int(notification_id), "delete_after": item.get("delete_after"),
-            "message": "Token já validado; notificação será excluída automaticamente em 1 hora.",
+            "deleted": True, "notification_id": int(notification_id),
+            "delete_after": item.get("delete_after"),
+            "message": "Token já validado; notificação resolvida foi excluída.",
         }
 
     candidate = bool(item.get("auto_revalidate")) or is_problem_notification(
@@ -420,24 +422,24 @@ def revalidate_notification(notification_id: int, origin: str = "manual",
             break
 
     if validated_cred:
-        delete_after = _iso(now_dt + timedelta(hours=AUTO_DELETE_HOURS))
-        msg = ("Token validado com sucesso. Esta notificação será excluída "
-               "automaticamente dentro de 1 hora.")
+        msg = "Token validado com sucesso. A notificação resolvida foi excluída."
         _add_event(int(notification_id), "success", msg, now_iso)
         conn = db.connect()
         try:
             conn.execute(
                 """UPDATE notifications SET last_validation_at=?, next_validation_at=NULL,
                    resolved_at=?, delete_after=?, action_required=0 WHERE id=?""",
-                (now_iso, now_iso, delete_after, int(notification_id)),
+                (now_iso, now_iso, now_iso, int(notification_id)),
             )
             conn.commit()
         finally:
             conn.close()
+        delete_notification(int(notification_id))
         return {
             "ok": True, "found": True, "resolved": True, "already_resolved": False,
-            "notification_id": int(notification_id), "delete_after": delete_after,
-            "message": msg, "validation": last_res, "credential_id": validated_cred,
+            "deleted": True, "notification_id": int(notification_id),
+            "delete_after": now_iso, "message": msg, "validation": last_res,
+            "credential_id": validated_cred,
         }
 
     detail = ""
@@ -488,8 +490,51 @@ def purge_resolved_expired(now: datetime | None = None) -> int:
         conn.close()
 
 
+def revalidate_all_notifications(origin: str = "manual",
+                                 now: datetime | None = None) -> dict:
+    """Revalida todas as notificações pendentes e exclui as que forem resolvidas."""
+    now_dt = now or _now()
+    conn = db.connect()
+    try:
+        _backfill_candidates(conn)
+        rows = conn.execute(
+            """SELECT id FROM notifications
+               WHERE auto_revalidate=1 AND resolved_at IS NULL
+               ORDER BY id ASC"""
+        ).fetchall()
+    finally:
+        conn.close()
+
+    checked = resolved = still_pending = deleted = 0
+    results: list[dict] = []
+    seen: set[int] = set()
+    for r in rows:
+        nid = int(r["id"])
+        if nid in seen:
+            continue
+        seen.add(nid)
+        try:
+            res = revalidate_notification(nid, origin=origin, now=now_dt)
+        except Exception as exc:
+            res = {"ok": False, "resolved": False, "deleted": False,
+                   "notification_id": nid,
+                   "message": "Falha interna na revalidação (%s)" % type(exc).__name__}
+        checked += 1
+        if res.get("resolved"):
+            resolved += 1
+            if res.get("deleted"):
+                deleted += 1
+        else:
+            still_pending += 1
+        results.append(res)
+    return {
+        "ok": True, "checked": checked, "resolved": resolved,
+        "still_pending": still_pending, "deleted": deleted, "results": results,
+    }
+
+
 def process_due_revalidations(now: datetime | None = None) -> dict:
-    """Revalida notificações vencidas (a cada 1 hora) e exclui as resolvidas expiradas."""
+    """Revalida notificações vencidas (a cada 1 hora) e exclui as resolvidas."""
     now_dt = now or _now()
     now_iso = _iso(now_dt)
     deleted = purge_resolved_expired(now=now_dt)
@@ -519,6 +564,8 @@ def process_due_revalidations(now: datetime | None = None) -> dict:
         checked += 1
         if res.get("resolved") and not res.get("already_resolved"):
             resolved += 1
+            if res.get("deleted"):
+                deleted += 1
         elif not res.get("resolved"):
             still_pending += 1
         results.append(res)

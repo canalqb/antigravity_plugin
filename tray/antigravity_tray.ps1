@@ -30,6 +30,7 @@ using System;
 using System.Runtime.InteropServices;
 public class CanalQbTrayNative {
     [DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
 }
 "@ -ErrorAction SilentlyContinue
 
@@ -104,8 +105,11 @@ function Invoke-CliJson {
 $script:CreatedNew = $false
 $script:Mutex = New-Object System.Threading.Mutex($true, $MutexName, [ref]$script:CreatedNew)
 if (-not $script:CreatedNew) {
-    # ja existe: apenas abre a interface
-    [void](Invoke-Cli -CliArgs @('ensure-server', '--open'))
+    # ja existe: abre o site oficial na interface padrao
+    $webPort = 50998
+    $st0 = Invoke-CliJson -CliArgs @('status', '--json')
+    if ($st0 -and $st0.web_port) { $webPort = [int]$st0.web_port }
+    try { Start-Process ('https://antigravity.canalqb.com.br/?api_port=' + $webPort) } catch { }
     exit 0
 }
 
@@ -122,18 +126,57 @@ $script:ItemState = $null
 $script:ItemStartup = $null
 $script:LastTrayHandle = [IntPtr]::Zero
 $script:IconPath = Join-Path $AppRoot 'assets\tray.ico'
+$script:NotificationAppId = 'CanalQb.AntigravityPlugin'
 
 function Get-UiUrl {
     $st = $script:Status
     $webPort = 50998
     if ($st -and $st.web_port) { $webPort = [int]$st.web_port }
+    $base = 'https://antigravity.canalqb.com.br/'
     if ($st -and $st.site_url -and ([string]$st.site_url).Trim().Length -gt 0) {
-        $base = ([string]$st.site_url).Trim()
-        if ($base.Contains('#')) { $base = $base.Substring(0, $base.IndexOf('#')) }
-        $sep = if ($base.Contains('?')) { '&' } else { '?' }
-        return ($base.TrimEnd('/') + '/' + $sep + "api_port=$webPort")
+        $cand = ([string]$st.site_url).Trim()
+        if ($cand -match '^https?://' -and $cand -notmatch '^https?://(127\.0\.0\.1|localhost)(:[/]|[:/]|$)') {
+            if ($cand.Contains('#')) { $cand = $cand.Substring(0, $cand.IndexOf('#')) }
+            $base = $cand.TrimEnd('/') + '/'
+        }
     }
-    return "http://127.0.0.1:$webPort/"
+    return ($base + '?api_port=' + $webPort)
+}
+
+function Register-NotificationIdentity {
+    param(
+        [string]$AppId = 'CanalQb.AntigravityPlugin',
+        [string]$IconUri = ''
+    )
+    try {
+        $key = 'HKCU:\Software\Classes\AppUserModelId\' + $AppId
+        if (-not (Test-Path -LiteralPath $key)) {
+            New-Item -Path $key -Force -ErrorAction Stop | Out-Null
+        }
+        New-ItemProperty -Path $key -Name 'DisplayName' -Value 'Antigravity CanalQb' -PropertyType String -Force -ErrorAction Stop | Out-Null
+        if ($IconUri) {
+            New-ItemProperty -Path $key -Name 'IconUri' -Value $IconUri -PropertyType String -Force -ErrorAction Stop | Out-Null
+        }
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+function New-ToastXml {
+    param(
+        [string]$Title = '',
+        [string]$Message = '',
+        [string]$LaunchUrl = ''
+    )
+    $t = [System.Security.SecurityElement]::Escape([string]$Title)
+    $m = [System.Security.SecurityElement]::Escape([string]$Message)
+    $toastOpen = '<toast'
+    if ($LaunchUrl) {
+        $toastOpen += ' activationType="protocol" launch="' + [System.Security.SecurityElement]::Escape([string]$LaunchUrl) + '"'
+    }
+    $toastOpen += '>'
+    return $toastOpen + '<visual><binding template="ToastGeneric"><text>' + $t + '</text><text>' + $m + '</text></binding></visual></toast>'
 }
 
 function Open-Ui {
@@ -187,14 +230,32 @@ function Update-TrayState {
     }
 }
 
-function Show-Balloon([string]$Title, [string]$Message, [string]$IconKind = 'Info') {
+function Show-Balloon([string]$Title, [string]$Message, [string]$IconKind = 'Info', [string]$LaunchUrl = '') {
+    $text = [string]$Message
+    if ($text.Length -gt 250) { $text = $text.Substring(0, 247) + '...' }
+    $shownTitle = [string]$Title
+    if (-not $shownTitle) { $shownTitle = 'Antigravity CanalQb' }
+    $appId = 'CanalQb.AntigravityPlugin'
+    if ($script:NotificationAppId) { $appId = $script:NotificationAppId }
+    $shown = $false
+    try {
+        [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+        [void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
+        $xml = New-ToastXml -Title $shownTitle -Message $text -LaunchUrl $LaunchUrl
+        $xmlDoc = New-Object Windows.Data.Xml.Dom.XmlDocument
+        $xmlDoc.LoadXml($xml)
+        $toast = [Windows.UI.Notifications.ToastNotification]::new($xmlDoc)
+        [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($appId).Show($toast)
+        $shown = $true
+    } catch {
+        Write-TrayLog ("Toast WinRT indisponivel; usando balloon: " + $_.Exception.Message)
+    }
+    if ($shown) { return }
     if (-not $script:NotifyIcon) { return }
     $ico = [System.Windows.Forms.ToolTipIcon]::Info
     if ($IconKind -eq 'Warning') { $ico = [System.Windows.Forms.ToolTipIcon]::Warning }
     elseif ($IconKind -eq 'Error') { $ico = [System.Windows.Forms.ToolTipIcon]::Error }
-    $text = $Message
-    if ($text.Length -gt 250) { $text = $text.Substring(0, 247) + '...' }
-    $script:NotifyIcon.ShowBalloonTip(6000, $Title, $text, $ico)
+    $script:NotifyIcon.ShowBalloonTip(6000, $shownTitle, $text, $ico)
 }
 
 function Check-Notifications {
@@ -203,12 +264,14 @@ function Check-Notifications {
     if (-not $st.counts -or [int]$st.counts.notifications_unread -le 0) { return }
     $items = Invoke-CliJson -CliArgs @('notifications', '--unread', '--json')
     if (-not $items) { return }
+    $launch = Get-UiUrl
+    if ($launch.Contains('?')) { $launch = $launch + '&tab=notifications' } else { $launch = $launch + '?tab=notifications' }
     foreach ($n in @($items)) {
         if ($n.shown -eq 0 -or $n.shown -eq $false) {
             $kind = 'Info'
             if ($n.severity -eq 'warning') { $kind = 'Warning' }
             elseif ($n.severity -eq 'error') { $kind = 'Error' }
-            Show-Balloon -Title ([string]$n.title) -Message ([string]$n.message_safe) -IconKind $kind
+            Show-Balloon -Title ([string]$n.title) -Message ([string]$n.message_safe) -IconKind $kind -LaunchUrl $launch
             [void](Invoke-Cli -CliArgs @('notifications', '--mark-shown', [string]$n.id))
             break
         }
@@ -424,6 +487,16 @@ function Toggle-Startup {
 # Icone e menu de contexto
 # ---------------------------------------------------------------------------
 try {
+    try {
+        [void][CanalQbTrayNative]::SetCurrentProcessExplicitAppUserModelID($script:NotificationAppId)
+        $iconUri = ''
+        if (Test-Path -LiteralPath $script:IconPath) {
+            try { $iconUri = ([System.Uri]$script:IconPath).AbsoluteUri } catch { }
+        }
+        [void](Register-NotificationIdentity -AppId $script:NotificationAppId -IconUri $iconUri)
+    } catch {
+        Write-TrayLog ("Falha ao registrar identidade de notificacao: " + $_.Exception.Message)
+    }
     if (Test-Path -LiteralPath $script:IconPath) {
         $icon = New-Object System.Drawing.Icon($script:IconPath)
     } else {
@@ -508,7 +581,7 @@ try {
         $st = $script:Status
         $port = 50999; $ui = 50998
         if ($st) { $port = $st.port; $ui = $st.web_port }
-        $txt = "$ProductName`nv$Version`n`nPorta de acesso: $port`nInterface local: http://127.0.0.1:$ui/`n`nPublicador: CanalQb`nhttps://canalqb.com.br"
+        $txt = "$ProductName`nv$Version`n`nPorta de acesso: $port`nInterface: https://antigravity.canalqb.com.br/`n`nPublicador: CanalQb`nhttps://canalqb.com.br"
         [System.Windows.Forms.MessageBox]::Show($txt, "$ProductName - Sobre") | Out-Null
     })
     [void]$script:Menu.Items.Add($item)

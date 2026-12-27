@@ -2,7 +2,7 @@
 
 **Gerenciador de provedores, modelos, tokens e systray para o Antigravity IDE — CanalQb.**
 
-> Versão **1.1.0** (fonte única: [`VERSION`](VERSION)) · Windows 10/11 · Publicado por **CanalQb** · https://canalqb.com.br
+> Versão **1.2.0** (fonte única: [`VERSION`](VERSION)) · Windows 10/11 · Publicado por **CanalQb** · https://canalqb.com.br
 >
 > *Feito com Master Rules Claude v9.6*
 
@@ -33,6 +33,12 @@ Antigravity IDE  ──►  http://127.0.0.1:50999 (proxy local)
 ---
 
 ## Notas de atualização
+
+### Versão 1.2.0 — 27/12/2026
+
+- **Systray abre o site oficial**: clique esquerdo, segunda instância e "Abrir Provedores e Modelos" abrem `https://antigravity.canalqb.com.br/` (com `?api_port=<porta>`), e não mais `http://127.0.0.1:50998/`.
+- **Notificações do Windows com nome próprio**: AUMID `CanalQb.AntigravityPlugin` e nome de exibição **Antigravity CanalQb** no lugar de "Windows PowerShell 5.1", com ícone do tray e toast nativo do Windows (fallback para balão).
+- **Central de notificações**: novo botão **Revalidar todas** (`POST /api/notifications/revalidate-all`) que revalida os tokens pendentes e **exclui imediatamente** cada notificação resolvida, sem esperar 1 hora.
 
 ### Versão 1.1.0 — 27/12/2026
 
@@ -152,7 +158,7 @@ python -m antigravity_plugin ensure-server --open
 
 O ícone **Antigravity plugin canalqb** usa `assets/tray.ico` (16, 20, 24, 32, 48, 64 e 256 px). O tooltip mostra produto, versão, porta e estado. Clique **esquerdo** abre a interface; clique **direito** abre o menu:
 
-1. `Antigravity plugin canalqb v1.1.0` (cabeçalho)
+1. `Antigravity plugin canalqb v1.2.0` (cabeçalho)
 2. `Estado: Em execução na porta 50999` (atualizado ao vivo)
 3. `Abrir Provedores e Modelos`
 4. `Configurações…` / `Alterar porta de acesso…` (diálogo com validação e reversão)

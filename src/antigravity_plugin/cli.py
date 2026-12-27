@@ -160,7 +160,15 @@ def cmd_ensure_server(args) -> int:
     url = server.ensure_server()
     print(url)
     if args.open:
-        webbrowser.open(url)
+        target = "https://antigravity.canalqb.com.br/"
+        try:
+            cand = (db.get_setting("site_url", target) or "").strip()
+            low = cand.lower()
+            if cand.startswith(("http://", "https://")) and "127.0.0.1" not in low and "localhost" not in low:
+                target = cand
+        except Exception:
+            pass
+        webbrowser.open(target)
     return 0
 
 
