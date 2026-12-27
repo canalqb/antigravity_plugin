@@ -378,9 +378,9 @@ def selected_gateway_models() -> list[dict]:
         seen.add(ext)
         selected.append(gm)
     selected.sort(key=lambda m: (
-        str(m.get("provider_name") or m.get("provider_id") or "").casefold(),
-        str(m.get("display_name") or m.get("external_model_id") or "").casefold(),
+        str(m.get("external_model_id") or "").casefold(),
         str(m.get("external_model_id") or ""),
+        str(m.get("display_name") or "").casefold(),
     ))
     return selected
 
@@ -465,6 +465,10 @@ def _render_provider_block(models: list[dict], base_url: str, indent: str, eol: 
     i1 = ind + "  "
     i2 = i1 + "  "
     i3 = i2 + "  "
+    models = sorted(models, key=lambda m: (
+        str(m.get("external_model_id") or "").casefold(),
+        str(m.get("external_model_id") or ""),
+    ))
     lines = [
         ind + '"%s": {' % PROVIDER_ID,
         i1 + '"npm": %s,' % json.dumps(NPM_PACKAGE),
@@ -600,6 +604,62 @@ def _apply_managed_provider(text: str, models: list[dict], base_url: str) -> tup
 # ---------------------------------------------------------------------------
 # Estado e sincronizacao
 # ---------------------------------------------------------------------------
+def _sort_object_members(text: str, tokens: list[tuple[str, int, int]],
+                         open_idx: int, close_idx: int,
+                         sort_key) -> tuple[str, bool]:
+    """Reordena membros diretos de um objeto JSONC mantendo comentarios junto ao membro.
+
+    A trivia (espacos/comentarios) entre o membro anterior e a chave acompanha o
+    membro seguinte. Devolve (texto, alterado).
+    """
+    children = _object_children(tokens, text, open_idx)
+    if len(children) < 2:
+        return text, False
+    open_pos = tokens[open_idx][1]
+    close_pos = tokens[close_idx][1]
+    chunks: list[tuple[str, str]] = []
+    prev_vend_idx: int | None = None
+    prev_value_end = 0
+    for key, kidx, _vs, vend in children:
+        key_pos = tokens[kidx][1]
+        value_end = tokens[vend][2]
+        if prev_vend_idx is None:
+            lead_start = open_pos + 1
+        else:
+            after = tokens[prev_vend_idx + 1]
+            lead_start = after[2] if after[0] == "," else prev_value_end
+        chunks.append((key, text[lead_start:key_pos] + text[key_pos:value_end]))
+        prev_vend_idx = vend
+        prev_value_end = value_end
+    after_last = tokens[children[-1][3] + 1]
+    trailing_comma = after_last[0] == ","
+    tail_start = after_last[2] if trailing_comma else tokens[children[-1][3]][2]
+    tail = text[tail_start:close_pos]
+    ordered = sorted(chunks, key=lambda item: sort_key(item[0]))
+    if [k for k, _ in ordered] == [k for k, _ in chunks]:
+        return text, False
+    body = ",".join(chunk for _, chunk in ordered)
+    if trailing_comma:
+        body += ","
+    new_text = text[:open_pos + 1] + body + tail + text[close_pos:]
+    return new_text, new_text != text
+
+
+def _sort_provider_keys(text: str) -> tuple[str, bool]:
+    """Ordena alfabeticamente as chaves do objeto 'provider' do opencode.jsonc."""
+    tokens = list(iter_tokens(text))
+    root_children = _object_children(tokens, text, 0)
+    provider = next((c for c in root_children if c[0] == "provider"), None)
+    if provider is None or tokens[provider[2]][0] != "{":
+        return text, False
+    new_text, changed = _sort_object_members(
+        text, tokens, provider[2], provider[3],
+        lambda name: (name.casefold(), name))
+    if changed:
+        parse_jsonc(new_text)
+    return new_text, changed
+
+
 def _inspect(text: str) -> dict:
     info: dict[str, Any] = {"valid": True, "fixes_needed": 0, "integrated": False,
                             "models_in_block": 0, "base_url": "", "error": ""}
@@ -683,6 +743,10 @@ def sync_from_antigravity(repair_only: bool = False, origin: str = "sync") -> di
         models = selected_gateway_models()
         try:
             new_text, block_updated = _apply_managed_provider(repaired, models, base_url)
+            sorted_text, provider_reordered = _sort_provider_keys(new_text)
+            if provider_reordered:
+                new_text = sorted_text
+                block_updated = True
         except JSONCError as exc:
             result.update({"ok": False, "error": str(exc), "line": exc.line, "column": exc.column})
             return result

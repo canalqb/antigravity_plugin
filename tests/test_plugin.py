@@ -26,6 +26,8 @@ class PluginTestBase(unittest.TestCase):
         self.data.mkdir()
         os.environ["ANTIGRAVITY_PLUGIN_DATA_DIR"] = str(self.data)
         os.environ["ANTIGRAVITY_WORKBUDDY_DIR"] = str(self.tmp / "workbuddy-ai")
+        # Isola o opencode.jsonc: make_server() sincroniza o OpenCode ao iniciar.
+        os.environ["ANTIGRAVITY_OPENCODE_CONFIG"] = str(self.tmp / "opencode.jsonc")
         from antigravity_plugin import db, paths
         self.paths = paths
         self.db = db
@@ -36,6 +38,7 @@ class PluginTestBase(unittest.TestCase):
     def tearDown(self):
         os.environ.pop("ANTIGRAVITY_PLUGIN_DATA_DIR", None)
         os.environ.pop("ANTIGRAVITY_WORKBUDDY_DIR", None)
+        os.environ.pop("ANTIGRAVITY_OPENCODE_CONFIG", None)
         shutil.rmtree(self.tmp, ignore_errors=True)
 
 

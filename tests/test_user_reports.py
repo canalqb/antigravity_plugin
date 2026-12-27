@@ -27,6 +27,8 @@ class ReportsBase(unittest.TestCase):
         self.data.mkdir()
         os.environ["ANTIGRAVITY_PLUGIN_DATA_DIR"] = str(self.data)
         os.environ["ANTIGRAVITY_WORKBUDDY_DIR"] = str(self.tmp / "workbuddy-ai")
+        # Isola o opencode.jsonc: make_server() sincroniza o OpenCode ao iniciar.
+        os.environ["ANTIGRAVITY_OPENCODE_CONFIG"] = str(self.tmp / "opencode.jsonc")
         from antigravity_plugin import db, user_reports
         self.db = db
         self.ur = user_reports
@@ -44,6 +46,7 @@ class ReportsBase(unittest.TestCase):
         self.patcher.stop()
         os.environ.pop("ANTIGRAVITY_PLUGIN_DATA_DIR", None)
         os.environ.pop("ANTIGRAVITY_WORKBUDDY_DIR", None)
+        os.environ.pop("ANTIGRAVITY_OPENCODE_CONFIG", None)
 
     def _request(self, name="Ana Souza", email="ana@example.com", ip="127.0.0.1"):
         res = self.ur.request_code(name, email, ip=ip)

@@ -174,6 +174,76 @@ class OpenCodeSyncTests(_Base):
         self.assertEqual(st["models_in_block"], 2)
         self.assertEqual(st["base_url"], "http://127.0.0.1:50996/v1")
 
+    def test_sync_sorts_provider_keys_alphabetically_keeping_comments_attached(self):
+        original = (
+            '{\n'
+            '  "provider": {\n'
+            '    // comentario do zeta\n'
+            '    "zeta": { "name": "Zeta" },\n'
+            '    // comentario do alpha\n'
+            '    "alpha": { "name": "Alpha" },\n'
+            '    "nvidia": { "name": "NVIDIA" }\n'
+            '  }\n'
+            '}\n'
+        )
+        self._write(original)
+        res = self._sync()
+        self.assertTrue(res["ok"])
+        self.assertTrue(res["changed"])
+        text = self._read()
+        data = oi.parse_jsonc(text)
+        self.assertEqual(list(data["provider"]),
+                         ["alpha", "antigravity-canalqb", "nvidia", "zeta"])
+        self.assertIn('// comentario do alpha\n    "alpha"', text)
+        self.assertIn('// comentario do zeta\n    "zeta"', text)
+        second = self._sync()
+        self.assertFalse(second["changed"])
+        self.assertEqual(self._read(), text)
+
+    def test_sync_orders_managed_models_alphabetically_by_model_id(self):
+        def model(mid, ext):
+            return {"id": mid, "provider_id": "p-" + mid, "external_model_id": ext,
+                    "display_name": ext, "capabilities": ["text"],
+                    "pricing_metadata": "{}", "context_window": 0, "output_limit": 0,
+                    "updated_at": "", "provider_name": "Gateway"}
+        self._write(SAMPLE_JSONC)
+        models = [
+            model("m1", "z-ai/glm-5.3-flash"),
+            model("m2", "anthropic/claude-opus-5-6"),
+            model("m3", "Beta/model"),
+        ]
+        res = self._sync(models=models)
+        self.assertTrue(res["ok"])
+        text = self._read()
+        data = json.loads(oi.jsonc_to_json(text))
+        self.assertEqual(list(data["provider"]["antigravity-canalqb"]["models"]),
+                         ["anthropic/claude-opus-5-6", "Beta/model", "z-ai/glm-5.3-flash"])
+
+    def test_selected_gateway_models_sorted_alphabetically_by_model_id(self):
+        gateway = [
+            {"id": "m1", "provider_id": "p", "external_model_id": "z-ai/glm-5.3-flash",
+             "display_name": "AAA", "capabilities": ["text"], "pricing_metadata": "{}",
+             "context_window": 0, "output_limit": 0, "updated_at": "",
+             "provider_name": "Alpha"},
+            {"id": "m2", "provider_id": "p", "external_model_id": "anthropic/claude-opus-5-6",
+             "display_name": "ZZZ", "capabilities": ["text"], "pricing_metadata": "{}",
+             "context_window": 0, "output_limit": 0, "updated_at": "",
+             "provider_name": "Zeta"},
+            {"id": "m3", "provider_id": "p", "external_model_id": "Beta/model",
+             "display_name": "MMM", "capabilities": ["text"], "pricing_metadata": "{}",
+             "context_window": 0, "output_limit": 0, "updated_at": "",
+             "provider_name": "Aaa"},
+        ]
+        state = {"models": [
+            {"id": m["id"], "effective_in_antigravity": True, "chat_compatible": True}
+            for m in gateway
+        ]}
+        with mock.patch.object(providers, "list_gateway_models", return_value=gateway), \
+             mock.patch.object(providers, "list_antigravity_models_state", return_value=state):
+            selected = oi.selected_gateway_models()
+        self.assertEqual([m["external_model_id"] for m in selected],
+                         ["anthropic/claude-opus-5-6", "Beta/model", "z-ai/glm-5.3-flash"])
+
     def test_second_sync_is_idempotent(self):
         self._write(SAMPLE_JSONC)
         first = self._sync()
