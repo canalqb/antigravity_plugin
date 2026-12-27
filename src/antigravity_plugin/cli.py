@@ -221,6 +221,24 @@ def cmd_smtp(args) -> int:
     return 0 if res["ok"] else 1
 
 
+def cmd_auto_sync(args) -> int:
+    from . import auto_sync
+
+    if args.enable:
+        auto_sync.set_enabled(True)
+    elif args.disable:
+        auto_sync.set_enabled(False)
+    if args.interval is not None:
+        auto_sync.set_interval(int(args.interval))
+    if args.run_now:
+        res = auto_sync.run_once(origin="manual")
+        res["status"] = auto_sync.status()
+    else:
+        res = auto_sync.status()
+    _out(res, args.json)
+    return 0 if res.get("ok", True) else 1
+
+
 def cmd_sync_opencode(args) -> int:
     db.init_db()
     res = opencode_integration.sync_from_antigravity(repair_only=bool(args.repair_only), origin="cli")
@@ -332,6 +350,15 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--no-restart", action="store_true", default=False)
     s.add_argument("--json", action="store_true", default=False)
     s.set_defaults(func=cmd_register_claude_mcp)
+
+    s = sub.add_parser("auto-sync")
+    s.add_argument("--status", action="store_true", default=False)
+    s.add_argument("--enable", action="store_true", default=False)
+    s.add_argument("--disable", action="store_true", default=False)
+    s.add_argument("--interval", type=int, default=None, help="intervalo em minutos (minimo 15)")
+    s.add_argument("--run-now", action="store_true", default=False)
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_auto_sync)
 
     s = sub.add_parser("sync-opencode")
     s.add_argument("--repair-only", action="store_true", default=False)

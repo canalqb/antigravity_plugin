@@ -424,7 +424,14 @@ class Handler(BaseHTTPRequestHandler):
                 self._handle_v1_models()
                 return
             if path == "/api/status":
-                self._json(proxy_manager.status_snapshot())
+                snap = proxy_manager.status_snapshot()
+                from . import auto_sync
+                snap["auto_sync"] = auto_sync.status()
+                self._json(snap)
+                return
+            if path == "/api/auto-sync":
+                from . import auto_sync
+                self._json(auto_sync.status())
                 return
             if path == "/api/providers":
                 self._json(providers.list_providers())
@@ -911,6 +918,27 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 self._json(pref)
                 return
+            if path == "/api/auto-sync" and method == "POST":
+                from . import auto_sync
+                action = str(data.get("action") or "status")
+                if action == "enable":
+                    auto_sync.set_enabled(True)
+                elif action == "disable":
+                    auto_sync.set_enabled(False)
+                elif action == "interval":
+                    try:
+                        auto_sync.set_interval(int(data.get("minutes") or auto_sync.interval_minutes()))
+                    except (TypeError, ValueError):
+                        raise ApiError(400, "intervalo invalido")
+                elif action == "run_now":
+                    res = auto_sync.run_once(origin="manual")
+                    res["status"] = auto_sync.status()
+                    self._json(res)
+                    return
+                elif action != "status":
+                    raise ApiError(400, "acao desconhecida")
+                self._json({"ok": True, "status": auto_sync.status()})
+                return
             if path == "/api/sync" and method == "POST":
                 if data.get("provider_id"):
                     res = providers.sync_provider(data["provider_id"])
@@ -1107,6 +1135,14 @@ def serve_forever(port: int | None = None) -> None:
         daemon=True,
     )
     presence_worker.start()
+    from . import auto_sync
+    sync_worker = threading.Thread(
+        target=auto_sync.loop,
+        args=(stop_event,),
+        name="provider-auto-sync-worker",
+        daemon=True,
+    )
+    sync_worker.start()
     try:
         httpd.serve_forever()
     finally:
