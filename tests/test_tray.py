@@ -121,6 +121,44 @@ class TrayScriptTests(unittest.TestCase):
         self.assertIn("revalidateAllNotifs", text)
         self.assertIn("Revalidar todas", text)
 
+    def test_explain_notification_renders_revalidate_button_icon(self):
+        import shutil
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node ausente para validar o script da interface")
+        text = UI.read_text(encoding="utf-8", errors="replace")
+
+        def extract(name: str) -> str:
+            start = text.find("function %s(" % name)
+            self.assertGreaterEqual(start, 0, "funcao JS %s ausente em ui.html" % name)
+            end = text.find("\n}\n", start)
+            self.assertGreaterEqual(end, 0, "fim da funcao JS %s ausente em ui.html" % name)
+            return text[start:end + 3]
+
+        script = "\n".join([
+            "const ICONS={refresh:'fa-rotate'};",
+            "function ico(name){ return '<i class=\"'+name+'\"></i>'; }",
+            "function esc(s){ return String(s==null?'':s); }",
+            "function fmtDate(s){ return String(s||''); }",
+            "function closeDialog(){}",
+            "function toast(){}",
+            "function showTab(){}",
+            "function revalidateNotif(){}",
+            "const state={notifications:[{id:1,severity:'warning',title:'Token invalido',message_safe:'401 unauthorized',auto_revalidate:1,resolved_at:null,created_at:'',events:[],action_required:1}]};",
+            "const els={'dialog-box':{innerHTML:''},'dialog-bg':{classList:{add(){}}},'dlg-close':{},'dlg-reval':{},'dlg-go':{}};",
+            "const document={getElementById:(id)=>els[id]};",
+            extract("buildNotifExplanation"),
+            extract("explainNotif"),
+            "explainNotif(1);",
+            "const html=els['dialog-box'].innerHTML;",
+            "if(!html.includes('dlg-reval')) throw new Error('botao Revalidar token ausente');",
+            "if(!html.includes('<i class=\"refresh\"></i>')) throw new Error('icone do botao Revalidar token ausente');",
+            "process.stdout.write('OK');",
+        ])
+        cp = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=30, encoding="utf-8", errors="replace")
+        self.assertEqual(cp.returncode, 0, "explainNotif falhou: %s%s" % (cp.stdout, cp.stderr))
+        self.assertEqual(cp.stdout, "OK")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
