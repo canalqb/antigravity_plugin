@@ -6,7 +6,9 @@
 - Grava (ou atualiza) dentro de "provider" o provedor "antigravity-canalqb",
   apontando para o gateway OpenAI-compativel local, com os modelos liberados na
   aba "Modelos no Antigravity". Os provedores e modelos originais do OpenCode
-  (nvidia, ollama-local, ollama, nvidia-nim, tokenrouter etc.) sao preservados.
+  (nvidia, ollama-local, ollama, nvidia-nim etc.), bem como futuros provedores
+  criados pelo proprio usuario, sao preservados; nenhum outro provedor e
+  adicionado automaticamente alem de "antigravity-canalqb".
 """
 from __future__ import annotations
 
@@ -319,18 +321,24 @@ def gateway_base_url() -> str:
 # imagem/video/audio, embeddings, rerank, OCR, guardas de seguranca, TTS etc.)
 # que nao devem ser expostos ao OpenCode como modelos de conversa.
 _NON_CHAT_NAME_HINTS = (
-    "embed", "-embed", "/embed", "rerank", "-tts", "/tts", "tts-", "whisper",
-    "transcribe-", "-transcribe", "speech-to-", "text-to-speech", "voice-clone",
-    "music-gen", "musicgen", "text-to-image", "image-generation", "dall-e",
-    "midjourney", "stable-diffusion", "flux-", "seedream", "kling-", "klingai/",
-    "veo", "pixverse", "wan-", "happywan", "happyhorse", "seedance", "sora",
-    "runway", "luma", "heygen", "heygen/", "magic/video", "video-to-video",
-    "live2d", "motion-control", "motion_control", "upscale", "inpaint", "outpaint",
-    "inpainting", "outpainting", "lip-sync", "face-swap", "faceswap",
-    "background-remov", "remove-bg", "removebg", "-3d", "/3d", "mesh-",
-    "nano-banana", "image-to-image", "edit-image", "image-edit",
-    "grok-imagine-image", "minimax/h3-image", "muse-image", "mai-image",
+    # Embeddings, rerank, OCR, guardas, transcricao e sintese de voz
+    "embed", "rerank", "-tts", "/tts", "tts-", "whisper", "transcribe-",
+    "-transcribe", "speech-to-", "text-to-speech", "voice-clone", "voicemail",
+    "voice", "audio", "sound", "music", "lyrics", "song",
     "ocr", "guard", "safeguard", "nemoguard", "topic-control", "elevenlabs/",
+    # Geracao/edicao de imagem e video (nao sao modelos de conversa)
+    "image", "text-to-image", "image-generation", "dall-e", "midjourney",
+    "stable-diffusion", "flux-", "flux/", "seedream", "-kling", "/kling",
+    "klingai/", "veo", "pixverse", "wan-", "wan2.", "happywan", "happyhorse",
+    "seedance", "sora", "runway", "luma", "heygen", "magic/video",
+    "video-to-video", "t2i-", "t2v-", "i2v-", "r2v-", "animate-", "vace-",
+    "live2d", "motion-control", "motion_control", "upscale", "inpaint",
+    "outpaint", "inpainting", "outpainting", "lip-sync", "face-swap",
+    "faceswap", "background-remov", "remove-bg", "removebg", "-3d", "/3d",
+    "mesh-", "nano-banana", "image-to-image", "edit-image", "image-edit",
+    "grok-imagine-image", "minimax/h3-image", "muse-image", "mai-image",
+    # Variantes de API em lote (batch) nao atendem /v1/chat/completions interativo
+    "-batch", ":batch", "/batch",
 )
 
 

@@ -276,6 +276,31 @@ class OpenCodeSyncTests(_Base):
             selected = oi.selected_gateway_models()
         self.assertEqual([m["external_model_id"] for m in selected], ["claude-opus-5-6"])
 
+    def test_selected_gateway_models_excludes_non_chat_and_batch(self):
+        exts = [
+            "openai/gpt-5.4", "openai/gpt-5.4:batch", "openai/gpt-5.4-batch",
+            "google/gemini-3-pro-image-preview", "alibaba/qwen-image-3",
+            "alibaba/wan2.2-t2v-plus", "flux/dev", "minimax/music-2.0",
+            "x-ai/grok-voice-think-fast-2.0", "deepgram/nova-2-voicemail",
+            "text-embedding-3-large", "thinkingmachines/inkling",
+        ]
+        gateway = [
+            {"id": "m%d" % i, "provider_id": "p", "external_model_id": ext,
+             "display_name": ext, "capabilities": ["text"],
+             "pricing_metadata": "{}", "context_window": 0, "output_limit": 0,
+             "updated_at": "", "provider_name": "Gateway"}
+            for i, ext in enumerate(exts)
+        ]
+        state = {"models": [
+            {"id": m["id"], "effective_in_antigravity": True, "chat_compatible": True}
+            for m in gateway
+        ]}
+        with mock.patch.object(providers, "list_gateway_models", return_value=gateway), \
+             mock.patch.object(providers, "list_antigravity_models_state", return_value=state):
+            selected = oi.selected_gateway_models()
+        self.assertEqual([m["external_model_id"] for m in selected],
+                         ["openai/gpt-5.4", "thinkingmachines/inkling"])
+
     def test_editors_state_exposes_opencode(self):
         from antigravity_plugin import editors
         self._write(SAMPLE_JSONC)
