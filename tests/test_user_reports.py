@@ -319,6 +319,33 @@ class SmtpConfigTests(ReportsBase):
             res = self.ur.send_email("A", "B")
         self.assertEqual(res, {"ok": False, "error": "smtp_not_configured"})
 
+    def test_configure_smtp_stores_encrypted_password_and_status_masks_it(self):
+        env = dict(os.environ)
+        env.pop("EMAIL_USER", None)
+        env.pop("EMAIL_PASSWORD", None)
+        with mock.patch.dict(os.environ, env, clear=True), \
+             mock.patch.object(self.ur.paths, "app_root", return_value=self.tmp):
+            res = self.ur.configure_smtp("ana@gmail.com", "senha-de-app-segreda")
+            self.assertTrue(res["ok"])
+            self.assertTrue(self.ur.smtp_status()["configured"])
+            self.assertNotIn("ana@gmail.com", json.dumps(self.ur.smtp_status(), ensure_ascii=False))
+            stored = self.db.get_setting("smtp_password_enc", "")
+            self.assertNotIn("senha-de-app-segreda", stored)
+            self.assertEqual(self.ur.load_smtp_config(), ("ana@gmail.com", "senha-de-app-segreda"))
+            self.ur.clear_smtp_config()
+            self.assertFalse(self.ur.smtp_status()["configured"])
+            self.assertEqual(self.ur.load_smtp_config(), ("", ""))
+
+    def test_configure_smtp_validates_input(self):
+        self.assertFalse(self.ur.configure_smtp("invalido", "senha-de-app")["ok"])
+        self.assertFalse(self.ur.configure_smtp("ana@gmail.com", "")["ok"])
+
+    def test_environment_overrides_encrypted_setting(self):
+        self.ur.configure_smtp("ana@gmail.com", "senha-local")
+        with mock.patch.dict(os.environ, {"EMAIL_USER": "env@gmail.com", "EMAIL_PASSWORD": "senha-env"}, clear=False), \
+             mock.patch.object(self.ur.paths, "app_root", return_value=self.tmp):
+            self.assertEqual(self.ur.load_smtp_config(), ("env@gmail.com", "senha-env"))
+
 
 class ReportHttpTests(ReportsBase):
     def setUp(self):

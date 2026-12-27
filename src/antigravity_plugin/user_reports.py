@@ -16,7 +16,7 @@ from email.message import EmailMessage
 from pathlib import Path
 from typing import Any
 
-from . import db, paths
+from . import db, paths, security
 
 REPORT_TABS = [
     "Geral",
@@ -92,12 +92,12 @@ def _rate_count(conn, kind: str, *, ip: str = "", email: str = "", minutes: int 
     return int(conn.execute(sql, args).fetchone()[0])
 
 
-def load_smtp_config() -> tuple[str, str]:
-    """Retorna (EMAIL_USER, EMAIL_PASSWORD) do ambiente ou do arquivo ignorado."""
+def _load_smtp_config_detailed() -> tuple[str, str, str]:
+    """Retorna (EMAIL_USER, EMAIL_PASSWORD, origem) do ambiente, arquivo ignorado ou cofre local."""
     user = (os.environ.get("EMAIL_USER") or "").strip()
     password = os.environ.get("EMAIL_PASSWORD") or ""
     if user and password:
-        return user, password
+        return user, password, "ambiente"
     env_file = paths.app_root() / "nao_enviar_para_github" / "smtp.env"
     if env_file.is_file():
         data: dict[str, str] = {}
@@ -109,7 +109,64 @@ def load_smtp_config() -> tuple[str, str]:
             data[k.strip()] = v.strip().strip('"').strip("'")
         user = user or data.get("EMAIL_USER", "")
         password = password or data.get("EMAIL_PASSWORD", "")
+        if user and password:
+            return user, password, "arquivo local"
+    try:
+        db_user = (db.get_setting("smtp_user", "") or "").strip()
+        db_pwd = security.unprotect(db.get_setting("smtp_password_enc", "") or "")
+        user = user or db_user
+        password = password or db_pwd
+        if user and password:
+            return user, password, "armazenamento protegido"
+    except Exception:
+        pass
+    return user, password, ""
+
+
+def load_smtp_config() -> tuple[str, str]:
+    user, password, _source = _load_smtp_config_detailed()
     return user, password
+
+
+def configure_smtp(user: str, password: str) -> dict:
+    """Salva credenciais SMTP localmente com DPAPI, sem registrar senha em historico."""
+    u = (user or "").strip()
+    p = password or ""
+    if not _EMAIL_RE.match(u) or not p.strip():
+        return {"ok": False, "error": "invalid_smtp_config"}
+    try:
+        enc = security.protect(p)
+        conn = db.connect()
+        try:
+            conn.execute(
+                "INSERT INTO app_settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                ("smtp_user", u),
+            )
+            conn.execute(
+                "INSERT INTO app_settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                ("smtp_password_enc", enc),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+    except (OSError, ValueError):
+        return {"ok": False, "error": "protection_unavailable"}
+    return {"ok": True}
+
+
+def clear_smtp_config() -> None:
+    conn = db.connect()
+    try:
+        conn.execute("DELETE FROM app_settings WHERE key IN (?, ?)", ("smtp_user", "smtp_password_enc"))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def smtp_status() -> dict:
+    """Estado publico do SMTP: nunca devolve endereco completo nem senha."""
+    _u, _p, source = _load_smtp_config_detailed()
+    return {"configured": bool(source), "source": source}
 
 
 def smtp_configured() -> bool:

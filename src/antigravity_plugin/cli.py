@@ -191,6 +191,36 @@ def cmd_register_claude_mcp(args) -> int:
     return 0 if res.get("ok") else 1
 
 
+def cmd_smtp(args) -> int:
+    from . import user_reports
+
+    if args.clear:
+        user_reports.clear_smtp_config()
+        res = {"ok": True, "status": user_reports.smtp_status()}
+        _out(res, args.json)
+        if not args.json:
+            print("Credenciais SMTP locais removidas.")
+        return 0
+    if args.status:
+        res = user_reports.smtp_status()
+        _out(res, args.json)
+        if not args.json:
+            print("SMTP configurado: %s (%s)" % ("sim" if res["configured"] else "nao", res["source"] or "sem credencial"))
+        return 0
+    import getpass
+
+    user = input("E-mail Gmail remetente: ").strip()
+    password = getpass.getpass("Senha de aplicativo do Gmail (nao sera exibida): ")
+    res = user_reports.configure_smtp(user, password)
+    out = {"ok": res["ok"], "status": user_reports.smtp_status()}
+    if not res["ok"]:
+        out["error"] = res["error"]
+    _out(out, args.json)
+    if not args.json:
+        print("Credenciais salvas com protecao local." if res["ok"] else "Falha ao salvar credenciais: %s" % res["error"])
+    return 0 if res["ok"] else 1
+
+
 def cmd_sync_opencode(args) -> int:
     db.init_db()
     res = opencode_integration.sync_from_antigravity(repair_only=bool(args.repair_only), origin="cli")
@@ -311,6 +341,12 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("opencode-status")
     s.add_argument("--json", action="store_true", default=False)
     s.set_defaults(func=cmd_opencode_status)
+
+    s = sub.add_parser("smtp")
+    s.add_argument("--status", action="store_true", default=False)
+    s.add_argument("--clear", action="store_true", default=False)
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_smtp)
 
     s = sub.add_parser("update")
     s.add_argument("--check", action="store_true", default=False)
