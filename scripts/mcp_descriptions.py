@@ -135,7 +135,8 @@ def enrich_items(items: list[dict], fetch_fn: Callable[[str, int], str | None],
             if desc:
                 cache[url] = desc
                 real += 1
-            if verbose and done % 500 == 0:
+            if verbose and done % 250 == 0:
+                save_cache(path, cache)
                 print("  descricoes: %d/%d paginas processadas (%d reais nesta passada)" % (done, len(todo), real), flush=True)
     save_cache(path, cache)
     for it in items:
