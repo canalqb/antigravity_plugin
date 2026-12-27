@@ -15,6 +15,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:
+    from . import mcp_descriptions  # quando importado como pacote
+except ImportError:
+    import mcp_descriptions  # execucao direta: python scripts/build_mcp_catalog.py
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "src" / "antigravity_plugin" / "mcps_catalog.json"
 MAX_ITEMS = 10000
@@ -126,14 +131,14 @@ def collect_glama(max_pages: int = 12) -> list[dict]:
     return items
 
 
-def collect_lobehub() -> tuple[list[dict], str]:
-    """LobeHub bloqueia /mcp com HTTP 402 para acesso automatizado."""
-    xml = fetch("https://lobehub.com/sitemap/page.xml")
+def collect_lobehub(max_urls: int = 10000) -> tuple[list[dict], str]:
+    """Sitemap publico de MCPs do LobeHub (o endpoint /mcp exige HTTP 402)."""
+    xml = fetch("https://lobehub.com/sitemap/mcp.xml", timeout=30)
     if not xml:
         return [], "indisponivel (HTTP 402/403)"
-    urls = [u for u in locs(xml) if "/mcp" in u]
+    urls = [u for u in locs(xml) if "/mcp/" in u][:max_urls]
     out = []
-    for u in urls[:500]:
+    for u in urls:
         slug = slug_from_url(u)
         if slug:
             out.append({"name": pretty_name(slug), "url": u, "kind": "Servidor", "source": "LobeHub"})
@@ -179,6 +184,8 @@ def dedup_and_balance(buckets: dict[str, list[dict]], limit: int) -> tuple[list[
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=MAX_ITEMS)
+    ap.add_argument("--enrich", type=int, default=1, help="1=busca descricoes reais nas paginas, 0=so fallback")
+    ap.add_argument("--workers", type=int, default=12)
     args = ap.parse_args()
     t = time.perf_counter()
     buckets = {}
@@ -199,11 +206,16 @@ def main():
     items, per_src = dedup_and_balance(buckets, args.limit)
     for it in items:
         srcs = ", ".join(it["sources"])
-        it["description"] = "%s MCP '%s' listado em %s. Abra o link para ver ferramentas e instrucoes de instalacao." % (
-            it["kind"], it["name"], srcs)
         it.pop("source")
         it.pop("sources")
         it["sources"] = srcs
+    if args.enrich:
+        stats = mcp_descriptions.enrich_items(items, fetch, workers=args.workers)
+        print("Descricoes reais: %d/%d itens (%d fallback)" % (
+            stats["real_total"], len(items), stats["fallback_total"]), flush=True)
+    else:
+        for it in items:
+            it["description"] = mcp_descriptions.fallback_description(it["name"], it["kind"], it["url"])
     data = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "sources": sorted({s for it in items for s in it["sources"].split(", ")}),
