@@ -46,6 +46,7 @@ dist_installer/
 *.spec
 build/
 _output/
+scripts/.mcp_catalog_previous.json
 
 # Windows
 Thumbs.db
