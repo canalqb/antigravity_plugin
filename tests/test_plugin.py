@@ -1012,34 +1012,81 @@ class ModelSyncPreferenceTests(PluginTestBase):
         self.assertIn("ainda não validado", item["events"][1]["message_safe"])
         self.assertIn("Próxima tentativa automática em 1 hora", item["events"][1]["message_safe"])
 
-        # 2a tentativa: sucesso, informa exclusao em 1 hora e agenda delete_after.
+        # 2a tentativa: sucesso, resolve e exclui a notificacao imediatamente.
         ok = {"credential_id": "x", "status": providers.STATE_VALID, "message": "Credencial valida"}
         second_now = base + timedelta(minutes=126)
         with mock.patch.object(providers, "validate_credential", return_value=ok):
             second = notifications.process_due_revalidations(now=second_now)
         self.assertEqual(second["checked"], 1)
         self.assertEqual(second["resolved"], 1)
-        item = next(n for n in notifications.list_notifications() if n["id"] == nid)
-        self.assertTrue(item["resolved_at"])
-        self.assertEqual(item["action_required"], 0)
-        self.assertEqual(item["events"][-1]["kind"], "success")
-        self.assertIn("excluída automaticamente dentro de 1 hora", item["events"][-1]["message_safe"])
-        delete_after = item["delete_after"]
-        self.assertTrue(delete_after)
-
-        # Ainda dentro de 1 hora a notificacao permanece.
-        before = notifications.process_due_revalidations(now=second_now + timedelta(minutes=59))
-        self.assertEqual(before["deleted"], 0)
-        self.assertTrue(any(n["id"] == nid for n in notifications.list_notifications()))
-
-        # Depois de 1 hora ela e excluida automaticamente.
-        after = notifications.process_due_revalidations(now=second_now + timedelta(minutes=61))
-        self.assertEqual(after["deleted"], 1)
+        self.assertEqual(second["deleted"], 1)
         self.assertFalse(any(n["id"] == nid for n in notifications.list_notifications()))
         conn = db.connect()
         try:
             orphans = conn.execute(
                 "SELECT COUNT(*) AS n FROM notification_events WHERE notification_id=?", (nid,)
+            ).fetchone()["n"]
+        finally:
+            conn.close()
+        self.assertEqual(orphans, 0)
+
+    def test_revalidate_notification_resolved_is_deleted_immediately(self):
+        from antigravity_plugin import db, notifications, providers
+
+        providers.add_credential("nvidia", "token-teste", "nvapi-TESTE-1234")
+        nid = notifications.notify(
+            "Falha de inferencia: modelo teste",
+            "NVIDIA NIM: modelo indisponivel (HTTP 404).",
+            severity="warning", provider_id="nvidia", action_required=True,
+        )
+        ok = {"credential_id": "x", "status": providers.STATE_VALID, "message": "Credencial valida"}
+        with mock.patch.object(providers, "validate_credential", return_value=ok):
+            res = notifications.revalidate_notification(nid, origin="manual")
+        self.assertTrue(res["resolved"])
+        self.assertTrue(res.get("deleted"))
+        self.assertFalse(any(n["id"] == nid for n in notifications.list_notifications()))
+        conn = db.connect()
+        try:
+            orphans = conn.execute(
+                "SELECT COUNT(*) AS n FROM notification_events WHERE notification_id=?", (nid,)
+            ).fetchone()["n"]
+        finally:
+            conn.close()
+        self.assertEqual(orphans, 0)
+
+    def test_revalidate_all_notifications_resolves_deletes_and_keeps_pending(self):
+        from antigravity_plugin import db, notifications, providers
+
+        providers.add_credential("nvidia", "token-teste", "nvapi-TESTE-1234")
+        nid_pending = notifications.notify(
+            "Falha de inferencia: modelo pendente",
+            "NVIDIA NIM: falha ao chamar modelo pendente.",
+            severity="warning", provider_id="nvidia", action_required=True,
+        )
+        nid_resolved = notifications.notify(
+            "Falha de inferencia: modelo corrigido",
+            "NVIDIA NIM: falha ao chamar modelo corrigido.",
+            severity="warning", provider_id="nvidia", action_required=True,
+        )
+        fail = {"credential_id": "x", "status": providers.STATE_INVALID_TOKEN,
+                "message": "Token invalido (HTTP 401)"}
+        ok = {"credential_id": "x", "status": providers.STATE_VALID, "message": "Credencial valida"}
+        with mock.patch.object(providers, "validate_credential", side_effect=[fail, ok]):
+            res = notifications.revalidate_all_notifications(origin="manual")
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["checked"], 2)
+        self.assertEqual(res["resolved"], 1)
+        self.assertEqual(res["still_pending"], 1)
+        self.assertEqual(res["deleted"], 1)
+        self.assertEqual(len(res["results"]), 2)
+        remaining = [n["id"] for n in notifications.list_notifications()]
+        self.assertIn(nid_pending, remaining)
+        self.assertNotIn(nid_resolved, remaining)
+        self.assertEqual(len(remaining), len(set(remaining)))
+        conn = db.connect()
+        try:
+            orphans = conn.execute(
+                "SELECT COUNT(*) AS n FROM notification_events WHERE notification_id=?", (nid_resolved,)
             ).fetchone()["n"]
         finally:
             conn.close()
@@ -1353,6 +1400,11 @@ class HttpApiTests(PluginTestBase):
             st, clr = call("POST", "/api/notifications/clear", {})
             self.assertEqual(st, 200)
             self.assertTrue(clr["ok"])
+            st, reval_all_empty = call("POST", "/api/notifications/revalidate-all", {})
+            self.assertEqual(st, 200)
+            self.assertTrue(reval_all_empty["ok"])
+            self.assertEqual(reval_all_empty["checked"], 0)
+            self.assertEqual(reval_all_empty["deleted"], 0)
             from antigravity_plugin import notifications as _notifs
             nid = _notifs.notify("Teste individual", "msg individual")
             st, del_one = call("DELETE", "/api/notifications/%d" % nid)

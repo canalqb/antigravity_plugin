@@ -1,0 +1,126 @@
+"""Testes de regressao do systray (URL do site e identidade das notificacoes)."""
+from __future__ import annotations
+
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TRAY = ROOT / "tray" / "antigravity_tray.ps1"
+UI = ROOT / "src" / "antigravity_plugin" / "ui.html"
+POWERSHELL = "powershell.exe"
+
+
+def _ps_quote(value: str) -> str:
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def _run_ps(script: str, timeout: int = 90) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        encoding="utf-8",
+        errors="replace",
+    )
+
+
+def _extract_function(name: str) -> str:
+    script = (
+        "$errors = $null; "
+        "$tokens = $null; "
+        "$ast = [System.Management.Automation.Language.Parser]::ParseFile(%s, [ref]$tokens, [ref]$errors); "
+        "$fn = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq %s }, $true) | Select-Object -First 1; "
+        "if (-not $fn) { exit 3 }; "
+        "Write-Output $fn.Extent.Text"
+    ) % (_ps_quote(str(TRAY)), _ps_quote(name))
+    cp = _run_ps(script)
+    if cp.returncode != 0:
+        raise AssertionError("funcao %s ausente em tray: %s%s" % (name, cp.stdout, cp.stderr))
+    return cp.stdout
+
+
+class TrayScriptTests(unittest.TestCase):
+    def test_tray_script_parses(self):
+        script = (
+            "$errors = $null; "
+            "[void][System.Management.Automation.Language.Parser]::ParseFile(%s, [ref]$null, [ref]$errors); "
+            "if ($errors -and $errors.Count -gt 0) { $errors | ForEach-Object { Write-Output $_.Message }; exit 1 }"
+        ) % _ps_quote(str(TRAY))
+        cp = _run_ps(script)
+        self.assertEqual(cp.returncode, 0, "erro de sintaxe no tray: %s%s" % (cp.stdout, cp.stderr))
+
+    def test_get_ui_url_uses_site_and_never_local_host(self):
+        fn = _extract_function("Get-UiUrl")
+        ps = "\n".join([
+            fn,
+            "$script:Status = [pscustomobject]@{ site_url = 'https://antigravity.canalqb.com.br/'; web_port = 50998 }",
+            "$with_site = Get-UiUrl",
+            "$script:Status = $null",
+            "$fallback = Get-UiUrl",
+            "$script:Status = [pscustomobject]@{ site_url = ''; web_port = 50998 }",
+            "$empty_site = Get-UiUrl",
+            "Write-Output ('SITE=' + $with_site)",
+            "Write-Output ('FALLBACK=' + $fallback)",
+            "Write-Output ('EMPTY=' + $empty_site)",
+        ])
+        cp = _run_ps(ps)
+        self.assertEqual(cp.returncode, 0, cp.stdout + cp.stderr)
+        lines = dict(line.split("=", 1) for line in cp.stdout.splitlines() if "=" in line)
+        for key in ("SITE", "FALLBACK", "EMPTY"):
+            url = lines.get(key, "")
+            self.assertTrue(url.startswith("https://antigravity.canalqb.com.br/"), "%s=%r" % (key, url))
+            self.assertNotIn("127.0.0.1", url)
+            self.assertNotIn("localhost", url)
+
+    def test_second_instance_never_opens_local_ui_and_about_shows_site(self):
+        text = TRAY.read_text(encoding="utf-8-sig", errors="replace")
+        self.assertNotIn("ensure-server', '--open'", text)
+        self.assertNotIn("Interface local: http://127.0.0.1", text)
+        self.assertIn("https://antigravity.canalqb.com.br/", text)
+
+    def test_notification_toast_uses_own_aumid_and_registers_display_name(self):
+        text = TRAY.read_text(encoding="utf-8-sig", errors="replace")
+        self.assertIn("SetCurrentProcessExplicitAppUserModelID", text)
+        self.assertIn("ToastNotificationManager", text)
+        self.assertIn("AppUserModelId", text)
+        self.assertIn("Antigravity CanalQb", text)
+        self.assertIn("Register-NotificationIdentity", text)
+        self.assertIn("ShowBalloonTip", text, "fallback balloon deve ser preservado")
+
+    def test_notification_identity_registration_and_toast_xml(self):
+        fn_register = _extract_function("Register-NotificationIdentity")
+        fn_xml = _extract_function("New-ToastXml")
+        app_id = "CanalQb.AntigravityPlugin.Test"
+        ps = "\n".join([
+            fn_register,
+            fn_xml,
+            "$registered = Register-NotificationIdentity -AppId %s -IconUri 'file:///C:/tmp/tray.ico'" % _ps_quote(app_id),
+            "$props = Get-ItemProperty -Path ('HKCU:\\Software\\Classes\\AppUserModelId\\' + %s) -ErrorAction SilentlyContinue" % _ps_quote(app_id),
+            "$display = if ($props) { [string]$props.DisplayName } else { '' }",
+            "$xml = New-ToastXml -Title 'Token <valido> & ok' -Message 'Mensagem \"teste\"'",
+            "Write-Output ('REGISTERED=' + $registered)",
+            "Write-Output ('DISPLAY=' + $display)",
+            "Write-Output ('XML=' + $xml)",
+            "try { Remove-Item -Path ('HKCU:\\Software\\Classes\\AppUserModelId\\' + %s) -Recurse -Force -ErrorAction SilentlyContinue } catch { }" % _ps_quote(app_id),
+        ])
+        cp = _run_ps(ps)
+        self.assertEqual(cp.returncode, 0, cp.stdout + cp.stderr)
+        lines = dict(line.split("=", 1) for line in cp.stdout.splitlines() if "=" in line)
+        self.assertEqual(lines.get("REGISTERED"), "True")
+        self.assertEqual(lines.get("DISPLAY"), "Antigravity CanalQb")
+        xml = lines.get("XML", "")
+        self.assertIn("Token &lt;valido&gt; &amp; ok", xml)
+        self.assertIn("Mensagem", xml)
+        self.assertIn("ToastGeneric", xml)
+
+    def test_ui_has_revalidate_all_button_and_endpoint_call(self):
+        text = UI.read_text(encoding="utf-8", errors="replace")
+        self.assertIn("/api/notifications/revalidate-all", text)
+        self.assertIn("revalidateAllNotifs", text)
+        self.assertIn("Revalidar todas", text)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
