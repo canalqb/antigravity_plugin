@@ -6,8 +6,12 @@ import json
 import os
 import re
 import shutil
-import tomllib
 from pathlib import Path
+
+try:  # Python 3.11+
+    import tomllib
+except ModuleNotFoundError:  # pragma: no cover - Python 3.10
+    tomllib = None  # type: ignore[assignment]
 
 from . import db, providers, proxy_manager
 
@@ -560,6 +564,7 @@ AI_AGENT_APPS.extend([
         "website": "https://opencode.ai/", "logo": _favicon("opencode.ai"),
         "exes": ("opencode.exe",), "folders": ("opencode",), "extension_tokens": ("sst-dev.opencode", "opencode"),
         "cli_commands": ("opencode",),
+        "opencode_config": True,
     },
     {
         "id": "hermes", "name": "Hermes Agent", "vendor": "Nous Research",
@@ -843,6 +848,8 @@ def _detect_ai_app(app: dict, extensions: list[tuple[str, str]]) -> tuple[str, s
                 return str(cand), "CLI"
     if app.get("workbuddy_config") and _workbuddy_detected():
         return str(_workbuddy_models_path()), "config"
+    if app.get("opencode_config") and _opencode_detected():
+        return str(_opencode_config_path()), "config"
     tokens = tuple(str(t).lower() for t in (app.get("extension_tokens") or ()))
     if tokens:
         for name, path in extensions:
@@ -893,6 +900,7 @@ def ai_apps_state() -> list[dict]:
                 path and (
                     app["id"] in ("antigravity", "workbuddy")
                     or (app["id"] == "kimi" and _kimi_integrated())
+                    or (app["id"] == "opencode" and _opencode_integrated())
                 )
             ),
             "detected": bool(path), "detected_path": path, "detected_source": source,
@@ -927,12 +935,12 @@ def _workbuddy_detected() -> bool:
             return True
     return False
 
-def _is_managed_workbuddy_entry(m: object) -> bool:
+def _is_managed_workbuddy_entry(m: object, gateway_chat_url: str | None = None) -> bool:
     """Entrada criada pelo plugin (gateway local), que pode ser recriada pela sincronizacao."""
     if not isinstance(m, dict):
         return False
     url = str(m.get("url") or "").strip().rstrip("/")
-    gw = _gateway_chat_url().rstrip("/")
+    gw = (gateway_chat_url or _gateway_chat_url()).rstrip("/")
     if url == gw:
         return True
     if re.match(r"^http://(127\.0\.0\.1|localhost):\d+/v1/chat/completions$", url):
@@ -992,14 +1000,14 @@ def workbuddy_state() -> dict:
         "models": out_models,
     }
 
-def _wb_entry(m: dict) -> dict:
+def _wb_entry(m: dict, gateway_chat_url: str | None = None) -> dict:
     caps = [str(c).lower() for c in (m.get("capabilities") or [])]
     thinking_enabled = bool("reasoning" in caps or "thinking" in caps)
     entry = {
         "id": m["external_model_id"],
         "name": m.get("display_name") or m["external_model_id"],
         "vendor": "Custom",
-        "url": _gateway_chat_url(),
+        "url": gateway_chat_url or _gateway_chat_url(),
         "apiKey": "none",
         "maxInputTokens": int(m.get("context_window") or 131072),
         "maxOutputTokens": int(m.get("output_limit") or 32768),
@@ -1043,9 +1051,12 @@ def sync_workbuddy_from_antigravity() -> dict:
         selected.append(gw_model)
     path = _workbuddy_models_path()
     current = _read_workbuddy_models() if path.exists() else []
-    unmanaged = [m for m in current if isinstance(m, dict) and not _is_managed_workbuddy_entry(m)]
-    managed_before = sum(1 for m in current if _is_managed_workbuddy_entry(m))
-    managed_entries = [_wb_entry(m) for m in selected]
+    # Resolve a URL do gateway uma unica vez: a leitura do ajuste no banco custa ~16ms
+    # e era repetida por entrada (centenas/milhares de vezes), travando a remocao/edicao.
+    gw_chat = _gateway_chat_url()
+    unmanaged = [m for m in current if isinstance(m, dict) and not _is_managed_workbuddy_entry(m, gw_chat)]
+    managed_before = sum(1 for m in current if _is_managed_workbuddy_entry(m, gw_chat))
+    managed_entries = [_wb_entry(m, gw_chat) for m in selected]
     merged = unmanaged + managed_entries
     changed = merged != current
     if changed:
@@ -1123,6 +1134,8 @@ def sync_kimi_from_antigravity() -> dict:
     if new_text == original:
         return {"ok": True, "skipped": False, "changed": False, "models": len(selected), "config_path": str(path)}
     try:
+        if tomllib is None:
+            raise RuntimeError("tomllib indisponivel")
         old_obj = tomllib.loads(original) if original.strip() else {}
         new_obj = tomllib.loads(new_text)
         if not isinstance(new_obj, dict):
@@ -1177,14 +1190,36 @@ def set_workbuddy_models(model_ids: list[str], add: bool) -> dict:
         m = by_ext.get(ref) or by_id.get(ref)
         if not m:
             continue
-        entry = _wb_entry(m)
+        entry = _wb_entry(m, gw)
         result = [x for x in result if not (isinstance(x, dict) and str(x.get("id") or "") == entry["id"] and str(x.get("url") or "").rstrip("/") == gw)]
         result.append(entry)
         added += 1
     path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return {"ok": True, "updated": added, "total": len(result)}
 
+def _opencode_config_path() -> Path:
+    from . import opencode_integration
+    return opencode_integration.config_path()
+
+def _opencode_detected() -> bool:
+    from . import opencode_integration
+    return opencode_integration.detected()
+
+def _opencode_integrated() -> bool:
+    from . import opencode_integration
+    return opencode_integration.is_integrated()
+
+def opencode_state() -> dict:
+    from . import opencode_integration
+    return opencode_integration.state()
+
+def sync_opencode_from_antigravity(repair_only: bool = False, origin: str = "sync") -> dict:
+    """Corrige o opencode.jsonc e grava o provedor do gateway local com os modelos liberados."""
+    from . import opencode_integration
+    return opencode_integration.sync_from_antigravity(repair_only=repair_only, origin=origin)
+
 def editors_state() -> dict:
     apps = detect_editors()
     wb = workbuddy_state()
-    return {"editors": apps, "workbuddy": wb, "gateway_base": _gateway_base(), "ai_apps": ai_apps_state()}
+    return {"editors": apps, "workbuddy": wb, "opencode": opencode_state(),
+            "gateway_base": _gateway_base(), "ai_apps": ai_apps_state()}

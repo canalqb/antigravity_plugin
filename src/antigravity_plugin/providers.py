@@ -174,6 +174,12 @@ NON_CHAT_MODEL_HINTS = (
 
 
 def chat_incompatibility_reason(model: dict) -> str:
+    caps = model.get("capabilities") or []
+    if isinstance(caps, str):
+        caps = db.json_load(caps, [])
+    if "media" in caps or any(str(c).startswith("task:") for c in caps):
+        return ("Este modelo e de geracao de midia (imagem, video ou audio), nao de chat; "
+                "nao funciona via chat/completions neste gateway.")
     ext = (model.get("external_model_id") or "").lower()
     if any(h in ext for h in NON_CHAT_MODEL_HINTS):
         return ("Este modelo e um detector de video da NVIDIA (API gRPC/NVCF, entrada MP4), "

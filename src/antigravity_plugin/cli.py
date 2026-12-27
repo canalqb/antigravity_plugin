@@ -7,7 +7,7 @@ import os
 import sys
 import webbrowser
 
-from . import db, notifications, paths, probe_support, providers, proxy_manager, routing, server, startup, updater
+from . import claude_integration, db, notifications, opencode_integration, paths, probe_support, providers, proxy_manager, routing, server, startup, updater
 
 
 def _out(obj, as_json: bool) -> None:
@@ -179,6 +179,31 @@ def cmd_write_addon(args) -> int:
     return 0
 
 
+def cmd_integrate_claude(args) -> int:
+    res = claude_integration.integrate(validate=not args.no_validate, restart_app=not args.no_restart)
+    _out(res, args.json)
+    return 0 if res.get("ok") else 1
+
+
+def cmd_register_claude_mcp(args) -> int:
+    res = claude_integration.register_mcp(restart_app=not args.no_restart)
+    _out(res, args.json)
+    return 0 if res.get("ok") else 1
+
+
+def cmd_sync_opencode(args) -> int:
+    db.init_db()
+    res = opencode_integration.sync_from_antigravity(repair_only=bool(args.repair_only), origin="cli")
+    _out(res, args.json)
+    return 0 if res.get("ok") else 1
+
+
+def cmd_opencode_status(args) -> int:
+    db.init_db()
+    _out(opencode_integration.state(), args.json)
+    return 0
+
+
 def cmd_sync_models_daemon(args) -> int:
     """Executa uma sincronizacao periodica em segundo plano (opcional)."""
     import time
@@ -266,6 +291,26 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("write-addon")
     s.add_argument("--json", action="store_true", default=False)
     s.set_defaults(func=cmd_write_addon)
+
+    s = sub.add_parser("integrate-claude")
+    s.add_argument("--no-validate", action="store_true", default=False)
+    s.add_argument("--no-restart", action="store_true", default=False)
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_integrate_claude)
+
+    s = sub.add_parser("register-claude-mcp")
+    s.add_argument("--no-restart", action="store_true", default=False)
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_register_claude_mcp)
+
+    s = sub.add_parser("sync-opencode")
+    s.add_argument("--repair-only", action="store_true", default=False)
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_sync_opencode)
+
+    s = sub.add_parser("opencode-status")
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_opencode_status)
 
     s = sub.add_parser("update")
     s.add_argument("--check", action="store_true", default=False)

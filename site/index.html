@@ -283,6 +283,7 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
   <button data-tab="models">Modelos</button>
   <button data-tab="antigravity">Modelos no Antigravity</button>
   <button data-tab="agents">Agentes de IA</button>
+  <button data-tab="mcps">Lista de MCPs</button>
   <button data-tab="editors" id="nav-editors" style="display:none">Editores de IA</button>
   <button data-tab="notifications">Notificações</button>
   <button data-tab="settings">Configurações</button>
@@ -295,6 +296,7 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
   <section class="tab" id="tab-models"></section>
   <section class="tab" id="tab-antigravity"></section>
   <section class="tab" id="tab-agents"></section>
+  <section class="tab" id="tab-mcps"></section>
   <section class="tab" id="tab-editors"></section>
   <section class="tab" id="tab-notifications"></section>
   <section class="tab" id="tab-settings"></section>
@@ -351,7 +353,7 @@ function cleanLocationBar(){
     if(location.hash || location.search) history.replaceState(null, "", cleanPath);
   }catch(e){}
 }
-const state = {status:null, providers:[], models:[], agModels:null, agSelectedSearch:"", agAddSearch:"", agAddProvider:"", agOnlyFree:true, agOnlyWithCred:true, notifications:[], settings:{}, about:null, probe:null, creds:{}, provSearch:"", notifSearch:"", filters:{q:"",provider:"",capability:"",status:"",local:"",active:""}};
+const state = {status:null, providers:[], models:[], agModels:null, opencode:null, agSelectedSearch:"", agAddSearch:"", agAddProvider:"", agOnlyFree:true, agOnlyWithCred:true, notifications:[], settings:{}, about:null, probe:null, creds:{}, provSearch:"", notifSearch:"", filters:{q:"",provider:"",capability:"",status:"",local:"",active:""}};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 const ICONS = {
   plus:'fa-plus',
@@ -508,12 +510,20 @@ function syncStickyOffsets(){
   if(top){ document.documentElement.style.setProperty("--top-h", Math.round(top.getBoundingClientRect().height)+"px"); }
   if(tabs){ document.documentElement.style.setProperty("--tabs-h", Math.round(tabs.getBoundingClientRect().height)+"px"); }
 }
-async function api(method, path, body){
-  const opt={method, headers:{}};
+async function api(method, path, body, extra){
+  const opt={method, headers:Object.assign({}, (extra&&extra.headers)||{})};
   if(body!==undefined){opt.headers["Content-Type"]="application/json"; opt.body=JSON.stringify(body);}
+  if(extra && extra.credentials) opt.credentials=extra.credentials;
   const r=await fetch(API_BASE + path, opt);
   let data=null; try{data=await r.json();}catch(e){data={error:"Resposta inválida"};}
-  if(!r.ok || (data && data.error && r.status>=400)){const msg=(data && data.error) || ("HTTP "+r.status); toast(msg,"err"); throw new Error(msg);}
+  if(!r.ok || (data && data.error && r.status>=400)){
+    const msg=(data && data.message && data.error) ? data.message : ((data && data.error) || ("HTTP "+r.status));
+    const err=new Error(msg);
+    if(data && data.error) err.code=data.error;
+    err.status=r.status;
+    toast(msg,"err");
+    throw err;
+  }
   return data;
 }
 function matchText(hay, q){ if(!q) return true; const h=(hay||"").toString().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); const n=(q||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); return n.split(/\s+/).filter(Boolean).every(w=>h.includes(w)); }
@@ -1160,11 +1170,13 @@ async function resetModelConfig(id){
 
 // ---------------- MODELOS NO ANTIGRAVITY
 async function loadAntigravityModels(){
-  const [data, provs] = await Promise.all([
+  const [data, provs, oc] = await Promise.all([
     api("GET","/api/antigravity-models"),
     state.providers.length ? Promise.resolve(state.providers) : api("GET","/api/providers").catch(()=>[]),
+    api("GET","/api/opencode").catch(()=>null),
   ]);
   state.agModels=data;
+  if(oc) state.opencode=oc;
   if(provs && provs.length) state.providers=provs;
   renderAntigravityModels();
 }
@@ -1213,9 +1225,44 @@ function renderAntigravityModels(){
         <div class="ag-list" id="ag-sel-rows">${selected.map(selItem).join("")||'<div class="ag-empty">Nenhum modelo no Antigravity ainda. Arraste modelos da lista da esquerda para cá.</div>'}</div>
       </section>
     </div>
-    <div class="small" style="margin-top:8px">Sincronizado automaticamente com <span class="mono">${esc(d.addon_file_path||"custom_models.json")}</span>. Os modelos nativos da própria conta Google (Gemini/Claude integrados ao IDE) são gerenciados pelo próprio Antigravity.</div>`;
+    <div class="small" style="margin-top:8px">Sincronizado automaticamente com <span class="mono">${esc(d.addon_file_path||"custom_models.json")}</span>. Os modelos nativos da própria conta Google (Gemini/Claude integrados ao IDE) são gerenciados pelo próprio Antigravity.</div>${renderOpencodeCard(state.opencode)}`;
   filterAgSelected();
   filterAgAvailable();
+}
+function renderOpencodeCard(oc){
+  if(!oc) return "";
+  const detected=!!oc.detected;
+  const statusTag=!detected?'<span class="tag">não detectado</span>':(oc.error?'<span class="tag e">JSONC inválido</span>':(oc.integrated?'<span class="tag v">integrado ao gateway</span>':'<span class="tag w">não integrado</span>'));
+  const validTag=(detected&&oc.valid)?'<span class="tag v">JSONC válido</span>':"";
+  const fixTag=(detected&&oc.fixes_needed>0)?`<span class="tag w">${oc.fixes_needed} correção(ões) pendente(s)</span>`:"";
+  const modelsInfo=oc.integrated?`<div class="small" style="margin-top:4px">Provedor <span class="mono">${esc(oc.provider_id)}</span> com <strong>${oc.models_in_block}</strong> modelo(s)${oc.base_url?` → <span class="mono">${esc(oc.base_url)}</span>`:""}</div>`:"";
+  const err=oc.error?`<div class="hint warn" style="margin-top:6px"><strong>Erro no JSONC:</strong> ${esc(oc.error)}</div>`:"";
+  const btns=detected?`<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">
+      <button class="btn sm" data-tip="Corrigir a sintaxe do opencode.jsonc sem alterar provedores/modelos" aria-label="Corrigir JSONC do OpenCode" onclick="opencodeSync(true)">${ico("broom")} Corrigir JSONC</button>
+      <button class="btn sm sec" data-tip="Inserir/atualizar no opencode.jsonc o provedor do gateway local com os modelos liberados em Modelos no Antigravity" aria-label="Integrar e sincronizar o OpenCode" onclick="opencodeSync(false)">${ico("refresh")} Integrar / sincronizar OpenCode</button>
+    </div>`:"";
+  return `<div class="card" style="margin-top:12px">
+    <div class="row between" style="gap:8px;flex-wrap:wrap"><h2 class="sec" style="margin:0">OpenCode (opencode.jsonc)</h2><div class="row" style="gap:4px;flex-wrap:wrap">${statusTag}${validTag}${fixTag}</div></div>
+    <div class="small" style="margin-top:4px">Arquivo: <span class="mono">${esc(oc.config_path||"")}</span>${detected?"":" — instale o OpenCode ou crie o arquivo para integrar."}</div>
+    ${modelsInfo}
+    <div class="hint">O plugin valida e corrige o JSONC (comentários e vírgulas finais são preservados), mantém seus provedores e modelos originais (nvidia, ollama, tokenrouter etc.) e adiciona o provedor <span class="mono">${esc(oc.provider_id)}</span> apontando para o gateway <span class="mono">${esc(oc.gateway_base_url)}</span> com os modelos liberados na aba <strong>Modelos no Antigravity</strong>. Um backup <span class="mono">.bak-*</span> é criado antes de qualquer alteração.</div>
+    ${err}
+    ${btns}
+  </div>`;
+}
+async function opencodeSync(repairOnly){
+  try{
+    const r=await api("POST","/api/opencode/sync",{repair_only:!!repairOnly});
+    if(r.state) state.opencode=r.state;
+    renderAntigravityModels();
+    if(r.skipped){ toast("OpenCode não detectado neste computador","err"); return; }
+    if(!r.ok){ toast("OpenCode: "+(r.error||"falha ao corrigir o JSONC"),"err"); return; }
+    if(repairOnly){
+      toast(r.changed?("JSONC do OpenCode corrigido ("+(r.fixes||[]).length+" ajuste(s))"):"JSONC do OpenCode já estava válido — nada a corrigir","ok");
+    } else {
+      toast(r.changed?("OpenCode integrado: "+(r.models||0)+" modelo(s) do gateway adicionados ao opencode.jsonc"):"opencode.jsonc já está sincronizado ("+(r.models||0)+" modelo(s))","ok");
+    }
+  }catch(e){}
 }
 const AG_DND={dragId:null,dragFrom:null};
 function agDragStart(ev,id,from){
@@ -1299,21 +1346,42 @@ async function refreshAvailableModels(){
     toast("Não foi possível atualizar a lista de modelos disponíveis","err");
   }
 }
-async function agAddModel(id){
+const AG_BUSY=new Set();
+function agSetBusy(id,busy){
+  document.querySelectorAll("#tab-antigravity .ag-item[data-id]").forEach(it=>{
+    if(it.getAttribute("data-id")!==id) return;
+    it.querySelectorAll(".ag-arrow-btn").forEach(b=>{b.disabled=busy; b.style.opacity=busy?"0.45":"";});
+  });
+}
+async function agMutateModel(id, path, okMsg, hideSelector){
+  if(AG_BUSY.has(id)) return;
+  AG_BUSY.add(id);
+  agSetBusy(id,true);
+  const hidden=[];
+  if(hideSelector){
+    document.querySelectorAll(hideSelector+" .ag-item[data-id]").forEach(it=>{
+      if(it.getAttribute("data-id")===id){ it.style.display="none"; hidden.push(it); }
+    });
+  }
+  let done=false;
   try{
-    const r=await api("POST","/api/antigravity-models/add",{model_ids:[id]});
+    const r=await api("POST",path,{model_ids:[id]});
     const cnt=(r.addon_write&&r.addon_write.count!=null)?(" · "+r.addon_write.count+" no Antigravity"):"";
-    toast("Modelo adicionado à listagem do Antigravity"+cnt,"ok");
+    toast(okMsg+cnt,"ok");
+    done=true;
     await loadAntigravityModels();
-  }catch(e){}
+  }catch(e){
+    if(!e || !e.message) toast("Não foi possível atualizar a listagem do Antigravity","err");
+  }finally{
+    AG_BUSY.delete(id);
+    if(!done){ hidden.forEach(it=>{it.style.display="";}); agSetBusy(id,false); }
+  }
+}
+async function agAddModel(id){
+  await agMutateModel(id,"/api/antigravity-models/add","Modelo adicionado à listagem do Antigravity","#ag-add-rows");
 }
 async function agRemoveModel(id){
-  try{
-    const r=await api("POST","/api/antigravity-models/remove",{model_ids:[id]});
-    const cnt=(r.addon_write&&r.addon_write.count!=null)?(" · "+r.addon_write.count+" no Antigravity"):"";
-    toast("Modelo removido da listagem do Antigravity"+cnt,"ok");
-    await loadAntigravityModels();
-  }catch(e){}
+  await agMutateModel(id,"/api/antigravity-models/remove","Modelo removido da listagem do Antigravity","#ag-sel-rows");
 }
 async function agEnableFree(onlyWithCred){
   try{
@@ -1645,6 +1713,305 @@ function explainNotif(id){
   document.getElementById("dialog-bg").classList.add("open");
 }
 
+// ---------------- MCP CATALOG
+const mcpsState = { q:"", kind:"", source:"", page:1, pageSize:50, data:null, timer:null, error:"" };
+async function loadMcps(){
+  const s = mcpsState;
+  const params = new URLSearchParams();
+  params.set("page", String(s.page));
+  params.set("page_size", String(s.pageSize));
+  if(s.q) params.set("q", s.q);
+  if(s.kind) params.set("kind", s.kind);
+  if(s.source) params.set("source", s.source);
+  try{
+    s.data = await api("GET","/api/mcps?"+params.toString());
+    s.error = "";
+  }catch(e){
+    s.error = (e && e.message) || "Falha ao carregar o catálogo de MCPs.";
+    renderMcps();
+    return;
+  }
+  if(s.data && s.data.page) s.page = s.data.page;
+  renderMcps();
+}
+function onMcpsQuery(v){
+  mcpsState.q = v || "";
+  if(mcpsState.timer) clearTimeout(mcpsState.timer);
+  mcpsState.timer = setTimeout(()=>{ mcpsState.page = 1; loadMcps(); }, 350);
+}
+function setMcpsFilter(key, value){
+  mcpsState[key] = value || "";
+  mcpsState.page = 1;
+  loadMcps();
+}
+function gotoMcpsPage(n){
+  const d = mcpsState.data || {};
+  const total = d.total_pages || 1;
+  mcpsState.page = Math.min(Math.max(1, n), total);
+  loadMcps();
+}
+function renderMcps(){
+  const el = document.getElementById("tab-mcps");
+  const d = mcpsState.data;
+  if(!el) return;
+  if(!d){
+    el.innerHTML = `<h2 class="sec">Lista de MCPs</h2><div class="card"><div class="small">${mcpsState.error ? esc(mcpsState.error) : "Carregando catálogo de MCPs…"}</div></div>`;
+    return;
+  }
+  if(!document.getElementById("mcps-shell")){
+    const kinds = ["", ...(d.kinds||[])];
+    const srcs = ["", ...(d.sources||[])];
+    const kindOpts = kinds.map(k=>`<option value="${esc(k)}" ${k===mcpsState.kind?"selected":""}>${esc(k||"Todos")}</option>`).join("");
+    const srcOpts = srcs.map(k=>`<option value="${esc(k)}" ${k.toLowerCase()===mcpsState.source?"selected":""}>${esc(k||"Todas")}</option>`).join("");
+    el.innerHTML = `
+      <h2 class="sec">Lista de MCPs</h2>
+      <div class="card" id="mcps-shell">
+        <div class="small">Catálogo com <strong>${Number(d.catalog_total||d.total||0).toLocaleString("pt-BR")}</strong> MCPs de ${esc(String((d.sources||[]).length))} fontes. Cada item indica se é <strong>Cliente</strong> ou <strong>Servidor</strong>, com explicação simples e link para a página original.</div>
+        ${d.available===false?`<div class="tag e" style="margin-top:6px;display:block">Catálogo de MCPs não encontrado no plugin instalado.</div>`:""}
+        <div class="row" style="margin-top:8px">
+          <label class="f" style="flex:1;min-width:220px">Buscar<input id="mcps-q" type="search" placeholder="Nome ou descrição..." value="${esc(mcpsState.q)}" oninput="onMcpsQuery(this.value)"></label>
+          <label class="f">Tipo<select onchange="setMcpsFilter('kind', this.value)">${kindOpts}</select></label>
+          <label class="f">Fonte<select onchange="setMcpsFilter('source', this.value)">${srcOpts}</select></label>
+          <button class="btn sec" onclick="mcpsState.q='';mcpsState.kind='';mcpsState.source='';mcpsState.page=1;document.getElementById('mcps-shell').remove();renderMcps();loadMcps()">Limpar filtros</button>
+        </div>
+      </div>
+      <div id="mcps-body"></div>`;
+  }
+  const body = document.getElementById("mcps-body");
+  if(!body) return;
+  const items = d.items || [];
+  const cards = items.length ? items.map(it=>{
+    const kind = it.kind || "";
+    const kindCls = kind === "Cliente" ? "v" : "";
+    const sources = (it.sources||[]).map(x=>`<span class="tag">${esc(x)}</span>`).join("");
+    const url = it.url || "";
+    return `<div class="card" style="display:flex;flex-direction:column;justify-content:flex-start;gap:6px;height:auto;min-height:0">
+      <div class="row" style="gap:6px;align-items:center">
+        <strong style="font-size:14px">${esc(it.name||"")}</strong>
+        <span class="tag ${kindCls}">${esc(kind||"MCP")}</span>
+      </div>
+      <div class="small" style="color:var(--texto)">${esc(it.description||"Sem descrição disponível.")}</div>
+      <div>${sources}</div>
+      ${url?`<div><a class="small" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Abrir página do MCP</a></div>`:""}
+    </div>`;
+  }).join("") : `<div class="card"><div class="small">Nenhum MCP encontrado para os filtros escolhidos.</div></div>`;
+  const disabledPrev = d.page <= 1 ? "disabled" : "";
+  const disabledNext = d.page >= d.total_pages ? "disabled" : "";
+  body.innerHTML = `
+    <div class="row" style="justify-content:space-between;margin-top:10px;align-items:center">
+      <span class="small">${Number(d.total||0).toLocaleString("pt-BR")} resultado(s) · página ${d.page} de ${d.total_pages}</span>
+      <span class="row" style="gap:6px">
+        <button class="btn sec sm" ${disabledPrev} onclick="gotoMcpsPage(${d.page-1})">Anterior</button>
+        <button class="btn sec sm" ${disabledNext} onclick="gotoMcpsPage(${d.page+1})">Próxima</button>
+      </span>
+    </div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:10px;align-items:stretch">${cards}</div>
+    <div class="row" style="justify-content:flex-end;margin-top:6px">
+      <button class="btn sec sm" ${disabledPrev} onclick="gotoMcpsPage(${d.page-1})">Anterior</button>
+      <button class="btn sec sm" ${disabledNext} onclick="gotoMcpsPage(${d.page+1})">Próxima</button>
+    </div>`;
+}
+
+// ---------------- REPORTS (OTP + SMTP)
+const REPORT_TABS = ["Geral","Fornecedores","Modelos","Modelos no Antigravity","Agentes de IA","Notificações","Configurações"];
+const REPORT_SUCCESS_MSG = "Seu relatório foi enviado com sucesso. Obrigado por contribuir para a melhoria do aplicativo.";
+const reportState = {
+  authenticated: false, name: "", email: "", csrf: "", stage: "form",
+  pendingName: "", pendingEmail: "", cooldownUntil: 0, error: "", success: "",
+  selectedTab: "Geral", description: "", busy: false, timer: null,
+};
+function reportHeaders(){
+  return reportState.csrf ? {"X-CSRF-Token": reportState.csrf} : {};
+}
+function reportTick(){
+  const el = document.getElementById("rep-cooldown");
+  const left = Math.max(0, Math.ceil((reportState.cooldownUntil - Date.now())/1000));
+  const btn = document.getElementById("rep-resend");
+  if(btn) btn.disabled = reportState.busy || left > 0;
+  if(el) el.textContent = left > 0 ? "Reenvio disponível em "+left+"s" : "";
+  if(left <= 0 && reportState.timer){ clearInterval(reportState.timer); reportState.timer = null; }
+}
+function startReportCooldown(seconds){
+  reportState.cooldownUntil = Date.now() + (seconds||60)*1000;
+  if(reportState.timer) clearInterval(reportState.timer);
+  reportState.timer = setInterval(reportTick, 500);
+  reportTick();
+}
+async function loadReportBox(){
+  try{
+    const r = await api("GET","/api/reports/session", undefined, {credentials:"include"});
+    if(r && r.authenticated){
+      reportState.authenticated = true;
+      reportState.name = r.name || reportState.name;
+      reportState.email = r.email || reportState.email;
+      reportState.csrf = r.csrf_token || reportState.csrf;
+      reportState.stage = "report";
+    } else {
+      reportState.authenticated = false;
+      reportState.csrf = "";
+      if(reportState.stage === "report") reportState.stage = "form";
+    }
+  }catch(e){}
+  renderReportBox();
+}
+function renderReportBox(){
+  const el = document.getElementById("report-box");
+  if(!el) return;
+  const st = reportState;
+  const errBox = st.error ? `<div class="tag e" style="display:block;margin-top:8px;padding:6px 8px">${esc(st.error)}</div>` : "";
+  if(st.stage === "form"){
+    el.innerHTML = `
+      <div class="small" style="margin-top:6px">Informe seu nome e e-mail para receber um código de verificação de 8 dígitos. O formulário do relatório aparece após a validação.</div>
+      <div class="row" style="margin-top:8px">
+        <label class="f">Nome<input id="rep-name" type="text" maxlength="120" autocomplete="name" value="${esc(st.pendingName)}"></label>
+        <label class="f">E-mail<input id="rep-email" type="email" maxlength="200" autocomplete="email" value="${esc(st.pendingEmail)}"></label>
+        <button class="btn" id="rep-request" ${st.busy?"disabled":""} onclick="requestReportCode()">Receber código</button>
+      </div>
+      ${errBox}`;
+    return;
+  }
+  if(st.stage === "otp"){
+    el.innerHTML = `
+      <div class="small" style="margin-top:6px">Enviamos um código de 8 dígitos para <strong>${esc(st.pendingEmail)}</strong> (válido por 5 minutos). Confira também a caixa de spam.</div>
+      <div class="row" style="margin-top:8px">
+        <label class="f">Código de verificação<input id="rep-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{8}" placeholder="00000000"></label>
+        <button class="btn" id="rep-verify" ${st.busy?"disabled":""} onclick="verifyReportCode()">Validar código</button>
+        <button class="btn sec" id="rep-resend" ${st.busy?"disabled":""} onclick="resendReportCode()">Reenviar código</button>
+        <button class="btn sec" onclick="cancelReportOtp()">Usar outro e-mail</button>
+        <span class="small" id="rep-cooldown"></span>
+      </div>
+      ${errBox}`;
+    reportTick();
+    const code = document.getElementById("rep-code");
+    if(code){
+      code.focus();
+      code.addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); verifyReportCode(); } });
+    }
+    return;
+  }
+  const opts = REPORT_TABS.map(t=>`<option value="${esc(t)}" ${t===st.selectedTab?"selected":""}>${esc(t)}</option>`).join("");
+  const desc = st.description || "";
+  el.innerHTML = `
+    <div class="row" style="margin-top:8px;justify-content:space-between">
+      <div class="small">Autenticado como <strong>${esc(st.name)}</strong> · <span class="mono">${esc(st.email)}</span></div>
+      <button class="btn sec sm" onclick="logoutReport()">Sair</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label class="f">Aba relacionada<select id="rep-tab" onchange="reportState.selectedTab=this.value">${opts}</select></label>
+    </div>
+    <div style="margin-top:8px">
+      <label class="f" style="display:block">Descrição<textarea id="rep-desc" maxlength="3000" rows="6" placeholder="Descreva o problema ou a sugestão com o máximo de detalhes possível." oninput="onReportDescInput(this)">${esc(desc)}</textarea></label>
+      <div class="row" style="justify-content:space-between;margin-top:4px">
+        <span class="small">Máximo de 3000 caracteres. As quebras de linha são preservadas.</span>
+        <span class="small" id="rep-count">${desc.length} / 3000</span>
+      </div>
+    </div>
+    ${st.success ? `<div class="card" style="margin-top:8px;border-color:var(--verde);background:#e9f7ee;color:var(--verde-esc);font-weight:600">${esc(st.success)}</div>` : ""}
+    ${errBox}
+    <div class="row" style="margin-top:8px">
+      <button class="btn" id="rep-submit" ${st.busy?"disabled":""} onclick="submitReport()">Enviar relatório</button>
+    </div>`;
+}
+function onReportDescInput(el){
+  reportState.description = el.value;
+  const c = document.getElementById("rep-count");
+  if(c) c.textContent = el.value.length + " / 3000";
+}
+async function requestReportCode(){
+  const name = ((document.getElementById("rep-name")||{}).value || "").trim();
+  const email = ((document.getElementById("rep-email")||{}).value || "").trim();
+  reportState.pendingName = name; reportState.pendingEmail = email;
+  if(!name || !email){ reportState.error = "Informe nome e e-mail válidos."; renderReportBox(); return; }
+  reportState.busy = true; reportState.error = ""; reportState.success = "";
+  renderReportBox();
+  try{
+    const r = await api("POST","/api/auth/email/request",{name, email},{credentials:"include"});
+    reportState.busy = false; reportState.error = ""; reportState.stage = "otp";
+    startReportCooldown(60);
+    renderReportBox();
+    if(r && r.message) toast(r.message,"ok");
+  }catch(e){
+    reportState.busy = false;
+    reportState.error = (e && e.message) || "Falha ao solicitar o código.";
+    renderReportBox();
+  }
+}
+async function resendReportCode(){
+  if(Date.now() < reportState.cooldownUntil) return;
+  reportState.busy = true; reportState.error = "";
+  renderReportBox();
+  try{
+    await api("POST","/api/auth/email/resend",{email:reportState.pendingEmail},{credentials:"include"});
+    reportState.busy = false; reportState.error = "";
+    startReportCooldown(60);
+    renderReportBox();
+    toast("Novo código enviado. Verifique sua caixa de entrada.","ok");
+  }catch(e){
+    reportState.busy = false;
+    reportState.error = (e && e.message) || "Falha ao reenviar o código.";
+    renderReportBox();
+  }
+}
+async function verifyReportCode(){
+  const code = (((document.getElementById("rep-code")||{}).value) || "").trim();
+  if(!/^\d{8}$/.test(code)){ reportState.error = "Digite os 8 dígitos do código de verificação."; renderReportBox(); return; }
+  reportState.busy = true; reportState.error = "";
+  renderReportBox();
+  try{
+    const r = await api("POST","/api/auth/email/verify",{email:reportState.pendingEmail, code},{credentials:"include"});
+    reportState.busy = false; reportState.authenticated = true;
+    reportState.name = r.name || reportState.name;
+    reportState.email = r.email || reportState.pendingEmail;
+    reportState.csrf = r.csrf_token || "";
+    reportState.stage = "report"; reportState.error = ""; reportState.success = "";
+    reportState.description = "";
+    if(reportState.timer){ clearInterval(reportState.timer); reportState.timer = null; }
+    renderReportBox();
+  }catch(e){
+    reportState.busy = false;
+    reportState.error = (e && e.message) || "Código inválido ou expirado.";
+    renderReportBox();
+  }
+}
+function cancelReportOtp(){
+  reportState.stage = "form"; reportState.error = ""; reportState.busy = false;
+  if(reportState.timer){ clearInterval(reportState.timer); reportState.timer = null; }
+  renderReportBox();
+}
+async function logoutReport(){
+  try{ await api("POST","/api/auth/logout",{},{credentials:"include"}); }catch(e){}
+  reportState.authenticated = false; reportState.csrf = ""; reportState.stage = "form";
+  reportState.error = ""; reportState.success = ""; reportState.description = "";
+  renderReportBox();
+}
+async function submitReport(){
+  const ta = document.getElementById("rep-desc");
+  if(ta) reportState.description = ta.value;
+  const desc = reportState.description || "";
+  if(!desc.trim()){ reportState.error = "Descreva o problema ou a sugestão antes de enviar."; reportState.success = ""; renderReportBox(); return; }
+  reportState.busy = true; reportState.error = ""; reportState.success = "";
+  renderReportBox();
+  try{
+    const r = await api("POST","/api/reports/submit",{tab:reportState.selectedTab, description:desc},{credentials:"include", headers:reportHeaders()});
+    reportState.busy = false;
+    reportState.success = (r && r.message) || REPORT_SUCCESS_MSG;
+    reportState.description = "";
+    reportState.error = "";
+    renderReportBox();
+  }catch(e){
+    reportState.busy = false;
+    const msg = (e && e.message) || "Falha ao enviar o relatório.";
+    reportState.error = msg; reportState.success = "";
+    if(e.status === 401 || e.code === "unauthenticated"){
+      reportState.authenticated = false; reportState.csrf = ""; reportState.stage = "form";
+    } else if(e.status === 403 || e.code === "invalid_csrf"){
+      loadReportBox();
+      return;
+    }
+    renderReportBox();
+  }
+}
+
 // ---------------- SETTINGS
 async function loadSettings(){
   state.settings=await api("GET","/api/settings");
@@ -1692,7 +2059,13 @@ function renderSettings(){
       ${pr && pr.os ? `<div class="small" style="margin-top:6px">Sistema: ${esc(pr.os)} ${esc(pr.arch)} · CPU: ${esc(pr.cpu||"—")} · RAM: ${esc(pr.ram_gb!=null?pr.ram_gb+" GB":"—")} · GPU: ${esc((pr.gpus||[]).join(", ")||"nenhuma")} · Docker: ${pr.docker?"sim":"não"} · WSL2: ${pr.wsl?"sim":"não"} · Disco livre: ${esc(pr.disk_free_gb!=null?pr.disk_free_gb+" GB":"—")}</div>` : ""}
       ${(pr.reasons&&pr.reasons.length)?`<ul class="small">${pr.reasons.map(r=>"<li>"+esc(r)+"</li>").join("")}</ul>`:""}
       <div class="small" style="margin-top:6px">NIM local de LLM exige GPU NVIDIA, Docker Desktop, WSL2 e memória compatível. Este assistente não baixa containers sem confirmação e não instala nada automaticamente.</div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3>Reportar problema ou enviar sugestão</h3>
+      <div id="report-box"><div class="small">Carregando…</div></div>
     </div>`;
+  renderReportBox();
+  loadReportBox();
 }
 async function savePort(){
   const v=parseInt(document.getElementById("st-port").value);
@@ -1709,7 +2082,7 @@ async function saveRetestInterval(){
 }
 
 // ---------------- TABS
-const VALID_TABS = ["overview", "providers", "models", "antigravity", "agents", "editors", "notifications", "settings"];
+const VALID_TABS = ["overview", "providers", "models", "antigravity", "agents", "mcps", "editors", "notifications", "settings"];
 function resolveInitialTab(){
   try{
     const qtab=(new URLSearchParams(location.search).get("tab")||"").toLowerCase();
@@ -1739,6 +2112,7 @@ function showTab(name, updateHash){
   else if(name==="models") refreshAll(loadModels);
   else if(name==="antigravity") refreshAll(loadAntigravityModels);
   else if(name==="agents") refreshAll(loadAgents);
+  else if(name==="mcps") refreshAll(loadMcps);
   else if(name==="editors") refreshAll(loadEditors);
   else if(name==="notifications") refreshAll(loadNotifications);
   else if(name==="settings") refreshAll(loadSettings);

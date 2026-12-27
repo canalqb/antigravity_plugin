@@ -271,6 +271,65 @@ function New-Shortcut([string]$LnkPath, [string]$Target, [string]$Arguments, [st
     $sc.Save()
 }
 
+function Test-AnyPath {
+    param([string[]]$CandidatePaths, [string[]]$Commands = @())
+    foreach ($p in $CandidatePaths) {
+        if ([string]::IsNullOrWhiteSpace($p)) { continue }
+        try {
+            $exp = [Environment]::ExpandEnvironmentVariables($p)
+            if (Test-Path -LiteralPath $exp) { return $true }
+        } catch { }
+    }
+    foreach ($c in $Commands) {
+        try { if (Get-Command $c -ErrorAction SilentlyContinue) { return $true } } catch { }
+    }
+    return $false
+}
+
+function Read-AgentChoice {
+    param([string]$Question, [bool]$DefaultYes)
+    if ($Silent) { return $DefaultYes }
+    $hint = if ($DefaultYes) { '[S/n]' } else { '[s/N]' }
+    $answer = ''
+    try { $answer = (Read-Host "$Question $hint").Trim() } catch { return $DefaultYes }
+    if ([string]::IsNullOrEmpty($answer)) { return $DefaultYes }
+    $first = $answer.Substring(0, 1).ToLowerInvariant()
+    if ($first -eq 's' -or $first -eq 'y') { return $true }
+    if ($first -eq 'n') { return $false }
+    return $DefaultYes
+}
+
+function Show-SupportMatrix {
+    $done = @(
+        'Antigravity IDE: proxy local e ajuste do IDE',
+        'Gateway local /v1 e /v1/messages',
+        'Claude CLI/Desktop: nomes Anthropic e MCP local',
+        'OpenCode: opencode.jsonc + provedor do gateway',
+        'WorkBuddy AI e Kimi: sincronizacao de modelos',
+        'Systray, atualizacao GitHub, aba Lista de MCPs',
+        'Testes automaticos: OTP, CSRF, SMTP mockado'
+    )
+    $experimental = @(
+        'Envio real de e-mail (depende de credenciais SMTP)',
+        'MCP local na conta online do Claude (login Claude)',
+        'Editores VSCode-style adicionais (Cursor, Zed etc.)',
+        'NIM local de LLM (Docker/WSL2/GPU NVIDIA)',
+        'Presenca online anonima (Worker + D1)'
+    )
+    $w = 62
+    Write-Host ''
+    Write-Host ('  ' + ('=' * ($w * 2 + 7))) -ForegroundColor Green
+    Write-Host ("  | {0,-$w} | {1,-$w} |" -f 'TESTES FEITOS (validados nesta maquina)', 'EXPERIMENTAL') -ForegroundColor Green
+    Write-Host ('  ' + ('-' * ($w * 2 + 7))) -ForegroundColor Green
+    $n = [Math]::Max($done.Count, $experimental.Count)
+    for ($i = 0; $i -lt $n; $i++) {
+        $a = if ($i -lt $done.Count) { $done[$i] } else { '' }
+        $b = if ($i -lt $experimental.Count) { $experimental[$i] } else { '' }
+        Write-Host ("  | {0,-$w} | {1,-$w} |" -f $a, $b)
+    }
+    Write-Host ('  ' + ('=' * ($w * 2 + 7))) -ForegroundColor Green
+}
+
 # ===========================================================================
 # DESINSTALACAO
 # ===========================================================================
@@ -339,7 +398,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot 'src\antigravity_plugin\__
 }
 
 # --- 1. Pre-requisitos -----------------------------------------------------
-Write-Step '1/9 Verificando pre-requisitos (Node.js, Git, Python, Antigravity IDE)'
+Write-Step '1/10 Verificando pre-requisitos (Node.js, Git, Python, Antigravity IDE)'
 
 Add-UserPath 'C:\Program Files\nodejs'
 $nodeCmd = Get-Command node -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -380,7 +439,7 @@ if ($ideResources) { Write-Ok "Antigravity IDE encontrado: $ideResources" }
 else { Write-Aviso 'Antigravity IDE nao encontrado nos caminhos padrao. O plugin sera instalado, mas o ajuste do IDE sera pulado. Instale em https://antigravity.google/download' }
 
 # --- 2. Complemento antigravity-add-model ----------------------------------
-Write-Step '2/9 Preparando o complemento antigravity-add-model (proxy local)'
+Write-Step '2/10 Preparando o complemento antigravity-add-model (proxy local)'
 if (-not $AddonPath) {
     $cands = @(
         (Join-Path $InstallDir 'addon'),
@@ -414,7 +473,7 @@ if (-not (Test-Path (Join-Path $AddonPath 'dist\standaloneService.js'))) { Fail 
 Write-Ok "Complemento pronto em $AddonPath"
 
 # --- 3. Parar instancias existentes ----------------------------------------
-Write-Step '3/9 Parando instancias existentes'
+Write-Step '3/10 Parando instancias existentes'
 Stop-TrayProcesses
 # encerra proxy antigo (qualquer porta) de forma limpa
 Stop-AddonService -NodeExe $nodeExe -AddonDir $AddonPath
@@ -424,7 +483,7 @@ if (Test-Path -LiteralPath $oldVbs) { Remove-Item -LiteralPath $oldVbs -Force -E
 Write-Ok 'Instancias anteriores encerradas'
 
 # --- 4. Ajuste do Antigravity IDE ------------------------------------------
-Write-Step '4/9 Aplicando ajuste do Antigravity IDE'
+Write-Step '4/10 Aplicando ajuste do Antigravity IDE'
 if ($ideResources) {
     $ideProc = Get-Process -Name 'Antigravity IDE' -ErrorAction SilentlyContinue
     if ($ideProc) { Write-Aviso 'Feche o Antigravity IDE para garantir que o ajuste seja aplicado.' }
@@ -444,7 +503,7 @@ if ($ideResources) {
 }
 
 # --- 5. Copiar arquivos do plugin -------------------------------------------
-Write-Step '5/9 Copiando o plugin para a pasta de instalacao'
+Write-Step '5/10 Copiando o plugin para a pasta de instalacao'
 if (-not (Test-Path -LiteralPath $InstallDir)) { New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null }
 $dirs = @(
     (Join-Path $RepoRoot 'src'),
@@ -470,7 +529,7 @@ if ($AddonPath.StartsWith($InstallDir, [System.StringComparison]::OrdinalIgnoreC
 }
 
 # --- 6. Inicializar banco/migracao e apontar para o instalador -------------
-Write-Step '6/9 Inicializando configuracao, migracao e tokens'
+Write-Step '6/10 Inicializando configuracao, migracao e tokens'
 $initArgs = @('init', '--port', [string]$Port, '--addon-path', $AddonPath, '--addon-data-dir', $AddonDataDir, '--json')
 $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs $initArgs
 if ($res.Code -ne 0) {
@@ -486,7 +545,7 @@ try {
 try { [void](Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('update', '--mark-current', '--json')) } catch { }
 
 # --- 7. Iniciar com o Windows + atalhos + Aplicativos instalados -----------
-Write-Step '7/9 Registrando Iniciar com o Windows, atalhos e desinstalador'
+Write-Step '7/10 Registrando Iniciar com o Windows, atalhos e desinstalador'
 $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('startup', 'on', '--json')
 if ($res.Code -eq 0) { Write-Ok 'Iniciar com o Windows ativado (HKCU Run)' } else { Write-Aviso 'Nao foi possivel registrar Iniciar com o Windows.' }
 
@@ -524,8 +583,57 @@ try {
     Write-Ok '"Aplicativos instalados" registrado (DisplayName/DisplayVersion/UninstallString)'
 } catch { Write-Aviso "Falha ao registrar desinstalador: $($_.Exception.Message)" }
 
-# --- 8. Iniciar o plugin ---------------------------------------------------
-Write-Step '8/9 Iniciando o plugin'
+# --- 8. Deteccao e escolha interativa de agentes ---------------------------
+Write-Step '8/10 Detectando agentes e escolhendo integracoes'
+$claudePresent = Test-AnyPath -CandidatePaths @(
+    (Join-Path $HOME '.claude\settings.json'),
+    (Join-Path $env:APPDATA 'Claude\claude_desktop_config.json')
+) -Commands @('claude')
+$opencodePresent = Test-AnyPath -CandidatePaths @(
+    (Join-Path $HOME '.config\opencode\opencode.jsonc'),
+    (Join-Path $HOME '.config\opencode\opencode.json'),
+    (Join-Path $env:APPDATA 'opencode\opencode.jsonc')
+) -Commands @('opencode')
+$workbuddyPresent = Test-AnyPath -CandidatePaths @(
+    (Join-Path $HOME '.workbuddy-ai\models.json'),
+    (Join-Path $env:APPDATA 'WorkBuddyAI'),
+    (Join-Path $env:LOCALAPPDATA 'WorkBuddyAI')
+) -Commands @('WorkBuddyAI')
+$kimiPresent = Test-AnyPath -CandidatePaths @(
+    (Join-Path $HOME '.kimi-code\config.toml'),
+    (Join-Path $env:APPDATA 'Kimi'),
+    (Join-Path $env:LOCALAPPDATA 'Kimi')
+) -Commands @('kimi')
+
+if ($Silent) {
+    $useClaude = $claudePresent
+    $useOpencode = $opencodePresent
+} else {
+    Write-Host '  Agentes detectados neste computador:' -ForegroundColor Cyan
+    Write-Host '  - Antigravity IDE (obrigatorio, selecionado por padrao)'
+    if ($claudePresent) { Write-Host '  - Claude (CLI e/ou Desktop)' }
+    if ($opencodePresent) { Write-Host '  - OpenCode' }
+    if ($workbuddyPresent) { Write-Host '  - WorkBuddy AI (sincronizacao automatica de modelos)' }
+    if ($kimiPresent) { Write-Host '  - Kimi Code (sincronizacao automatica de modelos)' }
+    if (-not ($claudePresent -or $opencodePresent -or $workbuddyPresent -or $kimiPresent)) {
+        Write-Host '  - Nenhum outro agente detectado.'
+    }
+    $useClaude = $false
+    $useOpencode = $false
+    if ($claudePresent) { $useClaude = Read-AgentChoice '  Integrar Claude (CLI e Desktop) ao gateway local?' $true }
+    if ($opencodePresent) { $useOpencode = Read-AgentChoice '  Integrar OpenCode (opencode.jsonc) ao gateway local?' $true }
+    if ($workbuddyPresent) { [void](Read-AgentChoice '  Manter WorkBuddy AI sincronizado com os modelos liberados?' $true) }
+    if ($kimiPresent) { [void](Read-AgentChoice '  Manter Kimi Code sincronizado com os modelos liberados?' $true) }
+    Show-SupportMatrix
+}
+Write-Log ("Agentes detectados: Claude=$claudePresent OpenCode=$opencodePresent WorkBuddy=$workbuddyPresent Kimi=$kimiPresent; selecionados: Claude=$useClaude OpenCode=$useOpencode")
+$sel = 'Antigravity IDE'
+if ($useClaude) { $sel += ', Claude' }
+if ($useOpencode) { $sel += ', OpenCode' }
+Write-Ok "Integracoes selecionadas: $sel"
+
+# --- 9. Iniciar o plugin ---------------------------------------------------
+Write-Step '9/10 Iniciando o plugin'
 if ($NoLaunch) {
     Write-Aviso '-NoLaunch usado: systray/servico nao foram iniciados.'
 } else {
@@ -534,6 +642,14 @@ if ($NoLaunch) {
     if ($res.Code -eq 0) { Write-Ok "Proxy/servico iniciado na porta $Port" } else { Write-Aviso 'Proxy nao iniciou automaticamente; o systray tentara ao abrir.' }
     $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('ensure-server')
     Write-Ok 'Interface local (Provedores e Modelos) iniciada'
+    if ($useClaude) {
+        $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('integrate-claude', '--json')
+        if ($res.Code -eq 0) { Write-Ok 'Claude (CLI e Desktop) integrado ao gateway local' } else { Write-Aviso 'Integracao do Claude nao concluida; execute integrate-claude manualmente.' }
+    }
+    if ($useOpencode) {
+        $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('sync-opencode', '--json')
+        if ($res.Code -eq 0) { Write-Ok 'OpenCode (opencode.jsonc) validado/corrigido e integrado ao gateway local' } else { Write-Aviso 'OpenCode nao detectado ou JSONC com erro; use a aba Modelos no Antigravity para revisar.' }
+    }
     try {
         $vbs = Join-Path $InstallDir 'tray\launch_tray.vbs'
         Start-Process -FilePath 'wscript.exe' -ArgumentList ('"' + $vbs + '"')
@@ -541,8 +657,8 @@ if ($NoLaunch) {
     } catch { Write-Aviso "Falha ao iniciar o systray: $($_.Exception.Message)" }
 }
 
-# --- 9. Validacao final ----------------------------------------------------
-Write-Step '9/9 Validacao final'
+# --- 10. Validacao final ---------------------------------------------------
+Write-Step '9/10 Validacao final'
 $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('status', '--json')
 if ($res.Out) {
     try {

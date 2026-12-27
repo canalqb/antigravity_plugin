@@ -188,6 +188,49 @@ CREATE TABLE IF NOT EXISTS settings_history (
     origin TEXT NOT NULL DEFAULT 'ui'
 );
 
+CREATE TABLE IF NOT EXISTS report_otp_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email_hash TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL DEFAULT '',
+    code_hash TEXT NOT NULL DEFAULT '',
+    salt TEXT NOT NULL DEFAULT '',
+    expires_at TEXT NOT NULL DEFAULT '',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    used_at TEXT,
+    last_sent_at TEXT NOT NULL DEFAULT '',
+    ip_hash TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS report_sessions (
+    token_hash TEXT PRIMARY KEY,
+    email_hash TEXT NOT NULL,
+    email_enc TEXT NOT NULL DEFAULT '',
+    name TEXT NOT NULL,
+    csrf_token TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS report_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    ip_hash TEXT NOT NULL DEFAULT '',
+    email_hash TEXT NOT NULL DEFAULT '',
+    detail_safe TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS user_reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email_hash TEXT NOT NULL,
+    tab TEXT NOT NULL,
+    description TEXT NOT NULL,
+    delivery_status TEXT NOT NULL DEFAULT 'sent',
+    created_at TEXT NOT NULL
+);
+
 """
 
 
@@ -407,6 +450,9 @@ def _seed_defaults() -> None:
         ):
             if col not in ncols:
                 conn.execute("ALTER TABLE notifications ADD COLUMN %s %s" % (col, ddl))
+        scols = [r[1] for r in conn.execute("PRAGMA table_info(report_sessions)").fetchall()]
+        if scols and "email_enc" not in scols:
+            conn.execute("ALTER TABLE report_sessions ADD COLUMN email_enc TEXT NOT NULL DEFAULT ''")
         conn.executescript(
             """CREATE INDEX IF NOT EXISTS idx_credentials_prov_prio
                    ON credentials(provider_id, enabled, priority, created_at);

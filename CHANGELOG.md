@@ -3,6 +3,19 @@
 Todas as mudanças relevantes do projeto são registradas aqui.
 Formato baseado em Keep a Changelog; versão em `VERSION` (fonte única).
 
+## [Não lançado] — 26/12/2026
+
+### Adicionado
+- **Integração com o OpenCode** (`src/antigravity_plugin/opencode_integration.py`): valida e corrige o `~/.config/opencode/opencode.jsonc` (JSONC com comentários `//` e `/* */`, vírgulas finais, vírgulas duplicadas/sobrando/ausentes, BOM) preservando comentários, formatação, CRLF e os provedores/modelos originais, sem incluir provedores adicionais além dos criados pelo próprio usuário.
+- Inserção/atualização do provedor `antigravity-canalqb` dentro de `"provider"` apontando para o gateway local OpenAI-compatível (`http://127.0.0.1:<web_port>/v1`) com os modelos liberados na aba **Modelos no Antigravity**; backup `.bak-AAAAMMDD-HHMMSS` antes de qualquer gravação; sincronização idempotente.
+- Novas rotas `GET /api/opencode` e `POST /api/opencode/sync` (`{"repair_only": true}` só corrige a sintaxe), novos comandos CLI `sync-opencode [--repair-only]` e `opencode-status`, passo `sync-opencode` no `INSTALADOR.ps1`, sincronização automática ao iniciar o servidor e ao alterar o catálogo, e painel **OpenCode (opencode.jsonc)** na aba **Modelos no Antigravity** (ui.html e site/index.html) com os botões *Corrigir JSONC* e *Integrar / sincronizar OpenCode*.
+- Cartão do OpenCode em **Agentes de IA** passa a exibir o selo *integrado ao gateway* quando o arquivo está integrado. Testes em `tests/test_opencode_integration.py`.
+- Filtro de modelos não-chat na sincronização OpenCode: embeddings, rerankers, geração de imagem/vídeo/áudio, OCR, transcrição, TTS e guardas de segurança ficam de fora do bloco `antigravity-canalqb` (são inaceitáveis como modelo de conversa no OpenCode); apenas modelos de chat de texto são injetados (1.105 modelos em vez dos 1.530 brutos).
+- **Aba "Lista de MCPs"** (`src/antigravity_plugin/mcps_catalog.json`, `scripts/build_mcp_catalog.py`): catálogo com 10.000 itens únicos de 5 fontes, paginação de 50 por página, busca por nome/descrição, filtros de Cliente/Servidor e fonte, cards com explicação simples e link para a página original; endpoint `GET /api/mcps` com cache por data de modificação.
+- **Sistema de Relatórios** em Configurações (`src/antigravity_plugin/user_reports.py`, tabelas em `db.py`): botão "Reportar problema ou enviar sugestão" com verificação por código de 8 dígitos via e-mail (OTP de 5 minutos, uso único, hash com salt, limite de tentativas, cooldown de reenvio, limites por IP/e-mail, sem enumeração e sem registro do código), sessão HttpOnly/SameSite=Strict/Secure em HTTPS + CSRF, e envio SMTP Gmail 587 STARTTLS com assunto `[NOVO RELATÓRIO] - [ABA SELECIONADA]`. Credenciais ficam apenas no ambiente ou em `nao_enviar_para_github/smtp.env` (fora do Git).
+- **Instalador interativo** (`install/INSTALADOR.ps1`): detecta agentes instalados, mantém o Antigravity IDE obrigatório como padrão, pergunta em quais agentes detectados trabalhar e exibe a tabela "Testes feitos (validados nesta máquina)" versus "Experimental".
+- Testes automatizados de OTP, CSRF, sessão, rate limit, formato do e-mail, quebras de linha, TLS SMTP e endpoints `/api/mcps` em `tests/test_user_reports.py`.
+
 ## [1.0.0] — 19/12/2026
 
 ### Adicionado

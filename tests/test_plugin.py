@@ -712,6 +712,34 @@ class ModelSyncPreferenceTests(PluginTestBase):
             self.assertTrue(data2[1]["supportsImages"])
             self.assertFalse(data2[1]["supportsReasoning"])
 
+    def test_workbuddy_sync_resolves_gateway_url_once_per_sync(self):
+        """Regressao: a URL do gateway era resolvida por entrada (lendo o banco milhares de vezes)."""
+        from antigravity_plugin import editors, providers, proxy_manager
+        wbdir = self.tmp / "wb-config-fast"
+        wbdir.mkdir()
+        providers.add_credential("tokenrouter", "t1", "sk-TR-1111")
+        ids = []
+        for i in range(5):
+            m = providers.create_custom_model("tokenrouter", {
+                "external_model_id": "deepseek/modelo-fast-%d" % i,
+                "display_name": "Modelo Fast %d" % i,
+                "capabilities": ["text"],
+            })
+            ids.append(m["id"])
+        self.db.set_setting("antigravity_models_curated", "1", "test")
+        providers.set_antigravity_models(ids, True)
+        sync_file = {"matched_ids": set(), "display_by_id": {}}
+        with mock.patch.object(editors, "_workbuddy_dir", return_value=wbdir), \
+             mock.patch.object(proxy_manager, "sync_antigravity_models_from_file", return_value=sync_file), \
+             mock.patch.object(editors, "_gateway_chat_url", wraps=editors._gateway_chat_url) as gw:
+            res = editors.sync_workbuddy_from_antigravity()
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["managed"], 5)
+            self.assertEqual(gw.call_count, 1)
+            res2 = editors.sync_workbuddy_from_antigravity()
+            self.assertFalse(res2["changed"])
+            self.assertEqual(gw.call_count, 2)
+
     def test_kimi_sync_adds_gateway_provider_preserving_existing_config(self):
         import tomllib
         from antigravity_plugin import editors, providers, proxy_manager
@@ -776,7 +804,8 @@ class ModelSyncPreferenceTests(PluginTestBase):
              mock.patch.object(editors, "_cli_candidates", return_value=[]), \
              mock.patch.object(editors.shutil, "which", side_effect=fake_which), \
              mock.patch.object(editors, "_installed_extension_dirs", return_value=extensions), \
-             mock.patch.object(editors, "_workbuddy_detected", return_value=False):
+             mock.patch.object(editors, "_workbuddy_detected", return_value=False), \
+             mock.patch.object(editors, "_opencode_detected", return_value=False):
             apps = editors.ai_apps_state()
         self.assertGreaterEqual(len(apps), 290)
         ids = {a["id"] for a in apps}
@@ -818,6 +847,15 @@ class ModelSyncPreferenceTests(PluginTestBase):
         saved = providers.get_model(m["id"])
         self.assertEqual(saved["availability_status"], "unavailable")
         self.assertEqual(saved["test_status"], providers.STATE_UNSUPPORTED_API)
+
+    def test_media_generation_model_is_not_chat_compatible(self):
+        from antigravity_plugin import providers
+        reason = providers.chat_incompatibility_reason({
+            "external_model_id": "google/nano-banana-3/edit",
+            "capabilities": ["media", "task:image-editing"],
+        })
+        self.assertIn("midia", reason.lower())
+        self.assertEqual(providers.chat_incompatibility_reason({"external_model_id": "nvidia/llama-3.1-nemotron"}), "")
 
     def test_model_not_supported_is_permanent_and_not_auto_retested(self):
         from antigravity_plugin import db, providers, routing

@@ -1,0 +1,60 @@
+"""Testes do servidor MCP local do gateway."""
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from antigravity_plugin import mcp_bridge
+
+
+class McpBridgeTests(unittest.TestCase):
+    def test_initialize_and_tools_list(self):
+        res = mcp_bridge.handle_message({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        self.assertEqual(res["result"]["protocolVersion"], mcp_bridge.PROTOCOL_VERSION)
+        self.assertEqual(res["result"]["serverInfo"]["name"], "antigravity-canalqb")
+        res = mcp_bridge.handle_message({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+        names = [t["name"] for t in res["result"]["tools"]]
+        self.assertEqual(names, ["list_gateway_models", "ask_gateway_model", "gateway_status"])
+
+    def test_list_gateway_models_filters_and_limits(self):
+        fake = [
+            {"external_model_id": "nvidia/nemotron", "provider_name": "NVIDIA NIM", "display_name": "Nemotron"},
+            {"external_model_id": "mistralai/mistral-large", "provider_name": "OpenRouter", "display_name": "Mistral"},
+        ]
+        with mock.patch.object(mcp_bridge.providers, "list_gateway_models", return_value=fake):
+            res = mcp_bridge.handle_message({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                                             "params": {"name": "list_gateway_models", "arguments": {"filter": "nvidia"}}})
+        payload = json.loads(res["result"]["content"][0]["text"])
+        self.assertEqual(payload["total_exibidos"], 1)
+        self.assertEqual(payload["modelos"][0]["id"], "nvidia/nemotron")
+
+    def test_ask_gateway_model_rejects_too_long_prompt(self):
+        res = mcp_bridge.handle_message({"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                                         "params": {"name": "ask_gateway_model",
+                                                    "arguments": {"model": "x", "prompt": "a" * 20001}}})
+        self.assertTrue(res["result"]["isError"])
+        self.assertIn("20000", res["result"]["content"][0]["text"])
+
+    def test_ask_gateway_model_rejects_unknown_tool(self):
+        res = mcp_bridge.handle_message({"jsonrpc": "2.0", "id": 5, "method": "tools/call",
+                                         "params": {"name": "inexistente", "arguments": {}}})
+        self.assertEqual(res["error"]["code"], -32601)
+
+    def test_register_mcp_writes_claude_desktop_config(self):
+        from antigravity_plugin import claude_integration as ci
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "Claude" / "claude_desktop_config.json"
+            cfg.parent.mkdir(parents=True)
+            cfg.write_text(json.dumps({"mcpServers": {}}), encoding="utf-8")
+            with mock.patch.object(ci.os.path, "expandvars", side_effect=lambda s: s.replace("%APPDATA%", tmp).replace("%USERPROFILE%", tmp)):
+                res = ci.register_mcp(restart_app=False)
+            self.assertTrue(res["ok"])
+            data = json.loads(cfg.read_text(encoding="utf-8"))
+            self.assertIn("antigravity-canalqb", data["mcpServers"])
+            self.assertEqual(data["mcpServers"]["antigravity-canalqb"]["args"], ["-m", "antigravity_plugin.mcp_bridge"])
+
+
+if __name__ == "__main__":
+    unittest.main()

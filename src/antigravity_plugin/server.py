@@ -11,9 +11,53 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from . import anthropic_bridge, db, notifications, paths, presence, probe_support, providers, proxy_manager, routing, startup
+from . import anthropic_bridge, db, notifications, paths, presence, probe_support, providers, proxy_manager, routing, startup, user_reports
 
 UI_FILE = Path(__file__).resolve().parent / "ui.html"
+MCPS_FILE = Path(__file__).resolve().parent / "mcps_catalog.json"
+REPORT_COOKIE = "aqb_report_session"
+_MCPS_CACHE: dict[str, Any] = {"mtime": None, "data": None}
+_MCPS_LOCK = threading.Lock()
+
+
+def _load_mcps_catalog() -> dict[str, Any]:
+    """Le o catalogo de MCPs uma vez e reaproveita enquanto o arquivo nao muda."""
+    try:
+        mtime = MCPS_FILE.stat().st_mtime
+    except OSError:
+        return {"generated_at": "", "sources": [], "total": 0, "items": [], "available": False}
+    with _MCPS_LOCK:
+        if _MCPS_CACHE["mtime"] == mtime and isinstance(_MCPS_CACHE["data"], dict):
+            return _MCPS_CACHE["data"]
+        try:
+            data = json.loads(MCPS_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            return {"generated_at": "", "sources": [], "total": 0, "items": [], "available": False}
+        if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+            return {"generated_at": "", "sources": [], "total": 0, "items": [], "available": False}
+        data["available"] = True
+        _MCPS_CACHE["mtime"] = mtime
+        _MCPS_CACHE["data"] = data
+        return data
+
+
+def _report_error_status(error: str) -> int:
+    return {
+        "rate_limited": 429,
+        "cooldown": 429,
+        "email_delivery_failed": 502,
+        "unauthenticated": 401,
+        "invalid_csrf": 403,
+    }.get(error or "", 400)
+
+
+def _report_public_result(result: dict) -> dict:
+    """Filtra a resposta para nunca devolver codigo, token de sessao ou hash."""
+    out: dict[str, Any] = {"ok": bool(result.get("ok"))}
+    for key in ("message", "error", "expires_in_seconds"):
+        if result.get(key) is not None:
+            out[key] = result[key]
+    return out
 
 
 class ApiError(Exception):
@@ -42,7 +86,8 @@ class Handler(BaseHTTPRequestHandler):
             return {
                 "Access-Control-Allow-Origin": origin,
                 "Access-Control-Allow-Methods": "GET, POST, PATCH, PUT, DELETE, OPTIONS",
-                "Access-Control-Allow-Headers": "Content-Type",
+                "Access-Control-Allow-Headers": "Content-Type, X-CSRF-Token",
+                "Access-Control-Allow-Credentials": "true",
                 "Access-Control-Allow-Private-Network": "true",
                 "Access-Control-Max-Age": "600",
                 "Vary": "Origin",
@@ -56,7 +101,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
-    def _send(self, status: int, body: bytes, content_type: str) -> None:
+    def _send(self, status: int, body: bytes, content_type: str,
+              headers: dict[str, str] | None = None) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
@@ -66,12 +112,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         for k, v in self._cors_headers().items():
             self.send_header(k, v)
+        if headers:
+            for k, v in headers.items():
+                self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
 
-    def _json(self, data: Any, status: int = 200) -> None:
+    def _json(self, data: Any, status: int = 200, headers: dict[str, str] | None = None) -> None:
         raw = json.dumps(data, ensure_ascii=False, default=str).encode("utf-8")
-        self._send(status, raw, "application/json; charset=utf-8")
+        self._send(status, raw, "application/json; charset=utf-8", headers)
 
     def _read_json(self) -> dict:
         try:
@@ -93,6 +142,46 @@ class Handler(BaseHTTPRequestHandler):
     def _seg(path: str, index: int) -> str:
         parts = [urllib.parse.unquote(p) for p in path.split("/") if p]
         return parts[index] if len(parts) > index else ""
+
+    def _client_ip(self) -> str:
+        # Nao confia em X-Forwarded-For: o servidor escuta apenas em loopback.
+        try:
+            return str(self.client_address[0])
+        except Exception:
+            return "127.0.0.1"
+
+    def _session_token(self) -> str:
+        raw = self.headers.get("Cookie") or ""
+        for part in raw.split(";"):
+            if "=" not in part:
+                continue
+            k, v = part.split("=", 1)
+            if k.strip() == REPORT_COOKIE:
+                return urllib.parse.unquote(v.strip())
+        return ""
+
+    def _cookie_secure(self) -> bool:
+        proto = (self.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
+        # Em loopback HTTP local o cookie precisa funcionar sem TLS; atras de HTTPS ganha Secure.
+        return proto == "https"
+
+    def _report_cookie_header(self, token: str, max_age: int) -> dict[str, str]:
+        attrs = [
+            "%s=%s" % (REPORT_COOKIE, urllib.parse.quote(token, safe="")),
+            "Path=/api",
+            "HttpOnly",
+            "SameSite=Strict",
+            "Max-Age=%d" % max_age,
+        ]
+        if self._cookie_secure():
+            attrs.append("Secure")
+        return {"Set-Cookie": "; ".join(attrs)}
+
+    def _report_session_headers(self, session: dict, token: str) -> dict[str, str]:
+        max_age = max(0, int(user_reports.SESSION_TTL_SECONDS))
+        hdrs = self._report_cookie_header(token, max_age)
+        hdrs["X-CSRF-Token"] = session.get("csrf_token") or ""
+        return hdrs
 
     # ------------------------------------------------------------------ RELAY (multi-token failover)
     def _relay_reply(self, provider_id: str, subpath: str, method: str,
@@ -361,6 +450,78 @@ class Handler(BaseHTTPRequestHandler):
                 from . import editors
                 self._json(editors.editors_state())
                 return
+            if path == "/api/opencode":
+                from . import opencode_integration
+                self._json(opencode_integration.state())
+                return
+            if path == "/api/reports/session":
+                token = self._session_token()
+                session = user_reports.get_session(token) if token else None
+                if not session:
+                    headers = self._report_cookie_header("", 0) if token else None
+                    self._json({"authenticated": False}, headers=headers)
+                    return
+                self._json(user_reports.session_public(session))
+                return
+            if path == "/api/mcps":
+                catalog = _load_mcps_catalog()
+                items = catalog.get("items") or []
+                query = ((qs.get("q") or [""])[0] or "").strip().lower()
+                kind = ((qs.get("kind") or [""])[0] or "").strip()
+                source = ((qs.get("source") or [""])[0] or "").strip().lower()
+                try:
+                    page = max(1, int((qs.get("page") or ["1"])[0]))
+                except (TypeError, ValueError):
+                    page = 1
+                try:
+                    page_size = int((qs.get("page_size") or ["50"])[0])
+                except (TypeError, ValueError):
+                    page_size = 50
+                page_size = max(1, min(100, page_size))
+                filtered = []
+                for it in items:
+                    if not isinstance(it, dict):
+                        continue
+                    it_kind = str(it.get("kind") or "")
+                    if kind and it_kind.lower() != kind.lower():
+                        continue
+                    it_sources = [s.strip() for s in str(it.get("sources") or "").split(",") if s.strip()]
+                    if source and source not in [s.lower() for s in it_sources]:
+                        continue
+                    if query:
+                        hay = (str(it.get("name") or "") + " " + str(it.get("description") or "")).lower()
+                        if query not in hay:
+                            continue
+                    filtered.append({
+                        "name": it.get("name") or "",
+                        "url": it.get("url") or "",
+                        "kind": it_kind,
+                        "description": it.get("description") or "",
+                        "sources": it_sources,
+                    })
+                total = len(filtered)
+                total_pages = max(1, (total + page_size - 1) // page_size)
+                if page > total_pages:
+                    page = total_pages
+                start = (page - 1) * page_size
+                kinds = sorted({str(it.get("kind") or "") for it in items if isinstance(it, dict) and it.get("kind")})
+                sources = sorted({
+                    s.strip() for it in items if isinstance(it, dict)
+                    for s in str(it.get("sources") or "").split(",") if s.strip()
+                })
+                self._json({
+                    "available": bool(catalog.get("available", True)),
+                    "generated_at": catalog.get("generated_at") or "",
+                    "total": total,
+                    "catalog_total": int(catalog.get("total") or len(items)),
+                    "page": page,
+                    "page_size": page_size,
+                    "total_pages": total_pages,
+                    "kinds": kinds,
+                    "sources": sources,
+                    "items": filtered[start:start + page_size],
+                })
+                return
             if path.startswith("/api/models/") and path.count("/") == 3:
                 self._json(providers.get_model(self._seg(path, 2)))
                 return
@@ -445,15 +606,23 @@ class Handler(BaseHTTPRequestHandler):
             res = {"ok": False, "message": type(exc).__name__}
         try:
             from . import editors
-            wb = editors.sync_workbuddy_from_antigravity()
-            km = editors.sync_kimi_from_antigravity()
-            if isinstance(res, dict):
-                res["workbuddy_sync"] = wb
-                res["kimi_sync"] = km
         except Exception as exc:
             if isinstance(res, dict):
                 res["workbuddy_sync"] = {"ok": False, "message": type(exc).__name__}
                 res["kimi_sync"] = {"ok": False, "message": type(exc).__name__}
+                res["opencode_sync"] = {"ok": False, "message": type(exc).__name__}
+            return res
+        for key, fn in (
+            ("workbuddy_sync", editors.sync_workbuddy_from_antigravity),
+            ("kimi_sync", editors.sync_kimi_from_antigravity),
+            ("opencode_sync", lambda: editors.sync_opencode_from_antigravity(origin="catalog")),
+        ):
+            try:
+                val = fn()
+            except Exception as exc:
+                val = {"ok": False, "message": type(exc).__name__}
+            if isinstance(res, dict):
+                res[key] = val
         return res
 
     def _handle_write(self, method: str) -> None:
@@ -471,6 +640,63 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/v1/messages/count_tokens" and method == "POST":
                 self._json(anthropic_bridge.count_tokens(self._read_json()))
+                return
+            if path == "/api/auth/email/request" and method == "POST":
+                data = self._read_json()
+                res = user_reports.request_code(data.get("name"), data.get("email"), ip=self._client_ip())
+                if res.get("ok"):
+                    self._json(_report_public_result(res))
+                else:
+                    self._json(_report_public_result(res), _report_error_status(res.get("error") or ""))
+                return
+            if path == "/api/auth/email/resend" and method == "POST":
+                data = self._read_json()
+                res = user_reports.resend_code(data.get("email"), ip=self._client_ip())
+                if res.get("ok"):
+                    self._json(_report_public_result(res))
+                else:
+                    self._json(_report_public_result(res), _report_error_status(res.get("error") or ""))
+                return
+            if path == "/api/auth/email/verify" and method == "POST":
+                data = self._read_json()
+                res = user_reports.verify_code(data.get("email"), data.get("code"), ip=self._client_ip())
+                if not res.get("ok"):
+                    self._json(_report_public_result(res), _report_error_status(res.get("error") or ""))
+                    return
+                token = res["token"]
+                max_age = int(res.get("expires_in_seconds") or user_reports.SESSION_TTL_SECONDS)
+                session = user_reports.get_session(token) or {}
+                hdrs = self._report_cookie_header(token, max_age)
+                hdrs["X-CSRF-Token"] = res.get("csrf_token") or ""
+                body = {
+                    "ok": True,
+                    "authenticated": True,
+                    "name": res.get("name") or "",
+                    "email": res.get("email") or "",
+                    "expires_at": res.get("expires_at") or "",
+                    "csrf_token": res.get("csrf_token") or "",
+                    "session": user_reports.session_public(session) if session else None,
+                }
+                self._json(body, headers=hdrs)
+                return
+            if path == "/api/auth/logout" and method == "POST":
+                token = self._session_token()
+                user_reports.delete_session(token)
+                self._json({"ok": True, "authenticated": False}, headers=self._report_cookie_header("", 0))
+                return
+            if path == "/api/reports/submit" and method == "POST":
+                data = self._read_json()
+                token = self._session_token()
+                csrf = (self.headers.get("X-CSRF-Token") or data.get("csrf_token") or "").strip()
+                res = user_reports.submit_report(
+                    token, csrf, data.get("tab"), data.get("description"), ip=self._client_ip()
+                )
+                if res.get("ok"):
+                    self._json({"ok": True, "message": res.get("message") or user_reports.SUCCESS_REPORT_MSG})
+                    return
+                err = res.get("error") or ""
+                hdrs = self._report_cookie_header("", 0) if err == "unauthenticated" else None
+                self._json(_report_public_result(res), _report_error_status(err), headers=hdrs)
                 return
             data = self._read_json() if method in ("POST", "PATCH", "PUT") else {}
             seg = [urllib.parse.unquote(p) for p in path.split("/") if p]
@@ -662,6 +888,14 @@ class Handler(BaseHTTPRequestHandler):
                     "workbuddy_sync": wb_sync,
                 })
                 return
+            if path == "/api/opencode/sync" and method == "POST":
+                from . import opencode_integration
+                repair_only = bool(data.get("repair_only", False))
+                res = opencode_integration.sync_from_antigravity(
+                    repair_only=repair_only, origin="manual")
+                res["state"] = opencode_integration.state()
+                self._json(res)
+                return
             if path == "/api/preferences" and method == "POST":
                 pref = routing.set_preference(
                     data.get("task_type") or "general",
@@ -795,10 +1029,18 @@ def make_server(host: str = "127.0.0.1", port: int | None = None) -> ThreadingHT
         pass
     try:
         from . import editors
-        editors.sync_workbuddy_from_antigravity()
-        editors.sync_kimi_from_antigravity()
     except Exception:
-        pass
+        editors = None
+    if editors is not None:
+        for _sync in (
+            editors.sync_workbuddy_from_antigravity,
+            editors.sync_kimi_from_antigravity,
+            lambda: editors.sync_opencode_from_antigravity(origin="startup"),
+        ):
+            try:
+                _sync()
+            except Exception:
+                pass
     port = int(port or proxy_manager.get_web_port())
     httpd = ThreadingHTTPServer((host, port), Handler)
     httpd.daemon_threads = True
