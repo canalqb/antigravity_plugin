@@ -3,6 +3,11 @@
 Todas as mudanças relevantes do projeto são registradas aqui.
 Formato baseado em Keep a Changelog; versão em `VERSION` (fonte única).
 
+## [1.2.1] — 27/12/2026
+
+### Corrigido
+- **Central de notificações: abrir o detalhe de uma notificação** deixava de funcionar com `Uncaught TypeError: ico is not a function at explainNotif` porque a variável local `ico` (ícone de severidade) sombreava a função global `ico()` usada no botão **Revalidar token**. A variável local foi renomeada para `sevIcon` (e, por segurança, `ico` para `dialogIco` em `uiConfirm`), restaurando o botão com o ícone correto. `site/index.html` regenerado.
+
 ## [1.2.0] — 27/12/2026
 
 ### Adicionado

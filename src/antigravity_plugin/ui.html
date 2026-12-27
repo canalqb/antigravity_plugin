@@ -437,14 +437,14 @@ function closeDialog(val){
 function uiConfirm(opts){
   const o=typeof opts==="string"?{message:opts}:(opts||{});
   const tone=o.danger?"danger":(o.warn?"warn":"");
-  const ico=o.danger?"!":(o.warn?"!":"?");
+  const dialogIco=o.danger?"!":(o.warn?"!":"?");
   const btnCls=o.danger?"btn danger":(o.warn?"btn warn":"btn");
   return new Promise(resolve=>{
     if(_dialogResolver) closeDialog(false);
     _dialogResolver=resolve;
     document.getElementById("dialog-box").innerHTML=`
       <div class="dialog-head">
-        <span class="dialog-ico ${tone}">${ico}</span>
+        <span class="dialog-ico ${tone}">${dialogIco}</span>
         <h3 class="dialog-title">${esc(o.title||"Confirmar ação")}</h3>
       </div>
       <p class="dialog-msg">${esc(o.message||"")}</p>
@@ -1692,12 +1692,12 @@ function explainNotif(id){
   if(!n){ toast("Notificação não encontrada","err"); return; }
   const exp=buildNotifExplanation(n);
   const sev=n.severity==="error"?"danger":(n.severity==="warning"?"warn":"");
-  const ico=n.severity==="error"?"!":(n.severity==="warning"?"!":(n.severity==="success"?"✓":"i"));
+  const sevIcon=n.severity==="error"?"!":(n.severity==="warning"?"!":(n.severity==="success"?"✓":"i"));
   const evs=n.events||[];
   const eventsHtml=evs.length?`<div class="hint" style="margin-bottom:10px"><strong>Subnotificações do teste de validação:</strong><ul class="small" style="margin:4px 0 0 18px;padding:0">${evs.map(ev=>`<li>${esc(ev.message_safe||"")} <span class="small">(${fmtDate(ev.created_at)})</span></li>`).join("")}</ul></div>`:"";
   document.getElementById("dialog-box").innerHTML=`
     <div class="dialog-head">
-      <span class="dialog-ico ${sev}">${ico}</span>
+      <span class="dialog-ico ${sev}">${sevIcon}</span>
       <h3 class="dialog-title">${esc(n.title||"Detalhes da notificação")}</h3>
     </div>
     <p class="dialog-msg" style="margin-bottom:10px"><strong>Mensagem original:</strong><br>${esc(n.message_safe||"—")}</p>
@@ -2146,7 +2146,7 @@ function showOnboarding(){
   const el = document.getElementById("onboarding");
   el.innerHTML = `<div class="ob"><div class="ob-card">
     <h1>Antigravity plugin canalqb</h1>
-    <p class="small">v1.2.0 · CanalQb · <a href="https://canalqb.com.br" target="_blank" rel="noopener noreferrer">canalqb.com.br</a> · <em>Feito com Master Rules Claude v9.6</em></p>
+    <p class="small">v1.2.1 · CanalQb · <a href="https://canalqb.com.br" target="_blank" rel="noopener noreferrer">canalqb.com.br</a> · <em>Feito com Master Rules Claude v9.6</em></p>
     <div class="hint" style="margin-top:12px"><strong>Você ainda não tem o plugin instalado (ou o aplicativo não está em execução neste computador).</strong><br>
     Esta página é a interface na web. Para usar, instale o <strong>Antigravity plugin canalqb</strong> no seu Windows: ele cria o ícone na bandeja (systray), o proxy local em <span class="mono">http://127.0.0.1:50999</span> (porta editável) e conecta esta página ao seu computador. Tudo é instalado no seu usuário, sem precisar de administrador.</div>
     <h2>O que você precisa ter</h2>
@@ -2165,7 +2165,7 @@ function showOnboarding(){
         <button class="btn sm" onclick="copyText(${JSON.stringify(cmd1).replace(/"/g,'&quot;')}, this)">Copiar comandos</button>
         <div class="small">O comando baixa o <strong>INSTALADOR.ps1</strong> do GitHub e o executa. Ele prepara Node.js/Git/Python, o complemento do proxy, o ajuste do IDE, copia o plugin para <code>%LOCALAPPDATA%\\Programs\\antigravity-plugin-canalqb</code>, cria o atalho no Menu Iniciar, o ícone na systray e o início com o Windows.</div>
       </li>
-      <li><strong>Aguarde terminar.</strong> No fim aparece a mensagem <em>"Antigravity plugin canalqb v1.2.0 instalado com sucesso"</em> e o ícone <strong>Antigravity plugin canalqb</strong> surge na área de notificação (bandeja), ao lado do relógio. Se estiver oculto, clique na seta <code>^</code> e arraste o ícone para a barra.</li>
+      <li><strong>Aguarde terminar.</strong> No fim aparece a mensagem <em>"Antigravity plugin canalqb v1.2.1 instalado com sucesso"</em> e o ícone <strong>Antigravity plugin canalqb</strong> surge na área de notificação (bandeja), ao lado do relógio. Se estiver oculto, clique na seta <code>^</code> e arraste o ícone para a barra.</li>
       <li><strong>Se o plugin já está instalado mas o ícone da systray não está carregado:</strong> abra o Menu Iniciar e clique em <strong>Antigravity plugin canalqb</strong>, ou volte para esta página e clique em <em>Carregar ícone na systray</em> (aparece quando o plugin local já está respondendo). Se o plugin ainda não responde, instale/configurar pelo link <strong>Baixar INSTALADOR.ps1</strong> acima e repita os passos.</li>
       <li><strong>Use o ícone:</strong> clique com o botão <strong>esquerdo</strong> para abrir a interface; clique com o botão <strong>direito</strong> para o menu (Configurações, Alterar porta de acesso — padrão <strong>50999</strong>, Serviço, Atualizar catálogos, Notificações, Sair etc.).</li>
       <li><strong>Cadastre os tokens:</strong> na aba <em>Fornecedores</em>, clique em <em>Adicionar token</em> em cada fornecedor (o link <em>Obter token</em> leva direto à página da chave). O token alimenta automaticamente todos os modelos do fornecedor.</li>

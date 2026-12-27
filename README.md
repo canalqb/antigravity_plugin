@@ -2,7 +2,7 @@
 
 **Gerenciador de provedores, modelos, tokens e systray para o Antigravity IDE — CanalQb.**
 
-> Versão **1.2.0** (fonte única: [`VERSION`](VERSION)) · Windows 10/11 · Publicado por **CanalQb** · https://canalqb.com.br
+> Versão **1.2.1** (fonte única: [`VERSION`](VERSION)) · Windows 10/11 · Publicado por **CanalQb** · https://canalqb.com.br
 >
 > *Feito com Master Rules Claude v9.6*
 
@@ -33,6 +33,10 @@ Antigravity IDE  ──►  http://127.0.0.1:50999 (proxy local)
 ---
 
 ## Notas de atualização
+
+### Versão 1.2.1 — 27/12/2026
+
+- **Correção da Central de notificações**: abrir o detalhe de uma notificação voltou a funcionar (`TypeError: ico is not a function` em `explainNotif`), com o botão **Revalidar token** exibindo o ícone correto; o mesmo ajuste preventivo foi aplicado ao diálogo de confirmação.
 
 ### Versão 1.2.0 — 27/12/2026
 
@@ -158,7 +162,7 @@ python -m antigravity_plugin ensure-server --open
 
 O ícone **Antigravity plugin canalqb** usa `assets/tray.ico` (16, 20, 24, 32, 48, 64 e 256 px). O tooltip mostra produto, versão, porta e estado. Clique **esquerdo** abre a interface; clique **direito** abre o menu:
 
-1. `Antigravity plugin canalqb v1.2.0` (cabeçalho)
+1. `Antigravity plugin canalqb v1.2.1` (cabeçalho)
 2. `Estado: Em execução na porta 50999` (atualizado ao vivo)
 3. `Abrir Provedores e Modelos`
 4. `Configurações…` / `Alterar porta de acesso…` (diálogo com validação e reversão)
