@@ -3,7 +3,7 @@
 Todas as mudanças relevantes do projeto são registradas aqui.
 Formato baseado em Keep a Changelog; versão em `VERSION` (fonte única).
 
-## [Não lançado] — 26/12/2026
+## [1.1.0] — 27/12/2026
 
 ### Adicionado
 - **Integração com o OpenCode** (`src/antigravity_plugin/opencode_integration.py`): valida e corrige o `~/.config/opencode/opencode.jsonc` (JSONC com comentários `//` e `/* */`, vírgulas finais, vírgulas duplicadas/sobrando/ausentes, BOM) preservando comentários, formatação, CRLF e os provedores/modelos originais, sem incluir provedores adicionais além dos criados pelo próprio usuário.
@@ -15,6 +15,17 @@ Formato baseado em Keep a Changelog; versão em `VERSION` (fonte única).
 - **Sistema de Relatórios** em Configurações (`src/antigravity_plugin/user_reports.py`, tabelas em `db.py`): botão "Reportar problema ou enviar sugestão" com verificação por código de 8 dígitos via e-mail (OTP de 5 minutos, uso único, hash com salt, limite de tentativas, cooldown de reenvio, limites por IP/e-mail, sem enumeração e sem registro do código), sessão HttpOnly/SameSite=Strict/Secure em HTTPS + CSRF, e envio SMTP Gmail 587 STARTTLS com assunto `[NOVO RELATÓRIO] - [ABA SELECIONADA]`. Credenciais ficam apenas no ambiente ou em `nao_enviar_para_github/smtp.env` (fora do Git).
 - **Instalador interativo** (`install/INSTALADOR.ps1`): detecta agentes instalados, mantém o Antigravity IDE obrigatório como padrão, pergunta em quais agentes detectados trabalhar e exibe a tabela "Testes feitos (validados nesta máquina)" versus "Experimental".
 - Testes automatizados de OTP, CSRF, sessão, rate limit, formato do e-mail, quebras de linha, TLS SMTP e endpoints `/api/mcps` em `tests/test_user_reports.py`.
+- **Verificação periódica automática de fornecedores** (`auto_sync.py`, rota `GET /api/auto-sync`, comando CLI `auto-sync`): intervalo padrão de 360 minutos (mínimo 15) e remoção reversível de modelos indisponíveis.
+- **Configuração SMTP local protegida** (`smtp` no CLI): usuário e senha de aplicativo cifrados com DPAPI, com suporte a `EMAIL_USER`/`EMAIL_PASSWORD` e `nao_enviar_para_github/smtp.env` (fora do Git).
+- **OpenCode com variantes de reasoning**: modelos com reasoning recebem a variante `--thinking-disabled` (`reasoning=false`), ordenação alfabética idempotente de provedores e modelos, comentários preservados no `opencode.jsonc` e filtro de modelos não-chat.
+- **Guia de portabilidade Linux** (`docs/PORTABILIDADE_LINUX.md`).
+
+### Corrigido
+- **Instalador** (`install/INSTALADOR.ps1` e `install/install_helpers.ps1`): encerra processos do plugin antes de copiar os arquivos e sincroniza os diretórios sem criar `src\src\antigravity_plugin` aninhado.
+- Diagnóstico do proxy no systray e recuperação automática quando o gateway local está indisponível.
+
+### Documentação
+- `PENDENCIAS.md` atualizado com critérios de validação e status dos itens.
 
 ## [1.0.0] — 19/12/2026
 

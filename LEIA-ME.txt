@@ -1,7 +1,7 @@
 ========================================================================
  Antigravity plugin canalqb
  Gerenciador de provedores, modelos, tokens e systray para o Antigravity IDE
- Versao 1.0.0 - CanalQb - https://canalqb.com.br
+ Versao 1.1.0 - CanalQb - https://canalqb.com.br
  Feito com Master Rules Claude v9.6
 ========================================================================
 
@@ -90,7 +90,7 @@ Requisito: feche o Antigravity IDE antes de instalar.
   * Sair.
 - Fechar a janela da interface nao encerra o plugin: ele continua na
   systray. Para encerrar, use "Sair" no menu.
-- O tooltip mostra "Antigravity plugin canalqb v1.0.0 - porta 50999 - estado".
+- O tooltip mostra "Antigravity plugin canalqb v1.1.0 - porta 50999 - estado".
 
 5. ALTERAR A PORTA DE ACESSO (PADRAO 50999)
 -------------------------------------------

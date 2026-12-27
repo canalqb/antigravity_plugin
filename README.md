@@ -2,7 +2,7 @@
 
 **Gerenciador de provedores, modelos, tokens e systray para o Antigravity IDE — CanalQb.**
 
-> Versão **1.0.0** (fonte única: [`VERSION`](VERSION)) · Windows 10/11 · Publicado por **CanalQb** · https://canalqb.com.br
+> Versão **1.1.0** (fonte única: [`VERSION`](VERSION)) · Windows 10/11 · Publicado por **CanalQb** · https://canalqb.com.br
 >
 > *Feito com Master Rules Claude v9.6*
 
@@ -29,6 +29,21 @@ Antigravity IDE  ──►  http://127.0.0.1:50999 (proxy local)
            ├─ gera custom_models.json (chaves local-gcm) para o complemento
            └─ NVIDIA NIM · TokenRouter · OpenRouter · Hugging Face · Ollama · Custom
 ```
+
+---
+
+## Notas de atualização
+
+### Versão 1.1.0 — 27/12/2026
+
+- **Lista de MCPs** (`GET /api/mcps`): catálogo com 10.000 itens de 5 fontes, busca por nome/descrição, filtros de Cliente/Servidor e fonte, paginação de 50 itens e cards com explicação simples e link.
+- **Sistema de Relatórios** em Configurações: OTP de 8 dígitos por e-mail, sessão segura com CSRF, envio SMTP Gmail 587 STARTTLS e configuração SMTP local protegida por DPAPI (comando `smtp`).
+- **Integração com OpenCode**: correção preservando comentários do `opencode.jsonc`, provedor `antigravity-canalqb` apontando para `http://127.0.0.1:50998/v1`, filtro de modelos não-chat, ordenação alfabética idempotente e variantes `--thinking-disabled` para modelos com reasoning.
+- **Instalador mais seguro**: pergunta quais agentes detectados usar, encerra processos do plugin antes de copiar e evita a pasta aninhada `src\src\antigravity_plugin`.
+- **Verificação periódica automática** de fornecedores (`auto-sync`, padrão de 360 minutos), com remoção reversível de modelos indisponíveis.
+- **Documentação**: guia de portabilidade Linux em [`docs/PORTABILIDADE_LINUX.md`](docs/PORTABILIDADE_LINUX.md) e critérios de validação em [`PENDENCIAS.md`](PENDENCIAS.md).
+
+O histórico completo fica em [`CHANGELOG.md`](CHANGELOG.md). A cada nova versão, o número em [`VERSION`](VERSION) é atualizado e as notas são publicadas aqui, no changelog e em [GitHub Releases](https://github.com/canalqb/antigravity_plugin/releases) com o título `Antigravity plugin canalqb vX.Y.Z`.
 
 ---
 
@@ -137,7 +152,7 @@ python -m antigravity_plugin ensure-server --open
 
 O ícone **Antigravity plugin canalqb** usa `assets/tray.ico` (16, 20, 24, 32, 48, 64 e 256 px). O tooltip mostra produto, versão, porta e estado. Clique **esquerdo** abre a interface; clique **direito** abre o menu:
 
-1. `Antigravity plugin canalqb v1.0.0` (cabeçalho)
+1. `Antigravity plugin canalqb v1.1.0` (cabeçalho)
 2. `Estado: Em execução na porta 50999` (atualizado ao vivo)
 3. `Abrir Provedores e Modelos`
 4. `Configurações…` / `Alterar porta de acesso…` (diálogo com validação e reversão)
@@ -149,7 +164,7 @@ O ícone **Antigravity plugin canalqb** usa `assets/tray.ico` (16, 20, 24, 32, 4
 10. `Sobre / Versão`
 11. `Sair`
 
-A interface local fica em **http://127.0.0.1:50998/** (somente localhost) com as abas **Visão geral**, **Fornecedores**, **Modelos**, **Meu modelo preferido**, **Notificações** e **Configurações**.
+A interface local fica em **http://127.0.0.1:50998/** (somente localhost) com as abas **Visão geral**, **Fornecedores**, **Modelos**, **Modelos no Antigravity**, **Agentes de IA**, **Lista de MCPs**, **Notificações** e **Configurações**.
 
 > **Porta de acesso:** padrão **50999**, editável em Configurações ou no menu da systray. Aceita inteiros de 1024 a 65535, exceto 11434 (Ollama) e 50998 (interface). A porta é testada antes de salvar; se a abertura falhar, o plugin reverte para a anterior. Precedência: linha de comando > variável de ambiente > configuração salva > 50999.
 
