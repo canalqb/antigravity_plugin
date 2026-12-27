@@ -1,0 +1,178 @@
+"""Testes de regressao do instalador.
+
+Cobrem a falha real da etapa 5/6: um processo do plugin com cwd em
+<InstallDir>\\src impede a remocao da pasta no Windows; o instalador antigo
+silenciava o erro do Remove-Item e o Copy-Item seguinte aninhava o codigo em
+<InstallDir>\\src\\src, quebrando o passo 6 (No module named antigravity_plugin).
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+HELPERS = ROOT / "install" / "install_helpers.ps1"
+INSTALLER = ROOT / "install" / "INSTALADOR.ps1"
+POWERSHELL = "powershell.exe"
+
+
+def _ps_quote(value: str) -> str:
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def _run_ps(script: str, timeout: int = 90) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        encoding="utf-8",
+        errors="replace",
+    )
+
+
+class InstallerRegressionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="apc-installer-"))
+        self.proc = None
+        self.repo = self.tmp / "repo"
+        self.install = self.tmp / "installed"
+        self.fake = self.tmp / "fake"
+        self._make_fake_package()
+
+    def tearDown(self):
+        if self.proc is not None and self.proc.poll() is None:
+            try:
+                self.proc.kill()
+                self.proc.wait(timeout=5)
+            except Exception:
+                pass
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _make_fake_package(self):
+        pkg = self.fake / "antigravity_plugin"
+        pkg.mkdir(parents=True)
+        (pkg / "__init__.py").write_text("", encoding="utf-8")
+        (pkg / "__main__.py").write_text(
+            "import time\ntime.sleep(120)\n", encoding="utf-8"
+        )
+
+    def _make_repo(self):
+        (self.repo / "src" / "antigravity_plugin").mkdir(parents=True)
+        (self.repo / "src" / "antigravity_plugin" / "__main__.py").write_text("NEW\n", encoding="utf-8")
+        (self.repo / "tray").mkdir(parents=True)
+        (self.repo / "tray" / "antigravity_tray.ps1").write_text("# tray\n", encoding="utf-8")
+        (self.repo / "assets").mkdir(parents=True)
+        (self.repo / "assets" / "tray.ico").write_bytes(b"ico")
+        (self.repo / "install").mkdir(parents=True)
+        (self.repo / "install" / "INSTALADOR.ps1").write_text("# inst\n", encoding="utf-8")
+        (self.repo / "VERSION").write_text("9.9.9\n", encoding="utf-8")
+
+    def _make_old_install(self):
+        old_pkg = self.install / "src" / "antigravity_plugin"
+        old_pkg.mkdir(parents=True)
+        (old_pkg / "__main__.py").write_text("OLD\n", encoding="utf-8")
+        (old_pkg / "stale_module.py").write_text("stale = True\n", encoding="utf-8")
+
+    def _spawn_server_with_locked_cwd(self) -> int:
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(self.fake)
+        self.proc = subprocess.Popen(
+            [sys.executable, "-m", "antigravity_plugin", "serve", "--port", "59999"],
+            cwd=str(self.install / "src"),
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            if self.proc.poll() is not None:
+                self.fail("processo auxiliar encerrou antes do teste")
+            # confirma pelo WMI que o comando e visivel como servidor do plugin
+            check = _run_ps(
+                "(Get-CimInstance Win32_Process -Filter 'ProcessId=%d').CommandLine" % self.proc.pid
+            )
+            if "antigravity_plugin" in (check.stdout or ""):
+                return self.proc.pid
+            time.sleep(0.2)
+        self.fail("nao foi possivel confirmar o processo auxiliar")
+
+    def test_helpers_file_exists_and_installer_uses_it(self):
+        self.assertTrue(HELPERS.is_file(), "install/install_helpers.ps1 ausente")
+        text = INSTALLER.read_text(encoding="utf-8", errors="replace")
+        self.assertIn("install_helpers.ps1", text)
+        self.assertIn("Stop-PluginProcesses", text)
+        self.assertIn("Sync-PluginDirectories", text)
+        self.assertNotIn("Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue", text)
+        self.assertGreaterEqual(text.count("src\\antigravity_plugin\\__main__.py"), 2)
+
+    def test_powershell_scripts_parse(self):
+        script = (
+            "$errors = $null; "
+            "[void][System.Management.Automation.Language.Parser]::ParseFile(%s, [ref]$null, [ref]$errors); "
+            "if ($errors -and $errors.Count -gt 0) { $errors | ForEach-Object { Write-Output $_.Message }; exit 1 }"
+        )
+        for path in (INSTALLER, HELPERS):
+            cp = _run_ps(script % _ps_quote(str(path)))
+            self.assertEqual(cp.returncode, 0, "erro de sintaxe em %s: %s%s" % (path.name, cp.stdout, cp.stderr))
+
+    def test_sync_fails_cleanly_when_src_is_locked_by_running_process(self):
+        self.assertTrue(HELPERS.is_file(), "install/install_helpers.ps1 ausente")
+        self._make_repo()
+        self._make_old_install()
+        pid = self._spawn_server_with_locked_cwd()
+        ps = "\n".join([
+            ". " + _ps_quote(str(HELPERS)),
+            "$baseline = @(Get-PluginProcessIds)",
+            "try {",
+            "  Sync-PluginDirectories -RepoRoot %s -InstallDir %s" % (_ps_quote(self.repo), _ps_quote(self.install)),
+            "  Write-Output 'SYNC_UNEXPECTED_OK'",
+            "  exit 0",
+            "} catch {",
+            "  Write-Output ('SYNC_ERROR: ' + $_.Exception.Message)",
+            "  exit 7",
+            "}",
+        ])
+        cp = _run_ps(ps)
+        self.assertEqual(cp.returncode, 7, "copia deveria falhar com src bloqueado: %s%s" % (cp.stdout, cp.stderr))
+        self.assertFalse((self.install / "src" / "src").exists(), "nao deve aninhar src\\src")
+        self.assertEqual(self.proc.poll(), None, "processo auxiliar deveria continuar vivo")
+        self.assertNotIn(str(pid), "")
+
+    def test_stop_and_sync_replaces_src_without_nesting(self):
+        self.assertTrue(HELPERS.is_file(), "install/install_helpers.ps1 ausente")
+        self._make_repo()
+        self._make_old_install()
+        pid = self._spawn_server_with_locked_cwd()
+        ps = "\n".join([
+            ". " + _ps_quote(str(HELPERS)),
+            "$baseline = @(Get-PluginProcessIds | Where-Object { [int]$_ -ne %d })" % pid,
+            "$remaining = @(Stop-PluginProcesses -ExcludeProcessIds $baseline)",
+            "if (Get-Process -Id %d -ErrorAction SilentlyContinue) { Write-Output 'DUMMY_STILL_ALIVE'; exit 3 }" % pid,
+            "Sync-PluginDirectories -RepoRoot %s -InstallDir %s" % (_ps_quote(self.repo), _ps_quote(self.install)),
+            "Write-Output 'SYNC_OK'",
+        ])
+        cp = _run_ps(ps)
+        self.assertEqual(cp.returncode, 0, "sync falhou: %s%s" % (cp.stdout, cp.stderr))
+        self.assertIn("SYNC_OK", cp.stdout)
+        try:
+            self.proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.fail("processo com cwd em src nao foi encerrado")
+        self.assertFalse((self.install / "src" / "src").exists(), "src\\src nao deve existir")
+        main = self.install / "src" / "antigravity_plugin" / "__main__.py"
+        self.assertTrue(main.is_file(), "modulo do plugin ausente apos sync")
+        self.assertEqual(main.read_text(encoding="utf-8").strip(), "NEW")
+        self.assertFalse((self.install / "src" / "antigravity_plugin" / "stale_module.py").exists())
+        self.assertTrue((self.install / "tray" / "antigravity_tray.ps1").is_file())
+        self.assertTrue((self.install / "assets" / "tray.ico").is_file())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

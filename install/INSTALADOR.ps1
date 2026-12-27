@@ -111,6 +111,13 @@ if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot 'src\antigravity_plugin\__
         exit 1
     }
 }
+$helpersFile = Join-Path $PSScriptRoot 'install_helpers.ps1'
+if (-not (Test-Path -LiteralPath $helpersFile)) {
+    Write-Host '[ERRO] install_helpers.ps1 nao encontrado ao lado do instalador. Baixe o repositorio completo e tente novamente.' -ForegroundColor Red
+    exit 1
+}
+. $helpersFile
+
 $LogsDir = Join-Path $DataDir 'logs'
 if (-not (Test-Path -LiteralPath $LogsDir)) { New-Item -ItemType Directory -Path $LogsDir -Force | Out-Null }
 $InstallLog = Join-Path $LogsDir 'install.log'
@@ -336,6 +343,7 @@ function Show-SupportMatrix {
 if ($Uninstall) {
     Write-Step "Desinstalando $ProductName v$Version"
     Stop-TrayProcesses
+    try { [void](Stop-PluginProcesses) } catch { Write-Aviso ("Nao foi possivel encerrar todo o plugin: " + $_.Exception.Message) }
     $python = Get-PythonExe
     $node = (Get-Command node -ErrorAction SilentlyContinue | Select-Object -First 1)
     $nodeExe = ''
@@ -475,6 +483,11 @@ Write-Ok "Complemento pronto em $AddonPath"
 # --- 3. Parar instancias existentes ----------------------------------------
 Write-Step '3/10 Parando instancias existentes'
 Stop-TrayProcesses
+try {
+    [void](Stop-PluginProcesses)
+} catch {
+    Fail ("Nao foi possivel encerrar o servidor do plugin antes de copiar os arquivos: " + $_.Exception.Message)
+}
 # encerra proxy antigo (qualquer porta) de forma limpa
 Stop-AddonService -NodeExe $nodeExe -AddonDir $AddonPath
 # remove VBS antigo de startup que fixava a porta 50999 (substituido pelo systray do plugin)
@@ -504,24 +517,14 @@ if ($ideResources) {
 
 # --- 5. Copiar arquivos do plugin -------------------------------------------
 Write-Step '5/10 Copiando o plugin para a pasta de instalacao'
-if (-not (Test-Path -LiteralPath $InstallDir)) { New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null }
-$dirs = @(
-    (Join-Path $RepoRoot 'src'),
-    (Join-Path $RepoRoot 'tray'),
-    (Join-Path $RepoRoot 'assets'),
-    (Join-Path $RepoRoot 'install')
-)
-foreach ($d in $dirs) {
-    if (-not (Test-Path -LiteralPath $d)) { continue }
-    $dest = Join-Path $InstallDir (Split-Path -Leaf $d)
-    if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force -ErrorAction SilentlyContinue }
-    Copy-Item -LiteralPath $d -Destination $dest -Recurse -Force -Exclude '__pycache__'
+try {
+    Sync-PluginDirectories -RepoRoot $RepoRoot -InstallDir $InstallDir
+} catch {
+    Fail ("Falha ao copiar o plugin para $InstallDir : " + $_.Exception.Message)
 }
-# remove __pycache__ copiado
-Get-ChildItem -Path $InstallDir -Recurse -Directory -Filter '__pycache__' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-foreach ($f in @('VERSION', 'README.md', 'LEIA-ME.txt', 'CHANGELOG.md', 'LICENSE')) {
-    $src = Join-Path $RepoRoot $f
-    if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $InstallDir $f) -Force }
+$installedMain = Join-Path $InstallDir 'src\antigravity_plugin\__main__.py'
+if (-not (Test-Path -LiteralPath $installedMain)) {
+    Fail "Instalacao incompleta: arquivo ausente em $installedMain"
 }
 Write-Ok "Arquivos copiados para $InstallDir"
 if ($AddonPath.StartsWith($InstallDir, [System.StringComparison]::OrdinalIgnoreCase)) {
