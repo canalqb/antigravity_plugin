@@ -7,13 +7,13 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 
 | Situação | Quantidade |
 |---|---:|
-| Concluídos | 40 |
+| Concluídos | 41 |
 | Pendentes | 2 (ambas aguardam ação do usuário) |
-| **Total** | **42** |
+| **Total** | **43** |
 
 ---
 
-## Concluídos (40)
+## Concluídos (41)
 
 | # | Item | Evidência |
 |---|---|---|
@@ -57,6 +57,7 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 | 38 | **Aba skill / Habilidades e guarda de onboarding para acesso remoto** | `src/antigravity_plugin/ui.html`: aba `skill` com `SKILL_ITEMS`/`renderSkill`/`loadSkill`, cards na Visão geral e `hasApiPort` no init remoto; `site/index.html` regenerado; commit `febbe84` |
 | 39 | **`?api_port` preservado antes do init** | `resolveApiBase()` marca `API_PORT_FROM_URL`; init remoto usa a porta informada antes de `cleanLocationBar()`; `site/index.html` regenerado; commit `86d2876` |
 | 40 | **Onboarding remoto não inicia conexão automática sem porta/base explícita** | `showOnboarding(autoRetry)` com timer de 5 s apenas quando `API_PORT_FROM_URL` ou `localStorage.apc_api_base` está presente; sem porta, a tela de instalação permanece e a conexão ocorre só por **Já instalei — conectar agora**; `initApp()` extraído para teste; `tests/test_plugin.py` `OnboardingGuardTests` (3 cenários) e suíte completa com 204 testes OK (3 skipped); `site/index.html` regenerado (publicação no Cloudflare Pages pendente de token no ambiente) |
+| 41 | **Configurações: MCPs localizados/cadastrados com aparência de diretório de plugins (sem CSS externo)** | `src/antigravity_plugin/ui.html`: seção `#st-mcps-shell`/`#st-mcps-body` via `renderSettingsMcpsShell`, `loadSettingsMcps`, `renderSettingsMcps`, `setSettingsMcpsKind`, `onSettingsMcpsQuery`, `settingsMcpInitials`, `settingsMcpVendor`; cards em `.agents-grid` com `.agent-card`/`.agent-body`/`.agent-logo-fallback`/`.agent-desc`/`.agent-vendor`, nome, explicação, tipo, "Por <fonte>", link `target="_blank" rel="noopener noreferrer"` e bloqueio de URL não `http(s)`; busca com debounce de 350 ms, filtros Todos/Clientes/Servidores, contagem 10.000 em pt-BR, estados de erro/catálogo ausente/vazio e atalho para a aba MCPs; `SettingsMcpsDirectoryTests` (7 OK) em `tests/test_plugin.py`; `site/index.html` regenerado |
 
 ---
 

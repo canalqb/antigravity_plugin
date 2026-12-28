@@ -1997,7 +1997,7 @@ class SettingsMcpsDirectoryTests(PluginTestBase):
             "if(!els['st-mcps-body'].innerHTML.includes('Catalogo de MCPs nao encontrado')) throw new Error('catalogo ausente nao informado');"
             "settingsMcpsState.data={available:true,total:0,catalog_total:10000,items:[]};"
             "renderSettingsMcps();"
-            "if(!els['st-mcps-body'].innerHTML.includes('Nenhum MCP encontrado')) throw new Error('estado vazio ausente');",
+            "if(!els['st-mcps-body'].innerHTML.includes('Nenhum MCP encontrado')) throw new Error('estado vazio ausente');"
         )
         self._run_node(self._node_wrap(body, ["renderSettingsMcps"], prelude=prelude))
 
@@ -2026,11 +2026,40 @@ class SettingsMcpsDirectoryTests(PluginTestBase):
             "if(settingsMcpsState.q!=='notion') throw new Error('busca nao atualizada');"
             "if(timers.length!==1 || timers[0].ms!==350) throw new Error('debounce da busca ausente');"
             "timers[0].fn(); await Promise.resolve(); await Promise.resolve();"
-            "if(!calls[2].includes('q=notion')) throw new Error('busca nao consultada: '+calls[2]);",
+            "if(!calls[2].includes('q=notion')) throw new Error('busca nao consultada: '+calls[2]);"
         )
         self._run_node(self._node_wrap(
             body,
             ["loadSettingsMcps", "setSettingsMcpsKind", "onSettingsMcpsQuery"],
+            prelude=prelude,
+        ))
+
+    def test_settings_mcp_kind_filter_updates_buttons_without_recreating_shell(self):
+        prelude = (
+            "const settingsMcpsState={q:'',kind:'',timer:null,pageSize:24,error:'',data:null};"
+            "const calls=[]; const toggled=[]; const attrs=[];"
+            "async function api(method,url){calls.push(url); return {available:true,total:0,catalog_total:10000,items:[]};}"
+            "function renderSettingsMcps(){}"
+            "const buttons=['','Cliente','Servidor'].map(k=>({"
+            "getAttribute:()=>k,"
+            "classList:{toggle:(cls,on)=>{toggled.push([k,cls,on]);}},"
+            "setAttribute:(n,v)=>{attrs.push([k,n,v]);}"
+            "}));"
+            "const document={"
+            "getElementById:()=>({set outerHTML(v){throw new Error('shell recriado ao filtrar');},innerHTML:''}),"
+            "querySelectorAll:(sel)=>sel==='#st-mcps-shell [data-mcp-kind]'?buttons:[]"
+            "};"
+        )
+        body = (
+            "setSettingsMcpsKind('Servidor'); await Promise.resolve(); await Promise.resolve();"
+            "if(!calls[0].includes('kind=Servidor')) throw new Error('filtro nao aplicado');"
+            "if(!attrs.some(a=>a[0]==='Servidor' && a[1]==='aria-pressed' && a[2]==='true')) throw new Error('botao ativo sem aria-pressed');"
+            "if(!toggled.some(t=>t[0]==='Servidor' && t[1]==='sec' && t[2]===false)) throw new Error('botao ativo sem destaque');"
+            "if(!toggled.some(t=>t[0]==='' && t[1]==='sec' && t[2]===true)) throw new Error('botao inativo sem estilo secundario');"
+        )
+        self._run_node(self._node_wrap(
+            body,
+            ["loadSettingsMcps", "setSettingsMcpsKind"],
             prelude=prelude,
         ))
 

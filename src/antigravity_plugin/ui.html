@@ -2096,6 +2096,122 @@ async function submitReport(){
 }
 
 // ---------------- SETTINGS
+// Diretorio de MCPs localizados/cadastrados na aba Configuracoes (padrao visual dos cards do projeto).
+const settingsMcpsState = { q:"", kind:"", data:null, error:"", timer:null, pageSize:24 };
+function settingsMcpInitials(name){
+  const parts=String(name||"").trim().split(/[\s\-_.\/]+/).filter(Boolean);
+  if(!parts.length) return "M";
+  const a=(parts[0][0]||"").toUpperCase();
+  const b=parts[1] ? (parts[1][0]||"").toUpperCase() : "";
+  return (a+b) || "M";
+}
+function settingsMcpVendor(it){
+  const raw=(it && it.sources) || "";
+  const list=Array.isArray(raw) ? raw : String(raw).split(",");
+  const first=list.map(x=>String(x||"").trim()).filter(Boolean)[0];
+  return first ? "Por "+first : "Por catálogo local";
+}
+function renderSettingsMcpsShell(){
+  const s=settingsMcpsState;
+  const kindBtn=(label,kind)=>{const on=s.kind===kind;return `<button type="button" class="btn sm ${on?"":"sec"}" data-mcp-kind="${kind}" aria-pressed="${on?"true":"false"}" onclick="setSettingsMcpsKind('${kind}')">${label}</button>`;};
+  return `<h2 class="sec">MCPs localizados e cadastrados</h2>
+    <div class="card" id="st-mcps-shell">
+      <div class="row between" style="gap:8px;align-items:flex-start">
+        <div>
+          <h3 style="margin:0">Plugins</h3>
+          <div class="small">MCPs encontrados no catálogo do plugin, com nome, explicação simples, tipo, fornecedor e link para a página original.</div>
+        </div>
+        <button type="button" class="btn sm sec" data-tip="Abrir a aba com o catálogo completo de MCPs" onclick="showTab('mcps')">Ver catálogo completo</button>
+      </div>
+      <div class="toolbar" style="margin-top:10px;margin-bottom:0">
+        <input class="searchbox" id="st-mcps-q" type="search" placeholder="Procurar MCP" aria-label="Procurar MCP" value="${esc(s.q||"")}" oninput="onSettingsMcpsQuery(this.value)">
+        <span class="row" style="gap:6px">
+          ${kindBtn("Todos","")}
+          ${kindBtn("Clientes","Cliente")}
+          ${kindBtn("Servidores","Servidor")}
+        </span>
+      </div>
+    </div>
+    <div id="st-mcps-body"><div class="small">Carregando catálogo de MCPs…</div></div>`;
+}
+function renderSettingsMcps(){
+  const el=document.getElementById("st-mcps-body");
+  if(!el) return;
+  const s=settingsMcpsState||{};
+  const d=s.data;
+  if(!d){
+    el.innerHTML=`<div class="card" style="margin-top:10px"><div class="small">${esc(s.error||"Carregando catálogo de MCPs…")}</div></div>`;
+    return;
+  }
+  if(d.available===false){
+    el.innerHTML=`<div class="card" style="margin-top:10px"><div class="small">Catalogo de MCPs nao encontrado no plugin instalado.</div></div>`;
+    return;
+  }
+  const items=Array.isArray(d.items)?d.items:[];
+  if(!items.length){
+    el.innerHTML=`<div class="card" style="margin-top:10px"><div class="small">Nenhum MCP encontrado para os filtros escolhidos.</div></div>`;
+    return;
+  }
+  const totalTxt=Number(d.catalog_total||d.total||0).toLocaleString("pt-BR");
+  const cards=items.map(it=>{
+    const name=String(it.name||"MCP sem nome");
+    const kind=String(it.kind||"MCP");
+    const kindCls=kind==="Cliente"?"v":(kind==="Servidor"?"b":"");
+    const rawUrl=String(it.url||"");
+    const safe=/^https?:\/\//i.test(rawUrl)?rawUrl:"";
+    const desc=String(it.description||"Sem descrição disponível.");
+    const vendor=settingsMcpVendor(it);
+    const initials=settingsMcpInitials(name);
+    const title=safe?`<a href="${esc(safe)}" target="_blank" rel="noopener noreferrer">${esc(name)}</a>`:esc(name);
+    return `<div class="card" style="display:flex;gap:10px;align-items:flex-start;height:auto;min-height:0">
+      <div class="agent-logo-box" style="width:40px;height:40px;border-radius:9px" aria-hidden="true"><span class="agent-logo-fallback" style="display:flex;width:28px;height:28px;font-size:12px">${esc(initials)}</span></div>
+      <div class="agent-body">
+        <div class="agent-title"><strong style="font-size:13px">${title}</strong></div>
+        <div class="small agent-desc">${esc(desc)}</div>
+        <div class="row between" style="gap:6px;margin-top:4px;align-items:center">
+          <span class="small agent-vendor"><span class="tag ${kindCls}">${esc(kind)}</span> ${esc(vendor)}</span>
+          ${safe?`<a class="small" href="${esc(safe)}" target="_blank" rel="noopener noreferrer" data-tip="Abrir página original do MCP">Abrir</a>`:""}
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+  el.innerHTML=`<div class="row between" style="margin-top:10px;align-items:center">
+      <span class="small"><strong>${esc(totalTxt)}</strong> MCP(s) no catálogo · ${Number(d.total||0).toLocaleString("pt-BR")} resultado(s) para o filtro atual</span>
+    </div>
+    <div class="agents-grid" style="margin-top:8px">${cards}</div>`;
+}
+async function loadSettingsMcps(){
+  const s=settingsMcpsState;
+  const params=new URLSearchParams();
+  params.set("page","1");
+  params.set("page_size", String(s.pageSize||24));
+  if(s.q) params.set("q", s.q);
+  if(s.kind) params.set("kind", s.kind);
+  try{
+    s.data=await api("GET","/api/mcps?"+params.toString());
+    s.error="";
+  }catch(e){
+    s.error=(e && e.message) || "Falha ao carregar o catálogo de MCPs.";
+    s.data=null;
+  }
+  renderSettingsMcps();
+}
+function setSettingsMcpsKind(kind){
+  settingsMcpsState.kind = kind || "";
+  if(typeof document!=="undefined" && document.querySelectorAll){
+    document.querySelectorAll("#st-mcps-shell [data-mcp-kind]").forEach(b=>{
+      const active = (b.getAttribute("data-mcp-kind")||"") === settingsMcpsState.kind;
+      b.classList.toggle("sec", !active);
+      b.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+  loadSettingsMcps();
+}
+function onSettingsMcpsQuery(v){
+  settingsMcpsState.q = v || "";
+  if(settingsMcpsState.timer) clearTimeout(settingsMcpsState.timer);
+  settingsMcpsState.timer = setTimeout(()=>{ loadSettingsMcps(); }, 350);
+}
 async function loadSettings(){
   state.settings=await api("GET","/api/settings");
   state.about=await api("GET","/api/about");
@@ -2131,6 +2247,7 @@ function renderSettings(){
         <button class="btn sec ico" data-tip="Reiniciar serviço do proxy local" aria-label="Reiniciar serviço do proxy local" onclick="svcAction('restart')">${ico("refresh")}</button>
       </div>
     </div>
+    ${renderSettingsMcpsShell()}
     <div class="card" style="margin-top:12px">
       <h3>Sobre / Versão</h3>
       <div class="small">Produto: <strong>${esc(ab.product||"Antigravity plugin canalqb")}</strong> · Versão <strong>v${esc(ab.version||"—")}</strong> · Publicador ${esc(ab.publisher||"CanalQb")} · <a href="https://canalqb.com.br" target="_blank" rel="noopener noreferrer">canalqb.com.br</a></div>
@@ -2149,6 +2266,7 @@ function renderSettings(){
     </div>`;
   renderReportBox();
   loadReportBox();
+  loadSettingsMcps();
 }
 async function savePort(){
   const v=parseInt(document.getElementById("st-port").value);
