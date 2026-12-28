@@ -2075,5 +2075,143 @@ class SettingsMcpsDirectoryTests(PluginTestBase):
         self.assertNotIn("<style", section)
 
 
+class SkillsCatalogTabTests(PluginTestBase):
+    """Aba skill / Habilidades: catalogo real em portugues, sem duplicidades."""
+
+    _ui_text = SettingsMcpsDirectoryTests._ui_text
+    _extract_func = SettingsMcpsDirectoryTests._extract_func
+    _run_node = SettingsMcpsDirectoryTests._run_node
+    _node_wrap = SettingsMcpsDirectoryTests._node_wrap
+
+    def test_skills_loader_queries_catalog_with_search_source_and_debounce(self):
+        prelude = (
+            "const skillsState={q:'',source:'',page:1,pageSize:24,data:null,timer:null,error:'',seq:0};"
+            "const calls=[]; let renders=0; let timers=[];"
+            "async function api(method,url){calls.push(url); return {available:true,total:1,catalog_total:100,page:1,total_pages:1,items:[]};}"
+            "function renderSkill(){renders++;}"
+            "function setTimeout(fn,ms){timers.push({fn,ms}); return timers.length;}"
+            "function clearTimeout(){}"
+        )
+        body = (
+            "skillsState.q='design'; skillsState.source='SkillMD';"
+            "await loadSkill();"
+            "if(calls.length!==1 || !calls[0].startsWith('/api/skills?')) throw new Error('loadSkill nao consultou /api/skills');"
+            "if(!calls[0].includes('page=1') || !calls[0].includes('page_size=24')) throw new Error('paginacao ausente: '+calls[0]);"
+            "if(!calls[0].includes('q=design') || !calls[0].includes('source=SkillMD')) throw new Error('filtros ausentes: '+calls[0]);"
+            "if(renders!==1) throw new Error('renderSkill nao executado');"
+            "setSkillsFilter('source','ClawHub'); await Promise.resolve(); await Promise.resolve();"
+            "if(!calls[1].includes('source=ClawHub')) throw new Error('filtro de fonte nao aplicado');"
+            "timers=[]; onSkillsQuery('pdf');"
+            "if(skillsState.q!=='pdf' || timers.length!==1 || timers[0].ms!==350) throw new Error('debounce da busca ausente');"
+            "timers[0].fn(); await Promise.resolve(); await Promise.resolve();"
+            "if(!calls[2].includes('q=pdf')) throw new Error('busca nao consultada: '+calls[2]);"
+        )
+        self._run_node(self._node_wrap(
+            body, ["loadSkill", "onSkillsQuery", "setSkillsFilter"], prelude=prelude,
+        ))
+
+    def test_skills_cards_show_logo_name_description_link_and_sources(self):
+        prelude = (
+            "const els={'tab-skill':{innerHTML:''},'skills-body':{innerHTML:''}};"
+            "const document={getElementById:(id)=>els[id]||null};"
+            "const skillsState={q:'',source:'',page:2,pageSize:24,data:null,timer:null,error:''};"
+        )
+        body = (
+            "skillsState.data={available:true,total:1,catalog_total:3210,page:2,total_pages:5,"
+            "sources:['SkillMD','Skills.sh','ClawHub'],"
+            "items:[{name:'Frontend Design',url:'https://skillmd.com/skills/anthropic/frontend-design',"
+            "description:'Orienta criação de interfaces visuais marcantes.',"
+            "logo:'https://github.com/anthropics.png?size=64',sources:['SkillMD','Skills.sh']}]};"
+            "renderSkill();"
+            "const html=els['tab-skill'].innerHTML+els['skills-body'].innerHTML;"
+            "for(const needle of ['agents-grid','agent-logo-box','<img','https://github.com/anthropics.png',"
+            "'onerror','agent-logo-fallback','Frontend Design','Orienta criação de interfaces','SkillMD','Skills.sh',"
+            "'https://skillmd.com/skills/anthropic/frontend-design','página 2 de 5','gotoSkillsPage',"
+            "'referrerpolicy=\"no-referrer\"','aria-label=\"Abrir página original de Frontend Design\"','aria-live=\"polite\"']){"
+            "  if(!html.includes(needle)) throw new Error('ausente no card: '+needle);"
+            "}"
+            "if(html.includes('SKILL_ITEMS')) throw new Error('lista estatica ainda presente');"
+            "skillsState.data={available:false,total:0,catalog_total:0,page:1,total_pages:1,items:[]};"
+            "renderSkill();"
+            "if(!els['tab-skill'].innerHTML.includes('não encontrado')) throw new Error('catalogo ausente nao informado');"
+        )
+        self._run_node(self._node_wrap(body, ["renderSkill", "skillsInitials", "skillsLogoHtml", "skillsSafeUrl"], prelude=prelude))
+
+    def test_skills_cards_escape_malicious_payloads(self):
+        prelude = (
+            "const els={'tab-skill':{innerHTML:''},'skills-body':{innerHTML:''}};"
+            "const document={getElementById:(id)=>els[id]||null};"
+            "const skillsState={q:'',source:'',page:1,pageSize:24,data:null,timer:null,error:'',seq:0};"
+        )
+        body = (
+            "skillsState.data={available:true,total:1,catalog_total:1,page:1,total_pages:1,sources:['X'],"
+            "items:[{name:'\"><img src=x onerror=alert(1)>',"
+            "description:'<script>alert(2)</script> Descrição segura.',"
+            "logo:'javascript:alert(3)',url:'data:text/html,<script>alert(4)</script>',sources:['X']}]};"
+            "renderSkill();"
+            "const html=els['tab-skill'].innerHTML+els['skills-body'].innerHTML;"
+            "if(html.includes('<img src=x onerror=alert(1)>')) throw new Error('nome sem escape');"
+            "if(html.includes('<script>alert(2)')) throw new Error('descricao sem escape');"
+            "if(html.includes('href=\"javascript:') || html.includes('src=\"javascript:')) throw new Error('URL perigosa no card');"
+            "if(html.includes('href=\"data:')) throw new Error('URL data no card');"
+            "if(!html.includes('&lt;script&gt;')) throw new Error('escape HTML ausente');"
+        )
+        self._run_node(self._node_wrap(body, ["renderSkill", "skillsInitials", "skillsLogoHtml", "skillsSafeUrl"], prelude=prelude))
+
+    def test_skills_filter_cancels_debounce_and_ignores_stale_response(self):
+        prelude = (
+            "const skillsState={q:'',source:'',page:1,pageSize:24,data:null,timer:null,error:'',seq:0};"
+            "const calls=[]; let cleared=0; let pending=[];"
+            "async function api(method,url){calls.push(url); return new Promise(r=>pending.push(r));}"
+            "function renderSkill(){}"
+            "function setTimeout(fn,ms){return {fn,ms};}"
+            "function clearTimeout(){cleared++;}"
+        )
+        body = (
+            "onSkillsQuery('design');"
+            "setSkillsFilter('source','SkillMD');"
+            "if(cleared!==1) throw new Error('debounce nao cancelado ao filtrar');"
+            "if(calls.length!==1 || !calls[0].includes('source=SkillMD')) throw new Error('filtro nao consultado');"
+            "onSkillsQuery('pdf');"
+            "onSkillsQuery('python');"
+            "setSkillsFilter('source','ClawHub');"
+            "if(calls.length!==2 || !calls[1].includes('source=ClawHub')) throw new Error('nova consulta ausente');"
+            "pending[0]({available:true,total:999,page:1,total_pages:1,items:[]});"
+            "await Promise.resolve(); await Promise.resolve();"
+            "if(skillsState.data && skillsState.data.total===999) throw new Error('resposta antiga sobrescreveu a atual');"
+            "pending[1]({available:true,total:7,page:1,total_pages:1,items:[]});"
+            "await Promise.resolve(); await Promise.resolve();"
+            "if(!skillsState.data || skillsState.data.total!==7) throw new Error('resposta atual nao aplicada');"
+        )
+        self._run_node(self._node_wrap(
+            body, ["loadSkill", "onSkillsQuery", "setSkillsFilter"], prelude=prelude,
+        ))
+
+    def test_overview_counts_reads_skills_catalog(self):
+        prelude = (
+            "const els={'ov-mcps':{textContent:''},'ov-skills':{textContent:''}};"
+            "const document={getElementById:(id)=>els[id]||null};"
+            "const calls=[];"
+            "async function api(method,url){calls.push(url);"
+            "  if(url.startsWith('/api/mcps')) return {total:10000};"
+            "  if(url.startsWith('/api/skills')) return {total:4321,catalog_total:4321};"
+            "  return [];}"
+        )
+        body = (
+            "await loadOverviewCounts();"
+            "if(!calls.some(u=>u.startsWith('/api/skills?page_size=1'))) throw new Error('contagem de skills nao consultou /api/skills');"
+            "if(els['ov-skills'].textContent!=='4.321') throw new Error('contagem de skills incorreta: '+els['ov-skills'].textContent);"
+            "if(els['ov-mcps'].textContent!=='10.000') throw new Error('contagem de MCPs alterada');"
+        )
+        self._run_node(self._node_wrap(body, ["loadOverviewCounts"], prelude=prelude))
+
+    def test_skills_tab_uses_internal_css_and_no_static_items(self):
+        text = self._ui_text()
+        self.assertNotIn("const SKILL_ITEMS", text)
+        self.assertIn("const skillsState", text)
+        self.assertIn("/api/skills", text)
+        self.assertEqual(text.count("<style"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

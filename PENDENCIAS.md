@@ -7,13 +7,13 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 
 | Situação | Quantidade |
 |---|---:|
-| Concluídos | 41 |
-| Pendentes | 2 (ambas aguardam ação do usuário) |
+| Concluídos | 42 |
+| Pendentes | 1 (aguarda ação do usuário) |
 | **Total** | **43** |
 
 ---
 
-## Concluídos (41)
+## Concluídos (42)
 
 | # | Item | Evidência |
 |---|---|---|
@@ -58,14 +58,14 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 | 39 | **`?api_port` preservado antes do init** | `resolveApiBase()` marca `API_PORT_FROM_URL`; init remoto usa a porta informada antes de `cleanLocationBar()`; `site/index.html` regenerado; commit `86d2876` |
 | 40 | **Onboarding remoto não inicia conexão automática sem porta/base explícita** | `showOnboarding(autoRetry)` com timer de 5 s apenas quando `API_PORT_FROM_URL` ou `localStorage.apc_api_base` está presente; sem porta, a tela de instalação permanece e a conexão ocorre só por **Já instalei — conectar agora**; `initApp()` extraído para teste; `tests/test_plugin.py` `OnboardingGuardTests` (3 cenários) e suíte completa com 204 testes OK (3 skipped); `site/index.html` regenerado (publicação no Cloudflare Pages pendente de token no ambiente) |
 | 41 | **Configurações: MCPs localizados/cadastrados com aparência de diretório de plugins (sem CSS externo)** | `src/antigravity_plugin/ui.html`: seção `#st-mcps-shell`/`#st-mcps-body` via `renderSettingsMcpsShell`, `loadSettingsMcps`, `renderSettingsMcps`, `setSettingsMcpsKind`, `onSettingsMcpsQuery`, `settingsMcpInitials`, `settingsMcpVendor`; cards em `.agents-grid` com `.agent-card`/`.agent-body`/`.agent-logo-fallback`/`.agent-desc`/`.agent-vendor`, nome, explicação, tipo, "Por <fonte>", link `target="_blank" rel="noopener noreferrer"` e bloqueio de URL não `http(s)`; busca com debounce de 350 ms, filtros Todos/Clientes/Servidores, contagem 10.000 em pt-BR, estados de erro/catálogo ausente/vazio e atalho para a aba MCPs; `SettingsMcpsDirectoryTests` (7 OK) em `tests/test_plugin.py`; `site/index.html` regenerado |
+| 42 | **Envio real de e-mail dos relatórios validado de ponta a ponta** | Credenciais Gmail fornecidas pelo usuário e gravadas apenas em `nao_enviar_para_github/smtp.env` (pasta ignorada pelo Git, nunca exibidas nem commitadas); `POST /api/auth/email/request` enviou código de 8 dígitos (recebido na caixa de entrada), `POST /api/auth/email/verify` autenticou a sessão com cookie `HttpOnly` e token de proteção contra falsificação de requisição, e `POST /api/reports/submit` devolveu sucesso com o e-mail `[NOVO RELATÓRIO] - Geral` confirmado no Gmail |
 
 ---
 
-## Pendências (2)
+## Pendências (1)
 
 | # | Item | Situação | Próximo passo |
 |---|---|---|---|
-| 1 | **Envio real de e-mail dos relatórios** | Código pronto e validado com SMTP mockado; não há credenciais Gmail no ambiente, no arquivo `nao_enviar_para_github/smtp.env` nem no Git. Depende de ação do usuário (não executável no ambiente de testes) | Executar `python -m antigravity_plugin smtp` e informar o e-mail Gmail + senha de aplicativo (ou definir `EMAIL_USER` e `EMAIL_PASSWORD`), depois disparar um relatório de teste e confirmar recebimento |
-| 2 | **Aplicar a correção do instalador na instalação real** | `%LOCALAPPDATA%\Programs\antigravity-plugin-canalqb` ainda contém `src\src\antigravity_plugin` aninhado e o tray antigo — causa do `No module named antigravity_plugin`. Depende de ação do usuário (o instalador encerra processos do plugin em uso) | Com confirmação do usuário, rodar `powershell -ExecutionPolicy Bypass -File .\install\INSTALADOR.ps1 -Repair -NoDeps` e validar o serviço, o tray e `/v1/models` |
+| 1 | **Aplicar a correção do instalador na instalação real** | `%LOCALAPPDATA%\Programs\antigravity-plugin-canalqb` ainda contém `src\src\antigravity_plugin` aninhado e o tray antigo - causa do `No module named antigravity_plugin`. Depende de ação do usuário (o instalador encerra processos do plugin em uso) | Com confirmação do usuário, rodar `powershell -ExecutionPolicy Bypass -File .\install\INSTALADOR.ps1 -Repair -NoDeps` e validar o serviço, o tray e `/v1/models` |
 
 Nota: `op.bat` segue não rastreado pelo Git e só será commitado com confirmação explícita do usuário.

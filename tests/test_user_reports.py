@@ -546,6 +546,91 @@ class ReportHttpTests(ReportsBase):
         self.assertEqual(body["total"], 0)
         self.assertEqual(body["items"], [])
 
+    def test_skills_catalog_endpoint(self):
+        st, body, _ = self.call("GET", "/api/skills?page=1&page_size=50")
+        self.assertEqual(st, 200)
+        self.assertTrue(body["available"])
+        self.assertEqual(body["page"], 1)
+        self.assertEqual(body["page_size"], 50)
+        self.assertEqual(len(body["items"]), 50)
+        self.assertGreaterEqual(body["catalog_total"], 1000)
+        self.assertEqual(body["total"], body["catalog_total"])
+        self.assertEqual(body["total_pages"], (body["total"] + 49) // 50)
+        self.assertTrue(body["sources"])
+        item = body["items"][0]
+        self.assertTrue(item["name"])
+        self.assertTrue(item["url"].startswith("https://"))
+        self.assertTrue(item["description"])
+        self.assertGreater(len(item["description"]), 12)
+        self.assertTrue(item["logo"].startswith("https://"))
+        self.assertIsInstance(item["sources"], list)
+        self.assertTrue(item["sources"])
+
+    def test_skills_filters_and_pagination_bounds(self):
+        st, body, _ = self.call("GET", "/api/skills?page_size=100")
+        self.assertEqual(st, 200)
+        term = body["items"][0]["name"].split()[0].lower()
+        st, q, _ = self.call("GET", "/api/skills?q=%s&page_size=20" % term)
+        self.assertEqual(st, 200)
+        self.assertGreater(q["total"], 0)
+        for it in q["items"]:
+            self.assertIn(term, (it["name"] + " " + it["description"]).lower())
+
+        import urllib.parse
+        src = body["sources"][0]
+        st, by_src, _ = self.call("GET", "/api/skills?source=%s&page_size=10" % urllib.parse.quote(src.lower()))
+        self.assertEqual(st, 200)
+        self.assertTrue(all(src in i["sources"] for i in by_src["items"]))
+
+        st, clamped, _ = self.call("GET", "/api/skills?page_size=999")
+        self.assertEqual(clamped["page_size"], 100)
+        st, high, _ = self.call("GET", "/api/skills?page=999999")
+        self.assertEqual(high["page"], high["total_pages"])
+
+    def test_skills_rejects_malicious_urls_and_bounds(self):
+        fake = {
+            "generated_at": "2026-12-28T00:00:00+00:00",
+            "sources": ["SkillMD"],
+            "total": 2,
+            "items": [
+                {"name": "Bom", "url": "https://skillmd.com/skills/a/b",
+                 "description": "Descrição segura.", "logo": "https://github.com/a.png?size=64",
+                 "sources": "SkillMD"},
+                {"name": "Ruim", "url": "javascript:alert(1)",
+                 "description": "Payload", "logo": "data:text/html,<script>x</script>", "sources": "SkillMD"},
+                {"name": "Invalido", "url": "http://user:pass@evil.test/x",
+                 "description": "Credenciais", "logo": "http://evil.test/logo.png", "sources": "SkillMD"},
+                "nao-e-dicionario",
+            ],
+        }
+        fake_file = self.tmp / "skills_fake.json"
+        fake_file.write_text("{}", encoding="utf-8")
+        cache = {"mtime": fake_file.stat().st_mtime, "data": fake}
+        with mock.patch.object(self.server_mod, "SKILLS_FILE", fake_file), \
+             mock.patch.object(self.server_mod, "_SKILLS_CACHE", cache):
+            st, body, _ = self.call("GET", "/api/skills?page_size=0&page=-5")
+        self.assertEqual(st, 200)
+        self.assertEqual(body["page"], 1)
+        self.assertEqual(body["page_size"], 1)
+        self.assertEqual(body["total"], 1)
+        self.assertEqual(len(body["items"]), 1)
+        self.assertEqual(body["items"][0]["url"], "https://skillmd.com/skills/a/b")
+        self.assertEqual(body["items"][0]["logo"], "https://github.com/a.png?size=64")
+
+    def test_skills_endpoint_when_catalog_missing(self):
+        with mock.patch.object(self.server_mod, "SKILLS_FILE", self.tmp / "nao_existe.json"):
+            self.server_mod._SKILLS_CACHE["mtime"] = None
+            self.server_mod._SKILLS_CACHE["data"] = None
+            try:
+                st, body, _ = self.call("GET", "/api/skills")
+            finally:
+                self.server_mod._SKILLS_CACHE["mtime"] = None
+                self.server_mod._SKILLS_CACHE["data"] = None
+        self.assertEqual(st, 200)
+        self.assertFalse(body["available"])
+        self.assertEqual(body["total"], 0)
+        self.assertEqual(body["items"], [])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

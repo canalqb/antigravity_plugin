@@ -15,9 +15,12 @@ from . import anthropic_bridge, db, notifications, paths, presence, probe_suppor
 
 UI_FILE = Path(__file__).resolve().parent / "ui.html"
 MCPS_FILE = Path(__file__).resolve().parent / "mcps_catalog.json"
+SKILLS_FILE = Path(__file__).resolve().parent / "skills_catalog.json"
 REPORT_COOKIE = "aqb_report_session"
 _MCPS_CACHE: dict[str, Any] = {"mtime": None, "data": None}
 _MCPS_LOCK = threading.Lock()
+_SKILLS_CACHE: dict[str, Any] = {"mtime": None, "data": None}
+_SKILLS_LOCK = threading.Lock()
 
 
 def _load_mcps_catalog() -> dict[str, Any]:
@@ -39,6 +42,43 @@ def _load_mcps_catalog() -> dict[str, Any]:
         _MCPS_CACHE["mtime"] = mtime
         _MCPS_CACHE["data"] = data
         return data
+
+
+def _load_skills_catalog() -> dict[str, Any]:
+    """Le o catalogo de habilidades uma vez e reaproveita enquanto o arquivo nao muda."""
+    try:
+        mtime = SKILLS_FILE.stat().st_mtime
+    except OSError:
+        return {"generated_at": "", "sources": [], "total": 0, "items": [], "available": False}
+    with _SKILLS_LOCK:
+        if _SKILLS_CACHE["mtime"] == mtime and isinstance(_SKILLS_CACHE["data"], dict):
+            return _SKILLS_CACHE["data"]
+        try:
+            data = json.loads(SKILLS_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            return {"generated_at": "", "sources": [], "total": 0, "items": [], "available": False}
+        if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+            return {"generated_at": "", "sources": [], "total": 0, "items": [], "available": False}
+        data["available"] = True
+        _SKILLS_CACHE["mtime"] = mtime
+        _SKILLS_CACHE["data"] = data
+        return data
+
+
+def _safe_external_url(value: Any) -> str:
+    """Aceita apenas URLs HTTP(S) externas bem formadas, sem credenciais ou controles."""
+    text = str(value or "").strip()
+    if not text or any(ord(c) < 32 for c in text):
+        return ""
+    try:
+        parts = urllib.parse.urlsplit(text)
+    except ValueError:
+        return ""
+    if parts.scheme.lower() not in ("https", "http") or not parts.netloc:
+        return ""
+    if parts.username or parts.password or not parts.hostname or "." not in parts.hostname:
+        return ""
+    return text
 
 
 def _report_error_status(error: str) -> int:
@@ -529,6 +569,62 @@ class Handler(BaseHTTPRequestHandler):
                     "page_size": page_size,
                     "total_pages": total_pages,
                     "kinds": kinds,
+                    "sources": sources,
+                    "items": filtered[start:start + page_size],
+                })
+                return
+            if path == "/api/skills":
+                catalog = _load_skills_catalog()
+                items = catalog.get("items") or []
+                query = ((qs.get("q") or [""])[0] or "").strip().lower()
+                source = ((qs.get("source") or [""])[0] or "").strip().lower()
+                try:
+                    page = max(1, int((qs.get("page") or ["1"])[0]))
+                except (TypeError, ValueError):
+                    page = 1
+                try:
+                    page_size = int((qs.get("page_size") or ["24"])[0])
+                except (TypeError, ValueError):
+                    page_size = 24
+                page_size = max(1, min(100, page_size))
+                filtered = []
+                for it in items:
+                    if not isinstance(it, dict):
+                        continue
+                    it_sources = [s.strip() for s in str(it.get("sources") or "").split(",") if s.strip()]
+                    if source and source not in [s.lower() for s in it_sources]:
+                        continue
+                    if query:
+                        hay = (str(it.get("name") or "") + " " + str(it.get("description") or "")).lower()
+                        if query not in hay:
+                            continue
+                    safe_url = _safe_external_url(it.get("url"))
+                    if not safe_url:
+                        continue
+                    filtered.append({
+                        "name": it.get("name") or "",
+                        "url": safe_url,
+                        "description": it.get("description") or "",
+                        "logo": _safe_external_url(it.get("logo")),
+                        "sources": it_sources,
+                    })
+                total = len(filtered)
+                total_pages = max(1, (total + page_size - 1) // page_size)
+                if page > total_pages:
+                    page = total_pages
+                start = (page - 1) * page_size
+                sources = sorted({
+                    s.strip() for it in items if isinstance(it, dict)
+                    for s in str(it.get("sources") or "").split(",") if s.strip()
+                })
+                self._json({
+                    "available": bool(catalog.get("available", True)),
+                    "generated_at": catalog.get("generated_at") or "",
+                    "total": total,
+                    "catalog_total": int(catalog.get("total") or len(items)),
+                    "page": page,
+                    "page_size": page_size,
+                    "total_pages": total_pages,
                     "sources": sources,
                     "items": filtered[start:start + page_size],
                 })
