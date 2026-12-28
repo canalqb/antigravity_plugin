@@ -1871,5 +1871,180 @@ class OnboardingGuardTests(PluginTestBase):
         self._run_ui_scenario("offline_port")
 
 
+class SettingsMcpsDirectoryTests(PluginTestBase):
+    """Aba Configurações: MCPs localizados/cadastrados com aparencia de diretorio de plugins."""
+
+    def _ui_text(self):
+        return (ROOT / "src" / "antigravity_plugin" / "ui.html").read_text(encoding="utf-8", errors="replace")
+
+    def _extract_func(self, text, name):
+        start = text.find("function %s(" % name)
+        self.assertGreaterEqual(start, 0, "funcao JS %s ausente em ui.html" % name)
+        if start >= 6 and text[start - 6:start] == "async ":
+            start -= 6
+        end = text.find("\n}\n", start)
+        self.assertGreaterEqual(end, 0, "fim da funcao JS %s ausente em ui.html" % name)
+        return text[start:end + 3]
+
+    def _run_node(self, script):
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node ausente para validar o script da interface")
+        cp = subprocess.run([node, "-e", script], capture_output=True, text=True,
+                            timeout=30, encoding="utf-8", errors="replace")
+        self.assertEqual(cp.returncode, 0, "script JS falhou: %s%s" % (cp.stdout, cp.stderr))
+        self.assertEqual(cp.stdout, "OK")
+
+    def _node_wrap(self, body, functions, prelude=""):
+        text = self._ui_text()
+        parts = [
+            "function esc(s){return String(s==null?'':s).replace(/[&<>\"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));}",
+            prelude,
+        ]
+        for fn in functions:
+            parts.append(self._extract_func(text, fn))
+        parts.append("(async()=>{try{")
+        parts.append(body)
+        parts.append("process.stdout.write('OK');}catch(e){console.error(e&&e.stack||e);process.exitCode=1;}})();")
+        return "\n".join(parts)
+
+    def test_settings_renders_mcp_directory_shell_and_loads_catalog(self):
+        script = self._node_wrap(
+            "renderSettings();"
+            "const html=els['tab-settings'].innerHTML;"
+            "if(!html.includes('st-mcps-shell')) throw new Error('secao de MCPs ausente em Configuracoes');"
+            "if(mcpsLoaded!==1) throw new Error('catalogo de MCPs nao carregado ao abrir Configuracoes');"
+            "if(reportRendered!==1 || reportLoaded!==1) throw new Error('caixa de relatorio nao preservada');",
+            ["renderSettings"],
+            prelude=(
+                "const state={status:{},settings:{},about:{},probe:{}};"
+                "function ico(){return '';}"
+                "const els={'tab-settings':{innerHTML:''}};"
+                "const document={getElementById:id=>els[id]||null};"
+                "let reportRendered=0, reportLoaded=0, mcpsLoaded=0;"
+                "function renderReportBox(){reportRendered++;}"
+                "function loadReportBox(){reportLoaded++;}"
+                "function renderSettingsMcpsShell(){return '<div id=\"st-mcps-shell\">MCPs</div>';}"
+                "function loadSettingsMcps(){mcpsLoaded++;}"
+            ),
+        )
+        self._run_node(script)
+
+    def test_settings_mcp_shell_has_directory_controls_and_internal_markup(self):
+        script = self._node_wrap(
+            "const html=renderSettingsMcpsShell();"
+            "for(const label of ['Todos','Clientes','Servidores'])"
+            "  if(!html.includes(label)) throw new Error('aba ausente: '+label);"
+            "if(!html.includes('Procurar MCP')) throw new Error('busca Procurar MCP ausente');"
+            "if(!html.includes('onSettingsMcpsQuery(')) throw new Error('busca nao chama onSettingsMcpsQuery');"
+            "if(!html.includes(\"setSettingsMcpsKind('Cliente')\")) throw new Error('filtro Cliente ausente');"
+            "if(!html.includes(\"setSettingsMcpsKind('Servidor')\")) throw new Error('filtro Servidor ausente');"
+            "if(!html.includes(\"showTab('mcps')\")) throw new Error('atalho para o catalogo completo ausente');"
+            "if(!html.includes('id=\"st-mcps-body\"')) throw new Error('corpo dos cards ausente');"
+            "if(html.includes('<link')||html.includes('cds-')||html.includes('tailwind')) throw new Error('CSS externo da referencia usado');",
+            ["renderSettingsMcpsShell"],
+            prelude="const settingsMcpsState={q:'',kind:'',data:null,error:'',timer:null,pageSize:24};",
+        )
+        self._run_node(script)
+
+    def test_settings_mcp_cards_show_name_description_type_vendor_and_link(self):
+        prelude = (
+            "const settingsMcpsState={q:'',kind:'',timer:null,pageSize:24,error:'',data:{"
+            "available:true,total:2,catalog_total:10000,"
+            "items:["
+            "{name:'openrpc mcp server',kind:'Servidor',sources:['Glama'],description:'JSON-RPC pelo OpenRPC.',url:'https://glama.ai/mcp/servers/shanejonas/openrpc-mcp-server'},"
+            "{name:'0226chester <ollama>',kind:'Cliente',sources:['PulseMCP'],description:'Conecta o Ollama local.',url:'javascript:alert(1)'}"
+            "]}};"
+            "const els={'st-mcps-body':{innerHTML:''}};"
+            "const document={getElementById:id=>els[id]||null};"
+        )
+        script = self._node_wrap(
+            "renderSettingsMcps();"
+            "const html=els['st-mcps-body'].innerHTML;"
+            "if(!html.includes('agents-grid')) throw new Error('grade de cards ausente');"
+            "if(!html.includes('class=\"card\"')) throw new Error('cards internos ausentes');"
+            "if(!html.includes('openrpc mcp server')) throw new Error('nome do MCP ausente');"
+            "if(!html.includes('JSON-RPC pelo OpenRPC.')) throw new Error('explicacao simples ausente');"
+            "if(!html.includes('Servidor')) throw new Error('tipo Servidor ausente');"
+            "if(!html.includes('Por Glama')) throw new Error('fornecedor Por Glama ausente');"
+            "if(!html.includes('Cliente') || !html.includes('Por PulseMCP')) throw new Error('tipo/fornecedor do cliente ausente');"
+            "if(!html.includes('href=\"https://glama.ai/mcp/servers/shanejonas/openrpc-mcp-server\"')) throw new Error('link do MCP ausente');"
+            "if(!html.includes('target=\"_blank\"')) throw new Error('link nao abre em nova aba');"
+            "if(!html.includes('rel=\"noopener noreferrer\"')) throw new Error('link sem rel seguro');"
+            "if(html.includes('<ollama>')) throw new Error('nome nao escapado');"
+            "if(!html.includes('&lt;ollama&gt;')) throw new Error('escape de nome ausente');"
+            "if(html.includes('javascript:alert')) throw new Error('URL perigosa renderizada');"
+            "if(html.includes('cds-')||html.includes('<link')) throw new Error('CSS externo da referencia usado');"
+            "if(!html.includes('10.000') && !html.includes('10000')) throw new Error('contagem do catalogo ausente');",
+            ["settingsMcpInitials", "settingsMcpVendor", "renderSettingsMcps"],
+            prelude=prelude,
+        )
+        self._run_node(script)
+
+    def test_settings_mcp_directory_handles_empty_missing_and_error_states(self):
+        prelude = (
+            "let settingsMcpsState={q:'',kind:'',timer:null,pageSize:24,error:'',data:null};"
+            "const els={'st-mcps-body':{innerHTML:''}};"
+            "const document={getElementById:id=>els[id]||null};"
+        )
+        body = (
+            "settingsMcpsState.data=null; settingsMcpsState.error='Falha ao carregar o catalogo.';"
+            "renderSettingsMcps();"
+            "if(!els['st-mcps-body'].innerHTML.includes('Falha ao carregar o catalogo.')) throw new Error('erro nao exibido');"
+            "settingsMcpsState.data={available:false,total:0,catalog_total:0,items:[]}; settingsMcpsState.error='';"
+            "renderSettingsMcps();"
+            "if(!els['st-mcps-body'].innerHTML.includes('Catalogo de MCPs nao encontrado')) throw new Error('catalogo ausente nao informado');"
+            "settingsMcpsState.data={available:true,total:0,catalog_total:10000,items:[]};"
+            "renderSettingsMcps();"
+            "if(!els['st-mcps-body'].innerHTML.includes('Nenhum MCP encontrado')) throw new Error('estado vazio ausente');",
+        )
+        self._run_node(self._node_wrap(body, ["renderSettingsMcps"], prelude=prelude))
+
+    def test_settings_mcp_loader_queries_catalog_with_search_and_kind_filter(self):
+        prelude = (
+            "const settingsMcpsState={q:'',kind:'',timer:null,pageSize:24,error:'',data:null};"
+            "const calls=[]; let renders=0; let timers=[];"
+            "async function api(method,url){calls.push(url); return {available:true,total:0,catalog_total:10000,items:[]};}"
+            "function renderSettingsMcps(){renders++;}"
+            "function setTimeout(fn,ms){timers.push({fn,ms}); return timers.length;}"
+            "function clearTimeout(){}"
+        )
+        body = (
+            "settingsMcpsState.q='openrpc'; settingsMcpsState.kind='Cliente';"
+            "await loadSettingsMcps();"
+            "if(calls.length!==1) throw new Error('loadSettingsMcps nao consultou /api/mcps');"
+            "const u=calls[0];"
+            "if(!u.startsWith('/api/mcps?')) throw new Error('rota incorreta: '+u);"
+            "if(!u.includes('page=1') || !u.includes('page_size=24')) throw new Error('paginacao da secao incorreta: '+u);"
+            "if(!u.includes('kind=Cliente') || !u.includes('q=openrpc')) throw new Error('filtros nao enviados: '+u);"
+            "if(renders!==1) throw new Error('cards nao renderizados apos carregar');"
+            "setSettingsMcpsKind('Servidor'); await Promise.resolve(); await Promise.resolve();"
+            "if(!calls[1].includes('kind=Servidor')) throw new Error('filtro de tipo nao refeito: '+calls[1]);"
+            "settingsMcpsState.q=''; timers=[];"
+            "onSettingsMcpsQuery('notion');"
+            "if(settingsMcpsState.q!=='notion') throw new Error('busca nao atualizada');"
+            "if(timers.length!==1 || timers[0].ms!==350) throw new Error('debounce da busca ausente');"
+            "timers[0].fn(); await Promise.resolve(); await Promise.resolve();"
+            "if(!calls[2].includes('q=notion')) throw new Error('busca nao consultada: '+calls[2]);",
+        )
+        self._run_node(self._node_wrap(
+            body,
+            ["loadSettingsMcps", "setSettingsMcpsKind", "onSettingsMcpsQuery"],
+            prelude=prelude,
+        ))
+
+    def test_ui_keeps_single_internal_style_block_and_does_not_copy_reference_css(self):
+        text = self._ui_text()
+        low = text.lower()
+        self.assertNotIn("cds-card", low)
+        self.assertNotIn("bg-surface-1", low)
+        self.assertNotIn("data-cds=", low)
+        self.assertEqual(text.count("<style"), 1)
+        self.assertEqual(text.count('rel="stylesheet"'), text.count('href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/'))
+        section = text[text.find("function renderSettingsMcpsShell("):]
+        self.assertNotIn("<style", section)
+
+
 if __name__ == "__main__":
     unittest.main()
