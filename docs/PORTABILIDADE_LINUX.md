@@ -58,28 +58,39 @@ formato "OpenCode V2" com bloco `providers` e `discovery`; esse formato **não
 foi verificado** neste projeto e não deve ser adotado sem teste na versão do
 OpenCode em uso.
 
-## Bloqueios reais para uso pleno no Linux (pendentes de correção)
+## Bloqueios corrigidos (portabilidade — 28/12/2026)
 
-1. **`security.py`** — `import ctypes.wintypes` e `_DATA_BLOB` com `wt.DWORD`
-   estão no nível do módulo. Fora do Windows, `protect()` cai no prefixo `b64:`,
-   que é apenas ofuscação, não criptografia. Antes de corrigir, não armazenar
-   tokens reais em Linux; a correção deve proteger segredos com armazenamento
-   do sistema (SecretService/keyring) ou chave local com permissão restrita.
-2. **`startup.py`** — `_winreg()` importa `winreg` dentro de `set_startup`,
-   `is_startup_enabled` e `read_uninstall_info`, mas os `except` capturam só
-   `OSError`; no Linux essas funções levantam `ModuleNotFoundError`. Devem
-   responder "não suportado" (no-op) fora do Windows.
-3. **`paths.py`** — sem `ANTIGRAVITY_PLUGIN_DATA_DIR`, `_local_appdata()` cai em
-   `~/AppData/Local` no Linux. Usar a variável acima ou adotar XDG
-   (`~/.local/share/antigravity-plugin-canalqb`).
-4. **`proxy_manager.start_tray()`** — depende de `wscript.exe` e `.vbs`; no
-   Linux retorna falha com mensagem, sem derrubar o servidor.
-   `tray_running()` já retorna `False` fora do Windows.
-5. **Pontos já protegidos por `os.name`** — `probe_support` (sondagem de
-   hardware só no Windows), `proxy_manager.CREATE_NO_WINDOW`, `editors.py`
-   (candidatos de executáveis) e `claude_integration._restart_desktop_app`.
-   A integração do Claude Desktop com caminhos `%APPDATA%` continua
-   Windows-only.
+1. **`security.py`** — `ctypes`/`ctypes.wintypes` agora são importados sob demanda
+   (apenas quando o DPAPI é realmente usado no Windows). Fora do Windows,
+   `protect()` usa uma chave mestra local `secret.key` na pasta de dados
+   (permissão `0600`), fluxo de chave derivado de SHA-256 e autenticação
+   HMAC-SHA256, com prefixo `lkey:v1:`. Valores legados `b64:` continuam sendo
+   lidos por compatibilidade, mas nunca mais são gerados; `unprotect()` rejeita
+   segredos `lkey:v1:` adulterados com `SecretProtectionError`.
+2. **`startup.py`** — `_winreg()` devolve `None` fora do Windows:
+   `is_startup_enabled()` → `False`, `set_startup()` →
+   `{"ok": False, "message": "Iniciar com o Windows suportado apenas no Windows."}`
+   e `read_uninstall_info()` → `{}`.
+3. **`paths.py`** — fora do Windows, `_local_appdata()` usa `XDG_DATA_HOME`
+   (se definido) ou `~/.local/share`, e `default_install_dir()` passa a ser
+   `~/.local/share/antigravity-plugin-canalqb`. `ANTIGRAVITY_PLUGIN_DATA_DIR`
+   continua tendo precedência para os dados.
+4. **`proxy_manager.start_tray()`** — fora do Windows devolve
+   `{"ok": False, "running": False, "message": "Systray suportado apenas no Windows"}`
+   sem tentar executar `wscript.exe`; `tray_running()` continua `False`.
+5. **Testes**: `tests/test_linux_portability.py` cobre os quatro pontos acima
+   (proteção local, adulteração rejeitada, `b64:` legado, XDG, startup e
+   systray no-op).
+
+> No Windows nada muda: o DPAPI continua sendo usado com o prefixo `dpapi:`.
+
+## Pontos já protegidos por `os.name`
+
+- `probe_support` (sondagem de hardware só no Windows),
+  `proxy_manager.CREATE_NO_WINDOW`, `editors.py` (candidatos de executáveis) e
+  `claude_integration._restart_desktop_app`.
+- A integração do Claude Desktop com caminhos `%APPDATA%` continua
+  Windows-only, assim como a bandeja, o instalador `.ps1` e o complemento Node.
 
 ## Instalação no Windows
 

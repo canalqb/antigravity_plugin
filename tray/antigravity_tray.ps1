@@ -20,10 +20,14 @@ $Version = '0.0.0'
 if (Test-Path $VersionFile) { $Version = (Get-Content $VersionFile -Raw).Trim() }
 $ProductName = 'Antigravity plugin canalqb'
 $MutexName = 'antigravity-plugin-canalqb'
-$DataDir = Join-Path $env:LOCALAPPDATA 'antigravity-plugin-canalqb'
+$DataDir = if ($env:ANTIGRAVITY_PLUGIN_DATA_DIR) { $env:ANTIGRAVITY_PLUGIN_DATA_DIR } else { Join-Path $env:LOCALAPPDATA 'antigravity-plugin-canalqb' }
 $LogsDir = Join-Path $DataDir 'logs'
 if (-not (Test-Path $LogsDir)) { New-Item -ItemType Directory -Path $LogsDir -Force | Out-Null }
 $LogFile = Join-Path $LogsDir 'tray.log'
+
+# Auxiliares da atualizacao em segundo plano (tray/update_helpers.ps1)
+$UpdateHelpersPath = Join-Path $ScriptDir 'update_helpers.ps1'
+if (Test-Path -LiteralPath $UpdateHelpersPath) { . $UpdateHelpersPath }
 
 Add-Type @"
 using System;
@@ -124,6 +128,13 @@ $script:Menu = $null
 $script:ItemHeader = $null
 $script:ItemState = $null
 $script:ItemStartup = $null
+$script:ItemRestartUpdate = $null
+$script:UpdateStatePath = Join-Path $DataDir 'update_state.json'
+$script:UpdatePending = $false
+$script:UpdateCommit = ''
+$script:UpdateProcess = $null
+$script:UpdateProcessManual = $false
+$script:UpdateNextCheck = (Get-Date)
 $script:LastTrayHandle = [IntPtr]::Zero
 $script:IconPath = Join-Path $AppRoot 'assets\tray.ico'
 $script:NotificationAppId = 'CanalQb.AntigravityPlugin'
@@ -228,9 +239,10 @@ function Update-TrayState {
     if ($script:ItemStartup) {
         if ($st.start_with_windows) { $script:ItemStartup.Checked = $true } else { $script:ItemStartup.Checked = $false }
     }
+    try { Update-RestartMenuItem } catch { }
 }
 
-function Show-Balloon([string]$Title, [string]$Message, [string]$IconKind = 'Info', [string]$LaunchUrl = '') {
+function Show-Balloon([string]$Title, [string]$Message, [string]$IconKind = 'Info', [string]$LaunchUrl = '', [switch]$PreferBalloon) {
     $text = [string]$Message
     if ($text.Length -gt 250) { $text = $text.Substring(0, 247) + '...' }
     $shownTitle = [string]$Title
@@ -238,7 +250,7 @@ function Show-Balloon([string]$Title, [string]$Message, [string]$IconKind = 'Inf
     $appId = 'CanalQb.AntigravityPlugin'
     if ($script:NotificationAppId) { $appId = $script:NotificationAppId }
     $shown = $false
-    try {
+    if (-not $PreferBalloon) { try {
         [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
         [void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]
         $xml = New-ToastXml -Title $shownTitle -Message $text -LaunchUrl $LaunchUrl
@@ -249,7 +261,7 @@ function Show-Balloon([string]$Title, [string]$Message, [string]$IconKind = 'Inf
         $shown = $true
     } catch {
         Write-TrayLog ("Toast WinRT indisponivel; usando balloon: " + $_.Exception.Message)
-    }
+    } }
     if ($shown) { return }
     if (-not $script:NotifyIcon) { return }
     $ico = [System.Windows.Forms.ToolTipIcon]::Info
@@ -358,109 +370,102 @@ function Restart-WebServer {
     [void](Invoke-Cli -CliArgs @('ensure-server'))
 }
 
-function Show-UpdateModal {
-    $form = New-Object System.Windows.Forms.Form
-    $form.Text = "$ProductName - Atualizando"
-    $form.ClientSize = New-Object System.Drawing.Size(420, 132)
-    $form.StartPosition = 'CenterScreen'
-    $form.FormBorderStyle = 'FixedDialog'
-    $form.MaximizeBox = $false
-    $form.MinimizeBox = $false
-    $form.TopMost = $true
-    $form.ShowInTaskbar = $false
-    $lbl = New-Object System.Windows.Forms.Label
-    $lbl.Location = New-Object System.Drawing.Point(16, 14)
-    $lbl.Size = New-Object System.Drawing.Size(388, 40)
-    $lbl.Text = 'Verificando atualizacoes...'
-    $form.Controls.Add($lbl)
-    $bar = New-Object System.Windows.Forms.ProgressBar
-    $bar.Location = New-Object System.Drawing.Point(16, 60)
-    $bar.Size = New-Object System.Drawing.Size(388, 26)
-    $bar.Minimum = 0; $bar.Maximum = 100; $bar.Value = 0
-    $form.Controls.Add($bar)
-    $pct = New-Object System.Windows.Forms.Label
-    $pct.Location = New-Object System.Drawing.Point(16, 92)
-    $pct.Size = New-Object System.Drawing.Size(388, 22)
-    $pct.TextAlign = 'MiddleCenter'
-    $pct.Text = '0%'
-    $form.Controls.Add($pct)
-    $form.Show()
-    [System.Windows.Forms.Application]::DoEvents()
-    return @{ Form = $form; Label = $lbl; Bar = $bar; Pct = $pct }
+function Update-RestartMenuItem {
+    $state = Read-UpdateState -Path $script:UpdateStatePath
+    $pending = Test-UpdatePending -State $state
+    $script:UpdatePending = $pending
+    $commit = ''
+    if ($state) {
+        try { if ($state.commit) { $commit = [string]$state.commit } } catch { }
+    }
+    $script:UpdateCommit = $commit
+    if ($script:ItemRestartUpdate) {
+        $script:ItemRestartUpdate.Visible = [bool]$pending
+        $short = Get-ShortCommit -Commit $commit
+        if ($pending -and $short) { $script:ItemRestartUpdate.Text = "Reiniciar para atualizar ($short)" }
+        else { $script:ItemRestartUpdate.Text = 'Reiniciar para atualizar' }
+    }
 }
 
-function Invoke-UpdateFlow {
-    param([switch]$Silent)
-    $progressFile = Join-Path $DataDir 'update-progress.json'
-    Remove-Item -LiteralPath $progressFile -Force -ErrorAction SilentlyContinue
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = $script:PythonExe
-    $psi.Arguments = '-m antigravity_plugin update --json --progress-file "' + $progressFile + '"'
-    $psi.WorkingDirectory = $AppRoot
-    $psi.UseShellExecute = $false
-    $psi.CreateNoWindow = $true
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    $psi.EnvironmentVariables['PYTHONPATH'] = (Join-Path $AppRoot 'src')
-    $proc = New-Object System.Diagnostics.Process
-    $proc.StartInfo = $psi
-    $ui = $null
+function Invoke-RestartForUpdate {
+    $helper = Join-Path $ScriptDir 'restart_for_update.ps1'
+    if (-not (Test-Path -LiteralPath $helper)) {
+        Write-TrayLog 'Auxiliar restart_for_update.ps1 nao encontrado.'
+        Show-Balloon -Title "$ProductName - atualizacao" -Message 'Nao foi possivel reiniciar para atualizar.' -IconKind Warning
+        return
+    }
+    if (-not $script:PythonExe -or -not (Test-Path -LiteralPath $script:PythonExe)) {
+        Write-TrayLog 'Python nao encontrado para reiniciar.'
+        Show-Balloon -Title "$ProductName - atualizacao" -Message 'Python nao encontrado para reiniciar.' -IconKind Warning
+        return
+    }
     try {
-        [void]$proc.Start()
-        $ui = Show-UpdateModal
-        $lastPct = -1
-        while (-not $proc.HasExited) {
-            if (Test-Path -LiteralPath $progressFile) {
-                try {
-                    $j = Get-Content -LiteralPath $progressFile -Raw -Encoding UTF8 | ConvertFrom-Json
-                    $pct = [int]$j.percent
-                    if ($pct -lt 0) { $pct = 0 }
-                    if ($pct -gt 100) { $pct = 100 }
-                    if ($pct -ne $lastPct) {
-                        $lastPct = $pct
-                        $ui.Bar.Value = $pct
-                        $ui.Pct.Text = ("{0}%" -f $pct)
-                        if ($j.status) { $ui.Label.Text = [string]$j.status }
-                    }
-                } catch { }
-            }
-            [System.Windows.Forms.Application]::DoEvents()
-            Start-Sleep -Milliseconds 120
-        }
-        $out = $proc.StandardOutput.ReadToEnd()
-        $err = $proc.StandardError.ReadToEnd()
+        $argLine = Get-UpdateRestartArguments -WaitPid $PID -HelperPath $helper
+        Start-Process -FilePath 'powershell.exe' -ArgumentList $argLine -WindowStyle Hidden | Out-Null
     } catch {
-        Write-TrayLog ("Erro ao iniciar atualizacao: " + $_.Exception.Message)
-        if ($ui) { try { $ui.Form.Close(); $ui.Form.Dispose() } catch { } }
-        if (-not $Silent) { Show-Balloon -Title "$ProductName - atualizacao" -Message 'Nao foi possivel iniciar a atualizacao.' }
+        Write-TrayLog ("Falha ao iniciar auxiliar de reinicio: " + $_.Exception.Message)
+        Show-Balloon -Title "$ProductName - atualizacao" -Message 'Nao foi possivel reiniciar para atualizar.' -IconKind Warning
         return
     }
-    try { $ui.Bar.Value = 100; $ui.Pct.Text = '100%'; [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 700 } catch { }
-    try { $ui.Form.Close(); $ui.Form.Dispose() } catch { }
-    $res = $null
-    try { $res = $out | ConvertFrom-Json } catch { }
-    if ($res -and $res.ok -and $res.updated) {
-        Write-TrayLog ("Atualizacao aplicada: " + [string]$res.commit)
-        Show-Balloon -Title "$ProductName - atualizado" -Message 'Atualizacao concluida. Reiniciando o servico...'
-        Set-Service 'restart'
-        Restart-WebServer
-        $vbs = Join-Path $AppRoot 'tray\launch_tray.vbs'
-        if (Test-Path -LiteralPath $vbs) {
-            try { Start-Process -FilePath 'cmd.exe' -WindowStyle Hidden -ArgumentList '/c', ('timeout /t 2 /nobreak >nul & wscript "' + $vbs + '"') } catch { }
+    Write-TrayLog ("Reinicio para atualizar solicitado (PID " + $PID + ").")
+    try { if ($script:NotifyIcon) { $script:NotifyIcon.Visible = $false; $script:NotifyIcon.Dispose() } } catch { }
+    [Environment]::Exit(0)
+}
+
+function Start-BackgroundUpdate {
+    param([switch]$Manual)
+    if ($script:UpdateProcess) {
+        if ($Manual) { Show-Balloon -Title "$ProductName - atualizacao" -Message 'Atualizacao ja em andamento.' }
+        return
+    }
+    $progressFile = Get-UpdateProgressPath -DataDir $DataDir
+    Remove-Item -LiteralPath $progressFile -Force -ErrorAction SilentlyContinue
+    $proc = Start-UpdateProcess -PythonExe $script:PythonExe -AppRoot $AppRoot -ProgressFile $progressFile
+    if (-not $proc) {
+        Write-TrayLog 'Nao foi possivel iniciar o processo de atualizacao.'
+        if ($Manual) { Show-Balloon -Title "$ProductName - atualizacao" -Message 'Nao foi possivel iniciar a atualizacao.' -IconKind Warning }
+        return
+    }
+    $script:UpdateProcess = $proc
+    $script:UpdateProcessManual = [bool]$Manual
+    Write-TrayLog ("Verificacao de atualizacao iniciada em segundo plano (manual=" + [bool]$Manual + ").")
+    if ($Manual) { Show-Balloon -Title "$ProductName - atualizacao" -Message 'Verificando e aplicando atualizacoes em segundo plano...' }
+}
+
+function Complete-BackgroundUpdate {
+    $proc = $script:UpdateProcess
+    if (-not $proc) { return }
+    $manual = $script:UpdateProcessManual
+    $r = Read-UpdateProcessResult -Process $proc
+    try { $proc.Dispose() } catch { }
+    $script:UpdateProcess = $null
+    $script:UpdateProcessManual = $false
+    $res = $r.Result
+    if ($res -and $res.busy) {
+        Write-TrayLog 'Atualizador ocupado; nova tentativa no proximo ciclo.'
+        if ($manual) { Show-Balloon -Title "$ProductName - atualizacao" -Message 'Atualizacao ja em andamento.' }
+    } elseif ($res -and $res.ok -and $res.updated) {
+        $commit = [string]$res.commit
+        Write-TrayLog ("Atualizacao aplicada em segundo plano: " + $commit)
+        Update-RestartMenuItem
+        $state = Read-UpdateState -Path $script:UpdateStatePath
+        if (-not $state) { $state = [pscustomobject]@{ pending_restart = $true; commit = $commit; notified_commit = '' } }
+        if (Test-UpdateNotificationDue -State $state -Commit $commit) {
+            Show-Balloon -Title "$ProductName - atualizacao pronta" -Message 'Atualizacao pronta. Clique para reiniciar ou use o menu do icone.' -PreferBalloon
+            [void](Invoke-Cli -CliArgs @('update', '--mark-notified', $commit, '--json') -TimeoutMs 30000)
         }
-        try { if ($script:NotifyIcon) { $script:NotifyIcon.Visible = $false; $script:NotifyIcon.Dispose() } } catch { }
-        [Environment]::Exit(0)
-        return
-    }
-    if ($res -and $res.ok -and -not $res.updated) {
-        if (-not $Silent) { Show-Balloon -Title "$ProductName" -Message ([string]$res.message) }
+    } elseif ($res -and $res.ok -and -not $res.updated) {
+        Write-TrayLog 'Sistema ja esta na versao mais recente.'
+        if ($manual) { Show-Balloon -Title "$ProductName" -Message ([string]$res.message) }
+        Update-RestartMenuItem
     } elseif ($res -and $res.error) {
         Write-TrayLog ("Falha na atualizacao: " + [string]$res.error)
-        if (-not $Silent) { Show-Balloon -Title "$ProductName - atualizacao" -Message ("Falha: " + [string]$res.error) }
+        if ($manual) { Show-Balloon -Title "$ProductName - atualizacao" -Message ("Falha: " + [string]$res.error) -IconKind Error }
     } else {
-        Write-TrayLog ("Resposta inesperada do atualizador. err=" + $err)
+        Write-TrayLog ("Resposta inesperada do atualizador. code=" + [string]$r.Code + " err=" + [string]$r.Err)
+        if ($manual) { Show-Balloon -Title "$ProductName - atualizacao" -Message 'Nao foi possivel concluir a atualizacao.' -IconKind Warning }
     }
-    Update-TrayState
+    $script:UpdateNextCheck = (Get-Date).AddMinutes((Get-UpdateIntervalMinutes))
 }
 
 function Set-Service([string]$Action) {
@@ -544,8 +549,15 @@ try {
 
     $item = New-Object System.Windows.Forms.ToolStripMenuItem
     $item.Text = 'Atualizar sistema agora (GitHub)'
-    $item.Add_Click({ Invoke-UpdateFlow })
+    $item.Add_Click({ Start-BackgroundUpdate -Manual })
     [void]$script:Menu.Items.Add($item)
+
+    $item = New-Object System.Windows.Forms.ToolStripMenuItem
+    $item.Text = 'Reiniciar para atualizar'
+    $item.Visible = $false
+    $item.Add_Click({ Invoke-RestartForUpdate })
+    [void]$script:Menu.Items.Add($item)
+    $script:ItemRestartUpdate = $item
 
     $item = New-Object System.Windows.Forms.ToolStripMenuItem
     $item.Text = 'Central de notificacoes'
@@ -599,17 +611,24 @@ try {
     })
     [void]$script:Menu.Items.Add($item)
 
+    $script:Menu.Add_Opening({ try { Update-RestartMenuItem } catch { } })
     $script:NotifyIcon.ContextMenuStrip = $script:Menu
     $script:NotifyIcon.Add_MouseClick({
         param($sender, $e)
         if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) { Open-Ui }
     })
-    $script:NotifyIcon.Add_BalloonTipClicked({ Open-Ui -Page 'notifications' })
+    $script:NotifyIcon.Add_BalloonTipClicked({
+        try {
+            if (Test-UpdatePending -State (Read-UpdateState -Path $script:UpdateStatePath)) { Invoke-RestartForUpdate; return }
+        } catch { }
+        Open-Ui -Page 'notifications'
+    })
 
     # garante proxy/servico e servidor da UI ao iniciar
     [void](Invoke-Cli -CliArgs @('ensure-server'))
     $st = Invoke-CliJson -CliArgs @('service', 'start', '--json')
     Update-TrayState
+    Update-RestartMenuItem
     $script:LastTrayHandle = [CanalQbTrayNative]::FindWindow('Shell_TrayWnd', $null)
     $script:NotifyIcon.Visible = $true
     Write-TrayLog "Systray iniciado (Startup=$Startup)"
@@ -629,20 +648,24 @@ try {
     })
     $timer.Start()
 
-    # Atualizacao automatica: verifica apos 15s e depois a cada 6 horas
-    $script:NextUpdateCheck = (Get-Date).AddSeconds(15)
+    # Atualizacao automatica em segundo plano: primeira checagem ~20s apos iniciar,
+    # depois a cada UpdateIntervalMinutes (padrao 30). O timer de 1s apenas verifica
+    # se o processo Python oculto terminou; nenhuma janela e aberta.
+    $script:UpdateNextCheck = (Get-Date).AddSeconds(20)
     $updTimer = New-Object System.Windows.Forms.Timer
-    $updTimer.Interval = 60000
+    $updTimer.Interval = 1000
     $updTimer.Add_Tick({
         try {
-            if ((Get-Date) -lt $script:NextUpdateCheck) { return }
-            $script:NextUpdateCheck = (Get-Date).AddHours(6)
-            $chk = Invoke-CliJson -CliArgs @('update', '--check', '--json') -TimeoutMs 30000
-            if ($chk -and $chk.ok -and $chk.update_available) {
-                Write-TrayLog ("Nova atualizacao disponivel: " + [string]$chk.remote)
-                Invoke-UpdateFlow
+            if ($script:UpdateProcess) {
+                if ($script:UpdateProcess.HasExited) { Complete-BackgroundUpdate }
+                return
             }
-        } catch { }
+            if ((Get-Date) -lt $script:UpdateNextCheck) { return }
+            $script:UpdateNextCheck = (Get-Date).AddMinutes((Get-UpdateIntervalMinutes))
+            Start-BackgroundUpdate
+        } catch {
+            Write-TrayLog ("Erro no ciclo de atualizacao: " + $_.Exception.Message)
+        }
     })
     $updTimer.Start()
 

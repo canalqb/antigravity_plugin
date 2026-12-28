@@ -1171,7 +1171,12 @@ def is_serving(port: int | None = None) -> bool:
 
 
 def ensure_server() -> str:
-    """Garante o servidor da UI rodando em segundo plano; devolve a URL."""
+    """Garante o servidor da UI rodando em segundo plano; devolve a URL.
+
+    Antes de lancar um novo processo aguarda a trava de copia do atualizador em segundo plano
+    (para nao subir no meio de uma copia de arquivos) e, ao iniciar com sucesso, limpa o
+    pending_restart porque o servidor novo ja carregou o codigo atualizado.
+    """
     port = proxy_manager.get_web_port()
     url = "http://127.0.0.1:%d/" % port
     if is_serving(port):
@@ -1179,6 +1184,12 @@ def ensure_server() -> str:
     import subprocess
     import sys
     import time
+
+    try:
+        from . import updater
+        updater.wait_copy_lock(timeout=15.0)
+    except Exception:
+        pass
 
     log = paths.logs_dir() / "ui-server.log"
     creation = 0
@@ -1201,8 +1212,16 @@ def ensure_server() -> str:
                              creationflags=creation, close_fds=True)
     except Exception:
         return url
+    started = False
     for _ in range(40):
         time.sleep(0.25)
         if is_serving(port):
+            started = True
             break
+    if started:
+        try:
+            from . import updater
+            updater.clear_pending_restart()
+        except Exception:
+            pass
     return url

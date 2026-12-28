@@ -97,6 +97,18 @@ def set_preference(task_type: str, primary_model_id: str | None, fallback_model_
     return pref
 
 
+def _ordered_credentials_raw(provider_id: str) -> list[dict]:
+    conn = db.connect()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM credentials WHERE provider_id=? AND enabled=1 ORDER BY priority ASC, created_at ASC",
+            (provider_id,),
+        ).fetchall()
+    finally:
+        conn.close()
+    return [db.row_to_dict(r) for r in rows]
+
+
 def _ordered_credentials(provider_id: str, prefer_id: str | None = None,
                          policy: str = "auto") -> list[dict]:
     conn = db.connect()
@@ -107,7 +119,7 @@ def _ordered_credentials(provider_id: str, prefer_id: str | None = None,
         ).fetchall()
     finally:
         conn.close()
-    creds = [db.row_to_dict(r) for r in rows]
+    creds = [db.row_to_dict(r) for r in rows if providers._credential_secret_is_valid(db.row_to_dict(r))]
     if (policy or "auto").lower() == "first":
         return creds[:1]
     if prefer_id:
@@ -252,10 +264,17 @@ def _try_model_once(model: dict, messages: list[dict], max_tokens: int = 32,
     auth_none = (provider.get("auth_type") or "bearer").lower() == "none"
     tried_without_token = False
     if not creds:
-        # Mesmo quando auth_type != 'none', tenta 1 chamada sem token:
-        # alguns modelos/fornecedores gratuitos funcionam sem autenticacao.
-        tried_without_token = not auth_none
-        creds = [{"id": None, "label": "(sem token)" if tried_without_token else "(sem autenticacao)", "secret_mask": "", "secret": ""}]
+        # Regra: fornecedor com auth_type != 'none' sem credencial ativa com segredo decifravel
+        # nao faz chamada de rede (nem "tenta sem token").
+        creds = [db.row_to_dict(r) for r in _ordered_credentials_raw(provider["id"])]
+        creds = [c for c in creds if providers._credential_secret_is_valid(c)]
+    if not creds:
+        if auth_none:
+            creds = [{"id": None, "label": "(sem autenticacao)", "secret_mask": "", "secret": ""}]
+        else:
+            return {"ok": False, "status": providers.STATE_NO_TOKEN,
+                    "message": "Fornecedor sem token ativo: cadastre um token para usar este modelo.",
+                    "attempts": []}
 
     attempts_log = []
     last = {"ok": False, "status": "unknown_error", "message": "Falha desconhecida"}
@@ -556,18 +575,16 @@ def retest_unavailable_models(
                ORDER BY COALESCE(m.last_verified_at, '') ASC""",
             (providers.STATE_UNSUPPORTED_API, providers.STATE_MODEL_NOT_SUPPORTED),
         ).fetchall()
-        cred_provs = {
-            r["provider_id"]
-            for r in conn.execute("SELECT DISTINCT provider_id FROM credentials WHERE enabled=1").fetchall()
-        }
+        token_by_prov: dict[str, bool] = {}
+        for r in conn.execute("SELECT id, auth_type FROM providers").fetchall():
+            token_by_prov[r["id"]] = providers._conn_has_access_token(conn, r["id"], r["auth_type"])
     finally:
         conn.close()
 
     due: list[dict] = []
     for r in rows:
         d = db.row_to_dict(r)
-        auth_none = (d.get("auth_type") or "bearer").lower() == "none"
-        if not auth_none and d["provider_id"] not in cred_provs:
+        if not token_by_prov.get(d["provider_id"], False):
             continue
         if providers.chat_incompatibility_reason(d):
             continue

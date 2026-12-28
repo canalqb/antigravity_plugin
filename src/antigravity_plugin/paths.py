@@ -33,11 +33,19 @@ def version() -> str:
 
 
 def _local_appdata() -> Path:
-    return Path(os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local"))
+    """Base de dados do usuario: LOCALAPPDATA no Windows; XDG_DATA_HOME (~/.local/share) fora dele."""
+    if os.name == "nt":
+        return Path(os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local"))
+    xdg = (os.environ.get("XDG_DATA_HOME") or "").strip()
+    if xdg:
+        return Path(xdg)
+    return Path.home() / ".local" / "share"
 
 
 def default_install_dir() -> Path:
-    return _local_appdata() / "Programs" / APP_ID
+    if os.name == "nt":
+        return _local_appdata() / "Programs" / APP_ID
+    return _local_appdata() / APP_ID
 
 
 def data_dir() -> Path:

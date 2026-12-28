@@ -246,6 +246,8 @@ class OpenCodeSyncTests(_Base):
                          ["anthropic/claude-opus-5-6", "Beta/model", "z-ai/glm-5.3-flash"])
 
     def test_resolve_gateway_model_accepts_thinking_disabled_suffix(self):
+        from antigravity_plugin import providers
+        providers.add_credential("tokenrouter", "t1", "sk-TR-1111")
         conn = db.connect()
         try:
             ts = db.now_iso()

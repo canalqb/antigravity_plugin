@@ -57,11 +57,19 @@ def cmd_init(args) -> int:
 def cmd_update(args) -> int:
     if args.mark_current:
         res = updater.mark_current()
+    elif getattr(args, "state", False):
+        res = updater.state()
+    elif getattr(args, "clear_pending", False):
+        res = updater.clear_pending_restart()
+    elif getattr(args, "mark_notified", None):
+        res = updater.mark_notified(args.mark_notified)
     elif args.check:
         res = updater.check_update()
     else:
         res = updater.apply_update(progress_file=args.progress_file or None, force=bool(args.force))
     _out(res, args.json)
+    if res.get("busy"):
+        return 0
     return 0 if res.get("ok") else 1
 
 
@@ -386,6 +394,9 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("update")
     s.add_argument("--check", action="store_true", default=False)
     s.add_argument("--mark-current", action="store_true", default=False)
+    s.add_argument("--state", action="store_true", default=False)
+    s.add_argument("--clear-pending", action="store_true", default=False)
+    s.add_argument("--mark-notified", default="")
     s.add_argument("--force", action="store_true", default=False)
     s.add_argument("--progress-file", default="")
     s.add_argument("--json", action="store_true", default=False)

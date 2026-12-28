@@ -3,6 +3,19 @@
 Todas as mudanças relevantes do projeto são registradas aqui.
 Formato baseado em Keep a Changelog; versão em `VERSION` (fonte única).
 
+## [Não lançado] — 28/12/2026
+
+### Adicionado
+- **Atualização automática em segundo plano na bandeja** (design em `docs/superpowers/specs/2026-12-27-systray-auto-update-design.md`): `tray/update_helpers.ps1` (leitura tolerante de `update_state.json`, intervalo, deduplicação de notificação, processo oculto), `tray/restart_for_update.ps1` (aguarda a bandeja antiga, reinicia serviço e servidor da interface, limpa `pending_restart`, relança a bandeja) e fluxo sem modal em `tray/antigravity_tray.ps1` (item **Reiniciar para atualizar**, balão único por commit via `--mark-notified`).
+- `updater.py`: travas `update_run.lock`/`update_copy.lock` com recuperação de trava obsoleta, manifesto `update_manifest.json` (remoção de obsoletos apenas do manifesto), cópia arquivo por arquivo com retentativa, `pending_restart`, `last_check_at`/`last_error`, `state()`, `clear_pending_restart()`, `mark_notified()`.
+- CLI `update --state`, `--clear-pending`, `--mark-notified <commit>`; `ensure_server` aguarda a trava de cópia e limpa `pending_restart` ao subir um servidor novo.
+- Testes `tests/test_updater_background.py` (17) e `tests/test_tray_update.py` (10; executados apenas com `powershell.exe` disponível).
+- Portabilidade: `security.py` com import lazy de `ctypes.wintypes` e proteção local forte (`secret.key` 0600, SHA-256 + HMAC-SHA256, prefixo `lkey:v1:`) fora do Windows; `startup.py` e `start_tray()` como no-op fora do Windows; `paths.py` com XDG; `tests/test_linux_portability.py`.
+
+### Corrigido
+- **Modelos sem token ativo deixam de aparecer na lista do Antigravity e no gateway**: `providers.list_models`, `list_gateway_models`, `resolve_gateway_model`, `get_model`, `list_antigravity_models_state`, `set_antigravity_models` e `enable_free_models_in_antigravity` exigem token ativo/decifrável quando `auth_type != 'none'`; `proxy_manager._build_addon_model_list`/`write_addon_models`/`sync_antigravity_models_from_file` pulam esses modelos (`skipped_no_token`, `tokenless_skipped`) e `routing._try_model_once` responde `sem_token` sem chamada HTTP. UI mostra "sem token — fora da lista" e recusa adicionar com aviso.
+- `update_state.json` e o fluxo da bandeja: falha em segundo plano fica só em `tray.log`; nenhuma atualização reinicia o plugin sozinha.
+
 ## [1.2.1] — 27/12/2026
 
 ### Corrigido

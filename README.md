@@ -34,6 +34,12 @@ Antigravity IDE  ──►  http://127.0.0.1:50999 (proxy local)
 
 ## Notas de atualização
 
+### Não lançado (em desenvolvimento, após 1.2.1)
+
+- **Atualização automática em segundo plano na bandeja**: a systray verifica o GitHub ~20 s após iniciar e a cada 30 minutos (ajustável por `ANTIGRAVITY_UPDATE_INTERVAL_MINUTES`, mínimo 5) em um processo Python oculto, sem janela modal e sem interromper o uso. Ao aplicar, mostra um único balão por versão (*Atualizacao pronta...*) e o item **Reiniciar para atualizar** no menu; o reinício (serviço, servidor da interface e bandeja) só acontece quando o usuário clica no item ou no balão. Falhas em segundo plano vão apenas para `tray.log`. O atualizador ganhou travas de execução e cópia, manifesto de arquivos instalados (limpeza de obsoletos) e `pending_restart` em `update_state.json`; novos comandos `update --state`, `--clear-pending` e `--mark-notified <commit>`.
+- **Regra da lista do Antigravity**: modelos de fornecedores com `auth_type` diferente de `none` que não tenham token ativo/decifrável deixam de ser listados como disponíveis (aparecem em "Sem token — fora da lista", apenas informativos), não são gravados no `custom_models.json` do complemento, são ignorados na leitura do arquivo e não são executados pelo gateway (`sem_token`). Fornecedores sem autenticação (`auth_type = none`) continuam funcionando normalmente.
+- **Portabilidade fora do Windows**: `security.py` não importa mais `ctypes.wintypes` no nível do módulo e protege segredos fora do Windows com chave local `secret.key` (permissão 0600, fluxo SHA-256 + HMAC-SHA256, prefixo `lkey:v1:`); valores legados `b64:` continuam legíveis. `startup.py` e `proxy_manager.start_tray()` viram no-op fora do Windows e `paths.py` usa `XDG_DATA_HOME`/`~/.local/share` em vez de `~/AppData/Local`.
+
 ### Versão 1.2.1 — 27/12/2026
 
 - **Correção da Central de notificações**: abrir o detalhe de uma notificação voltou a funcionar (`TypeError: ico is not a function` em `explainNotif`), com o botão **Revalidar token** exibindo o ícone correto; o mesmo ajuste preventivo foi aplicado ao diálogo de confirmação.
@@ -167,12 +173,14 @@ O ícone **Antigravity plugin canalqb** usa `assets/tray.ico` (16, 20, 24, 32, 4
 3. `Abrir Provedores e Modelos`
 4. `Configurações…` / `Alterar porta de acesso…` (diálogo com validação e reversão)
 5. `Atualizar catálogos agora`
-6. `Central de notificações`
-7. `Serviço` → Iniciar / Parar / Reiniciar
-8. `Iniciar com o Windows` (marca de seleção)
-9. `Abrir pasta de logs`
-10. `Sobre / Versão`
-11. `Sair`
+6. `Atualizar sistema agora (GitHub)` — mesma atualização silenciosa em segundo plano, com balões de início/resultado por ser ação manual
+7. `Reiniciar para atualizar (<commit curto>)` — visível apenas quando há atualização aplicada aguardando reinício
+8. `Central de notificações`
+9. `Serviço` → Iniciar / Parar / Reiniciar
+10. `Iniciar com o Windows` (marca de seleção)
+11. `Abrir pasta de logs`
+12. `Sobre / Versão`
+13. `Sair`
 
 A interface local fica em **http://127.0.0.1:50998/** (somente localhost) com as abas **Visão geral**, **Fornecedores**, **Modelos**, **Modelos no Antigravity**, **Agentes de IA**, **Lista de MCPs**, **Notificações** e **Configurações**.
 
@@ -186,7 +194,7 @@ A interface local fica em **http://127.0.0.1:50998/** (somente localhost) com as
 - **Adicionar modelo customizado:** botão **+ Adicionar modelo customizado** nas abas Modelos e Visão geral, com dica passo a passo (escolher fornecedor, identificador exato, nome, contexto, saída e capacidades).
 - **Listas e tabelas:** exibem 5 linhas por vez com barra de rolagem e campo de pesquisa que filtra qualquer palavra de qualquer coluna conforme o usuário digita (Fornecedores, Modelos, Preferências e Notificações).
 - **Tokens por fornecedor:** o token cadastrado alimenta automaticamente todos os modelos daquele fornecedor. É possível ter vários tokens com prioridade; quando um atinge limite temporário/cota, o próximo é acionado e uma notificação é criada com provedor e máscara (`...A82F`).
-- **Segurança:** tokens protegidos com Windows **DPAPI** no `plugin.db`; nunca aparecem completos na interface, logs ou notificações. A exportação de diagnóstico omite credenciais.
+- **Segurança:** tokens protegidos com Windows **DPAPI** no `plugin.db` (fora do Windows, chave local `secret.key` com permissão 0600 e autenticação HMAC-SHA256, prefixo `lkey:v1:`); nunca aparecem completos na interface, logs ou notificações. A exportação de diagnóstico omite credenciais.
 - **Edição de modelo:** modo Simples e Avançado com `invoke_url`, `stream`, `payload`, `model`, `state`, `headers`, `timeout`, `connect_timeout`, `read_timeout`, `token_limits`, `advanced_parameters`, QR e restauração do padrão (diff preserva o template do fornecedor).
 - **Sincronização de catálogos:** na inicialização, ao abrir a interface e pelo botão "Atualizar agora". Modelos novos entram; metadados são atualizados; ausentes só saem do catálogo ativo após **2 sincronizações consecutivas bem-sucedidas** (carência) e nunca por falha de rede/timeout. Queda brusca (>50%) é tratada como suspeita e não remove modelos. Histórico e configurações são preservados.
 - **Meu modelo preferido:** por finalidade (`general`, `programming`, `research`, `analysis`, `image`, `video`, `writing`, `reasoning`), com modelo principal, alternativos sem limite, política de credencial, failover automático e permissão de fallback entre fornecedores.
@@ -284,7 +292,7 @@ abc/
 ├── assets/tray.ico, assets/tray_preview.png
 ├── install/INSTALADOR.ps1
 ├── src/antigravity_plugin/ (nucleo Python + ui.html)
-├── tray/antigravity_tray.ps1, tray/launch_tray.vbs
+├── tray/antigravity_tray.ps1, tray/update_helpers.ps1, tray/restart_for_update.ps1, tray/launch_tray.vbs
 ├── tests/test_plugin.py
 ├── docs/ (documentacao de apoio)
 ├── DOCUMENTACAO_COMPLETA.md

@@ -13,8 +13,11 @@ UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\\" + paths
 
 
 def _winreg():
-    import winreg
-
+    """Devolve o modulo winreg ou None fora do Windows."""
+    try:
+        import winreg
+    except ImportError:
+        return None
     return winreg
 
 
@@ -32,8 +35,10 @@ def startup_command() -> str:
 
 
 def is_startup_enabled() -> bool:
+    winreg = _winreg()
+    if winreg is None:
+        return False
     try:
-        winreg = _winreg()
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_READ) as key:
             try:
                 winreg.QueryValueEx(key, VALUE_NAME)
@@ -46,6 +51,8 @@ def is_startup_enabled() -> bool:
 
 def set_startup(enabled: bool, origin: str = "ui") -> dict:
     winreg = _winreg()
+    if winreg is None:
+        return {"ok": False, "enabled": False, "message": "Iniciar com o Windows suportado apenas no Windows."}
     try:
         if enabled:
             with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
@@ -63,8 +70,10 @@ def set_startup(enabled: bool, origin: str = "ui") -> dict:
 
 
 def read_uninstall_info() -> dict:
+    winreg = _winreg()
+    if winreg is None:
+        return {}
     try:
-        winreg = _winreg()
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY, 0, winreg.KEY_READ) as key:
             out = {}
             i = 0

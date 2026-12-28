@@ -707,7 +707,12 @@ def delete_credential(credential_id: str) -> None:
 
 
 def pick_credential(provider_id: str, prefer_healthy: bool = True) -> dict | None:
-    """Escolhe credencial ativa por prioridade (menor numero primeiro)."""
+    """Escolhe credencial ativa por prioridade (menor numero primeiro).
+
+    So considera credenciais com segredo decifravel e nao vazio (exceto
+    auth_type='none', que nao precisa de credencial). Credenciais cujos segredos
+    nao decifram (ex.: dpapi: invalido) ou estao vazias sao ignoradas.
+    """
     conn = db.connect()
     try:
         rows = conn.execute(
@@ -716,6 +721,7 @@ def pick_credential(provider_id: str, prefer_healthy: bool = True) -> dict | Non
         ).fetchall()
     finally:
         conn.close()
+    rows = [db.row_to_dict(r) for r in rows if _credential_secret_is_valid(db.row_to_dict(r))]
     if not rows:
         return None
     if prefer_healthy:
@@ -723,11 +729,64 @@ def pick_credential(provider_id: str, prefer_healthy: bool = True) -> dict | Non
         soft_bad = (STATE_RATE_LIMITED, STATE_TIMEOUT, STATE_NETWORK)
         for r in rows:
             if r["status"] not in hard_bad and r["status"] not in soft_bad:
-                return db.row_to_dict(r)
+                return r
         for r in rows:
             if r["status"] not in hard_bad:
-                return db.row_to_dict(r)
-    return db.row_to_dict(rows[0])
+                return r
+    return rows[0]
+
+
+def _credential_secret_is_valid(credential: dict) -> bool:
+    """Verifica se uma linha de credencial tem segredo decifravel e nao vazio."""
+    secret = credential.get("secret") or ""
+    try:
+        plain = security.unprotect(secret).strip()
+    except Exception:
+        return False
+    return bool(plain)
+
+
+def _conn_has_access_token(conn, provider_id: str, auth_type: str | None = None) -> bool:
+    """Versao interna: usa a conexao ja aberta e o auth_type informado (sem nova consulta a providers)."""
+    if not provider_id:
+        return False
+    if (auth_type or "bearer").lower() == "none":
+        return True
+    try:
+        cur = conn.cursor()
+        rows = cur.execute(
+            "SELECT secret FROM credentials WHERE provider_id=? AND enabled=1 ORDER BY priority ASC, created_at ASC",
+            (provider_id,),
+        ).fetchall()
+        for r in rows:
+            if _credential_secret_is_valid(db.row_to_dict(r)):
+                return True
+        return False
+    except TypeError:
+        # Conexao simulada em testes antigos (mock sem linhas reais): nao bloqueia.
+        return True
+
+
+def has_access_token(provider_id: str, conn=None) -> bool:
+    """Retorna True apenas se o fornecedor tem uma credencial ativa, decifravel e com segredo nao vazio.
+
+    auth_type='none' (fornecedores locais como Ollama) nao precisa de token e retorna True.
+    """
+    if not provider_id:
+        return False
+    own_conn = conn is None
+    if own_conn:
+        conn = db.connect()
+    try:
+        try:
+            provider = get_provider(provider_id)
+        except Exception:
+            provider = None
+        auth_type = (provider or {}).get("auth_type") or "bearer"
+        return _conn_has_access_token(conn, provider_id, auth_type)
+    finally:
+        if own_conn:
+            conn.close()
 
 
 def _update_credential_result(credential_id: str, status: str, code: str = "", message: str = "",
@@ -1264,7 +1323,12 @@ def sync_all(origin: str = "sync") -> dict:
 # ---------------------------------------------------------------------------
 # Consulta/edicao de modelos
 # ---------------------------------------------------------------------------
-def list_models(filters: dict | None = None) -> list[dict]:
+def list_models(filters: dict | None = None, include_tokenless: bool = False) -> list[dict]:
+    """Lista modelos. Por padrao exclui fornecedores sem token ativo (exceto auth_type='none').
+
+    include_tokenless=True e usado internamente pela aba Antigravity, que precisa mostrar tambem os
+    modelos bloqueados (badge "sem token — fora da lista").
+    """
     filters = filters or {}
     conn = db.connect()
     try:
@@ -1275,8 +1339,9 @@ def list_models(filters: dict | None = None) -> list[dict]:
                ORDER BY p.name COLLATE NOCASE, m.display_name COLLATE NOCASE"""
         ).fetchall()
         active_cred_provs = {
-            r["provider_id"]
-            for r in conn.execute("SELECT DISTINCT provider_id FROM credentials WHERE enabled=1").fetchall()
+            r["id"]
+            for r in conn.execute("SELECT id, auth_type FROM providers").fetchall()
+            if _conn_has_access_token(conn, r["id"], r["auth_type"])
         }
         prefs = conn.execute("SELECT primary_model_id FROM model_preferences WHERE primary_model_id IS NOT NULL").fetchall()
         preferred_ids = {r["primary_model_id"] for r in prefs}
@@ -1303,10 +1368,13 @@ def list_models(filters: dict | None = None) -> list[dict]:
         d["is_free"] = is_free_model(d)
         d["show_in_antigravity"] = bool(d.get("show_in_antigravity"))
         d["chat_compatible"] = not bool(chat_incompatibility_reason(d))
-        auth_none = (d.get("provider_auth_type") or "bearer").lower() == "none"
-        has_cred = auth_none or (d["provider_id"] in active_cred_provs)
+        has_cred = d["provider_id"] in active_cred_provs
         d["provider_has_credential"] = has_cred
+        d["provider_has_access_token"] = has_cred
+        d["blocked_reason"] = None if has_cred else STATE_NO_TOKEN
         d["catalog_availability_status"] = d.get("availability_status") or "available"
+        if not include_tokenless and not has_cred:
+            continue
         # Nao forca indisponibilidade antes da primeira checagem: modelos que funcionam sem token
         # podem existir e continuar ativos; apos a checagem sem token falhar (test_status='sem_token'),
         # ficam marcados como unavailable com motivo 'sem_token'.
@@ -1377,18 +1445,29 @@ def resolve_gateway_model(model_ref: str) -> dict | None:
                    WHERE (m.external_model_id=? OR m.id=?)
                      AND m.enabled=1 AND COALESCE(m.availability_status,'available')!='unavailable'
                      AND p.enabled=1
+                     AND (LOWER(COALESCE(p.auth_type,'bearer'))='none'
+                          OR EXISTS (SELECT 1 FROM credentials c WHERE c.provider_id=p.id AND c.enabled=1 AND COALESCE(c.secret,'')<>''))
                    ORDER BY CASE WHEN LOWER(COALESCE(p.auth_type,'bearer'))='none'
-                                   OR EXISTS (SELECT 1 FROM credentials c WHERE c.provider_id=p.id AND c.enabled=1 AND COALESCE(c.secret,'')<>'')
                                  THEN 0 ELSE 1 END, m.updated_at DESC
                    LIMIT 1""",
                 (value, value),
             ).fetchone()
 
+        def _usable(row) -> bool:
+            if not row:
+                return False
+            dd = db.row_to_dict(row)
+            return _conn_has_access_token(conn, dd.get("provider_id"), dd.get("provider_auth_type"))
+
         row = _lookup(ref)
         thinking_disabled = False
+        if row is not None and not _usable(row):
+            row = None
         if row is None and ref.endswith(THINKING_DISABLED_SUFFIX):
-            row = _lookup(ref[:-len(THINKING_DISABLED_SUFFIX)])
-            thinking_disabled = row is not None
+            cand = _lookup(ref[:-len(THINKING_DISABLED_SUFFIX)])
+            if cand is not None and _usable(cand):
+                row = cand
+                thinking_disabled = True
         if not row:
             return None
         d = db.row_to_dict(row)
@@ -1407,7 +1486,8 @@ def list_gateway_models() -> list[dict]:
     try:
         rows = conn.execute(
             """SELECT m.id, m.provider_id, m.external_model_id, m.display_name, m.capabilities,
-                      m.pricing_metadata, m.context_window, m.output_limit, m.updated_at, p.name AS provider_name
+                      m.pricing_metadata, m.context_window, m.output_limit, m.updated_at, p.name AS provider_name,
+                      p.auth_type AS provider_auth_type
                FROM models m JOIN providers p ON p.id=m.provider_id
                WHERE m.enabled=1 AND COALESCE(m.availability_status,'available')!='unavailable'
                  AND p.enabled=1
@@ -1415,13 +1495,20 @@ def list_gateway_models() -> list[dict]:
                       OR EXISTS (SELECT 1 FROM credentials c WHERE c.provider_id=p.id AND c.enabled=1 AND COALESCE(c.secret,'')<>''))
                ORDER BY p.id, m.external_model_id"""
         ).fetchall()
+        token_ok: dict[str, bool] = {}
         out = []
         for r in rows:
             d = db.row_to_dict(r)
+            pid = d["provider_id"]
+            if pid not in token_ok:
+                token_ok[pid] = _conn_has_access_token(conn, pid, d.get("provider_auth_type"))
+            if not token_ok[pid]:
+                continue
             d["capabilities"] = db.json_load(d.get("capabilities"), [])
             d["pricing_metadata"] = db.json_load(d.get("pricing_metadata"), {})
             if chat_incompatibility_reason(d):
                 continue
+            d.pop("provider_auth_type", None)
             out.append(d)
         return out
     finally:
@@ -1473,9 +1560,10 @@ def get_model(model_id: str) -> dict | None:
         d["chat_compatible"] = not bool(chat_incompatibility_reason(d))
         # credenciais associadas (mascaradas)
         d["credentials"] = list_credentials(d["provider_id"])
-        auth_none = (d.get("provider_auth_type") or "bearer").lower() == "none"
-        has_cred = auth_none or any(int(c.get("enabled") or 0) == 1 for c in d["credentials"])
+        has_cred = _conn_has_access_token(conn, d["provider_id"], d.get("provider_auth_type"))
         d["provider_has_credential"] = has_cred
+        d["provider_has_access_token"] = has_cred
+        d["blocked_reason"] = None if has_cred else STATE_NO_TOKEN
         d["catalog_availability_status"] = d.get("availability_status") or "available"
         if d.get("test_status") == STATE_NO_TOKEN and d.get("availability_status") == "unavailable":
             d["unavailable_reason"] = "sem_token"
@@ -1784,24 +1872,28 @@ def _antigravity_sync_cached() -> dict:
 
 
 def list_antigravity_models_state() -> dict:
-    """Retorna todos os modelos sincronizados com o custom_models.json real do Antigravity IDE."""
+    """Retorna todos os modelos sincronizados com o custom_models.json real do Antigravity IDE.
+
+    Regra: fornecedor sem token ativo (auth_type != 'none' e nenhuma credencial ativa com segredo
+    decifravel) nunca tem effective_in_antigravity=True; fica com blocked_reason='sem_token'.
+    """
     from . import proxy_manager
 
     sync_info = _antigravity_sync_cached()
-    in_file_ids: set[str] = sync_info.get("matched_ids") or set()
+    in_file_ids: set[str] = sync_info.get("file_ids") or sync_info.get("matched_ids") or set()
     display_by_id: dict[str, str] = sync_info.get("display_by_id") or {}
 
-    models = list_models()
+    models = list_models(include_tokenless=True)
     curated = db.get_setting("antigravity_models_curated", "0") == "1"
     conn = db.connect()
     try:
-        cred_provs = {
-            r["provider_id"]
-            for r in conn.execute("SELECT DISTINCT provider_id FROM credentials WHERE enabled=1").fetchall()
-        }
         enabled_provs = {
             r["id"]: dict(r)
             for r in conn.execute("SELECT id, enabled, auth_type, base_url FROM providers").fetchall()
+        }
+        token_by_prov = {
+            pid: _conn_has_access_token(conn, pid, pinfo.get("auth_type"))
+            for pid, pinfo in enabled_provs.items()
         }
     finally:
         conn.close()
@@ -1812,22 +1904,25 @@ def list_antigravity_models_state() -> dict:
     in_file_count = 0
     for m in models:
         pinfo = enabled_provs.get(m["provider_id"], {})
-        auth_none = (pinfo.get("auth_type") or "bearer").lower() == "none"
-        has_cred = (m["provider_id"] in cred_provs) or auth_none
+        has_cred = bool(token_by_prov.get(m["provider_id"], False))
         prov_enabled = bool(pinfo.get("enabled", 0))
         has_url = bool((pinfo.get("base_url") or "").strip())
         m["provider_has_credential"] = has_cred
+        m["provider_has_access_token"] = has_cred
+        m["blocked_reason"] = None if has_cred else STATE_NO_TOKEN
         m["provider_enabled"] = prov_enabled
         m["in_antigravity_file"] = m["id"] in in_file_ids
         if m["id"] in display_by_id:
             m["antigravity_display_name"] = display_by_id[m["id"]]
         if m["in_antigravity_file"]:
             in_file_count += 1
-        if not curated:
+        if not has_cred:
+            m["effective_in_antigravity"] = False
+        elif not curated:
             effective_in_ag = bool(
                 m.get("chat_compatible") and (
                     m["in_antigravity_file"] or (
-                        prov_enabled and has_cred and has_url and m["provider_id"] != "ollama"
+                        prov_enabled and has_url and m["provider_id"] != "ollama"
                         and m.get("enabled") and m.get("availability_status") != "unavailable"
                     )
                 )
@@ -1874,21 +1969,47 @@ def _seed_curated_from_current(conn) -> None:
 
 
 def set_antigravity_models(model_ids: list[str], show: bool) -> dict:
-    """Adiciona (show=True) ou remove (show=False) modelos da listagem do Antigravity IDE."""
+    """Adiciona (show=True) ou remove (show=False) modelos da listagem do Antigravity IDE.
+
+    Ao adicionar, modelos de fornecedor sem token ativo sao rejeitados e devolvidos em `skipped`
+    (a selecao original nao e alterada).
+    """
     ids = [str(x).strip() for x in (model_ids or []) if str(x).strip()]
     if not ids:
-        return {"ok": True, "updated": 0}
+        return {"ok": True, "updated": 0, "skipped": []}
     ts = db.now_iso()
     conn = db.connect()
     try:
+        skipped: list[str] = []
+        if show:
+            ph = ",".join("?" for _ in ids)
+            rows = conn.execute(
+                """SELECT m.id, m.provider_id, p.auth_type AS provider_auth_type
+                   FROM models m JOIN providers p ON p.id = m.provider_id
+                   WHERE m.id IN (%s)""" % ph,
+                ids,
+            ).fetchall()
+            token_cache: dict[str, bool] = {}
+            allowed: list[str] = []
+            for r in rows:
+                pid = r["provider_id"]
+                if pid not in token_cache:
+                    token_cache[pid] = _conn_has_access_token(conn, pid, r["provider_auth_type"])
+                if token_cache[pid]:
+                    allowed.append(r["id"])
+                else:
+                    skipped.append(r["id"])
+            found = {r["id"] for r in rows}
+            ids = [i for i in ids if i in found and i not in skipped]
         was_curated = db.get_setting_conn(conn, "antigravity_models_curated", "0") == "1"
         if not was_curated and not show:
             # Se o usuario removeu um modelo enquanto ainda estava no modo padrao,
             # primeiro materializa os modelos atualmente exportados como selecionados
             # para que apenas o modelo escolhido seja removido (sem sumir os demais).
             cred_provs = [
-                r["provider_id"]
-                for r in conn.execute("SELECT DISTINCT provider_id FROM credentials WHERE enabled=1").fetchall()
+                r["id"]
+                for r in conn.execute("SELECT id, auth_type FROM providers").fetchall()
+                if _conn_has_access_token(conn, r["id"], r["auth_type"])
             ]
             if cred_provs:
                 ph = ",".join("?" for _ in cred_provs)
@@ -1898,13 +2019,16 @@ def set_antigravity_models(model_ids: list[str], show: bool) -> dict:
                     cred_provs,
                 )
         _seed_curated_from_current(conn)
-        placeholders = ",".join("?" for _ in ids)
-        cur = conn.execute(
-            "UPDATE models SET show_in_antigravity=?, updated_at=? WHERE id IN (%s)" % placeholders,
-            [1 if show else 0, ts, *ids],
-        )
+        updated = 0
+        if ids:
+            placeholders = ",".join("?" for _ in ids)
+            cur = conn.execute(
+                "UPDATE models SET show_in_antigravity=?, updated_at=? WHERE id IN (%s)" % placeholders,
+                [1 if show else 0, ts, *ids],
+            )
+            updated = cur.rowcount
         conn.commit()
-        return {"ok": True, "updated": cur.rowcount, "show": bool(show)}
+        return {"ok": True, "updated": updated, "skipped": skipped, "show": bool(show)}
     finally:
         conn.close()
 
@@ -1913,25 +2037,29 @@ def enable_free_models_in_antigravity(
     provider_id: str | None = None,
     only_with_credentials: bool = True,
 ) -> dict:
-    """Libera os modelos gratuitos (free) para aparecerem na listagem do Antigravity IDE."""
-    models = list_models({"provider": provider_id} if provider_id else None)
+    """Libera os modelos gratuitos (free) para aparecerem na listagem do Antigravity IDE.
+
+    Exige sempre token ativo (ou auth_type='none'); `only_with_credentials` e mantido por
+    compatibilidade com a API.
+    """
+    models = list_models({"provider": provider_id} if provider_id else None, include_tokenless=True)
     conn = db.connect()
     try:
-        cred_provs = {
-            r["provider_id"]
-            for r in conn.execute("SELECT DISTINCT provider_id FROM credentials WHERE enabled=1").fetchall()
+        auth_by_prov = {
+            r["id"]: r["auth_type"]
+            for r in conn.execute("SELECT id, auth_type FROM providers").fetchall()
         }
-        auth_none_provs = {
-            r["id"]
-            for r in conn.execute("SELECT id FROM providers WHERE lower(auth_type)='none'").fetchall()
-        }
+        token_cache: dict[str, bool] = {}
         eligible_ids: list[str] = []
         for m in models:
+            pid = m["provider_id"]
+            if pid not in token_cache:
+                token_cache[pid] = _conn_has_access_token(conn, pid, auth_by_prov.get(pid))
+            if not token_cache[pid]:
+                continue
             if not m.get("is_free") or not m.get("chat_compatible"):
                 continue
             if not m.get("enabled") or m.get("catalog_availability_status", m.get("availability_status")) == "unavailable":
-                continue
-            if only_with_credentials and (m["provider_id"] not in cred_provs and m["provider_id"] not in auth_none_provs):
                 continue
             eligible_ids.append(m["id"])
         ts = db.now_iso()

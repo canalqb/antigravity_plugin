@@ -47,7 +47,7 @@ class SecurityTests(PluginTestBase):
         from antigravity_plugin import security
         token = "nvapi-teste-1234567890ABCD"
         enc = security.protect(token)
-        self.assertTrue(enc.startswith("dpapi:") or enc.startswith("b64:"))
+        self.assertTrue(enc.startswith("dpapi:") or enc.startswith("lkey:v1:") or enc.startswith("b64:"))
         self.assertNotIn(token, enc)
         self.assertEqual(security.unprotect(enc), token)
         self.assertEqual(security.mask_secret(token), "...ABCD")
@@ -558,6 +558,8 @@ class ModelSyncPreferenceTests(PluginTestBase):
 
     def test_antigravity_tab_syncs_existing_custom_models_json_entries(self):
         from antigravity_plugin import providers
+        providers.add_credential("nvidia", "n1", "nvapi-1111")
+        providers.add_credential("tokenrouter", "t1", "sk-TR-1111")
         addon_dir = self.data / "addon-data"
         addon_dir.mkdir(parents=True, exist_ok=True)
         # Simula modelos ja existentes no Antigravity IDE (incluindo um via relay e um ainda ausente no banco)
@@ -1624,7 +1626,7 @@ class AntigravityTokenRuleTests(PluginTestBase):
         m = self._make_model("aimlapi", "aimlapi/ergo-com-token", show=True)
         providers.add_credential("aimlapi", "", "sk-valida-123")
         entries, keys, skipped = proxy_manager._build_addon_model_list()
-        self.assertEqual(skipped, 0)
+        self.assertEqual(len(skipped), 0)
         found = [e for e in entries if e.get("externalModelName") == m["external_model_id"]]
         self.assertEqual(len(found), 1)
         self.assertEqual(found[0].get("apiKey"), "")

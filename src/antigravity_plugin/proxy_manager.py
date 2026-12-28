@@ -201,8 +201,13 @@ def _slug(text: str) -> str:
 _ADDON_PROVIDER_IDS = ("nvidia", "tokenrouter", "openrouter", "huggingface")
 
 
-def _build_addon_model_list() -> tuple[list[dict], list[str]]:
-    """Monta a lista de modelos para o custom_models.json e as chaves em texto puro (a cifrar)."""
+def _build_addon_model_list() -> tuple[list[dict], list[str], list[str]]:
+    """Monta a lista de modelos para o custom_models.json, as chaves em texto puro (a cifrar) e os ids
+    bloqueados por falta de token ativo.
+
+    Regra: fornecedor com auth_type != 'none' e sem credencial ativa com segredo decifravel nunca
+    exporta modelos (nem os que ja foram testados com sucesso sem token no passado).
+    """
     conn = db.connect()
     try:
         curated = db.get_setting_conn(conn, "antigravity_models_curated", "0") == "1"
@@ -211,6 +216,7 @@ def _build_addon_model_list() -> tuple[list[dict], list[str]]:
         ).fetchall()
         entries: list[dict] = []
         plaintext_keys: list[str] = []
+        skipped: list[str] = []
         used_names: set[str] = set()
         for prov_row in prov_rows:
             prov = db.row_to_dict(prov_row)
@@ -231,11 +237,9 @@ def _build_addon_model_list() -> tuple[list[dict], list[str]]:
                 except Exception:
                     secret = ""
             auth_none = (prov.get("auth_type") or "bearer").lower() == "none"
-            tokenless_tested_only = (not secret) and (not auth_none)
             use_relay = (cred_count >= 2) and not auth_none
             relay_url = "http://127.0.0.1:%d/relay/%s" % (get_web_port(), prov["id"])
             curated_clause = " AND m.show_in_antigravity=1" if curated else ""
-            tokenless_clause = " AND m.tested=1 AND m.test_status='ok'" if tokenless_tested_only else ""
             models = conn.execute(
                 """SELECT m.*,
                           c.invoke_url AS cfg_invoke_url,
@@ -243,10 +247,18 @@ def _build_addon_model_list() -> tuple[list[dict], list[str]]:
                           c.timeout AS cfg_timeout
                    FROM models m LEFT JOIN model_configurations c ON c.model_id = m.id
                    WHERE m.provider_id=? AND m.enabled=1 AND m.availability_status != 'unavailable'
-                     AND COALESCE(c.enabled, 1)=1%s%s
-                   ORDER BY m.display_name COLLATE NOCASE""" % (curated_clause, tokenless_clause),
+                     AND COALESCE(c.enabled, 1)=1%s
+                   ORDER BY m.display_name COLLATE NOCASE""" % curated_clause,
                 (prov["id"],),
             ).fetchall()
+            if (not auth_none) and not secret:
+                # Fornecedor sem token ativo: nenhum modelo pode ser exportado.
+                for mrow in models:
+                    m = db.row_to_dict(mrow)
+                    if providers.chat_incompatibility_reason(m):
+                        continue
+                    skipped.append(m["id"])
+                continue
             for mrow in models:
                 m = db.row_to_dict(mrow)
                 if providers.chat_incompatibility_reason(m):
@@ -296,7 +308,7 @@ def _build_addon_model_list() -> tuple[list[dict], list[str]]:
                     "provider": "nvidia" if prov["id"] == "nvidia" else "custom",
                     "apiFormat": prov.get("api_format") or "openai",
                     "apiUrl": api_url,
-                    "apiKey": "none" if (model_uses_relay or auth_none or tokenless_tested_only) else "",
+                    "apiKey": "none" if (model_uses_relay or auth_none) else "",
                     "externalModelName": external_model_name,
                     "enabled": True,
                     "timeout": int(m.get("cfg_timeout") or 1800000),
@@ -307,14 +319,14 @@ def _build_addon_model_list() -> tuple[list[dict], list[str]]:
                     "supportsThinking": bool("reasoning" in [c.lower() for c in caps] or "thinking" in [c.lower() for c in caps]),
                     "encrypted": False,
                 }
-                if model_uses_relay or auth_none or tokenless_tested_only:
+                if model_uses_relay or auth_none:
                     entry["allowUnauthorized"] = True
                 if model_uses_relay:
                     # Identifica a variante exata (ex.: thinking enabled/disabled) no relay sem alterar o model upstream.
                     entry["customHeaders"] = {"X-CQb-Model-Id": m["id"]}
                 entries.append(entry)
-                plaintext_keys.append("" if (model_uses_relay or auth_none or tokenless_tested_only) else secret)
-        return entries, plaintext_keys
+                plaintext_keys.append("" if (model_uses_relay or auth_none) else secret)
+        return entries, plaintext_keys, skipped
     finally:
         conn.close()
 
@@ -324,9 +336,10 @@ def write_addon_models() -> dict:
 
     Deduplica as chaves unicas antes de acionar o helper Node para manter baixa latencia e memoria.
     """
+    entries, keys, skipped = _build_addon_model_list()
     if not addon_ready():
-        return {"ok": False, "message": "complemento antigravity-add-model nao encontrado", "count": 0}
-    entries, keys = _build_addon_model_list()
+        return {"ok": False, "message": "complemento antigravity-add-model nao encontrado", "count": 0,
+                "skipped_no_token": len(skipped)}
     unique_keys: list[str] = []
     key_index: dict[str, int] = {}
     for k in keys:
@@ -356,9 +369,9 @@ def write_addon_models() -> dict:
         tmp = dest.with_suffix(".json.tmp")
         tmp.write_text(json.dumps({"models": entries}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         os.replace(tmp, dest)
-        return {"ok": True, "count": len(entries), "path": str(dest)}
+        return {"ok": True, "count": len(entries), "path": str(dest), "skipped_no_token": len(skipped)}
     except OSError as exc:
-        return {"ok": False, "message": str(exc), "count": 0}
+        return {"ok": False, "message": str(exc), "count": 0, "skipped_no_token": len(skipped)}
 
 
 # ---------------------------------------------------------------------------
@@ -425,6 +438,11 @@ def set_port(new_port: int, origin: str = "tray") -> dict:
 # ---------------------------------------------------------------------------
 def _provider_for_url(api_url: str, entry: dict | None = None, known_providers: list[dict] | None = None) -> str:
     u = (api_url or "").strip().lower()
+    # 1) Fornecedor explicito da entrada (quando e um id conhecido e nao "custom"/generico).
+    if isinstance(entry, dict):
+        ep = (entry.get("provider") or "").strip().lower()
+        if ep and ep != "custom" and known_providers and any(p.get("id") == ep for p in known_providers):
+            return ep
     m_relay = re.search(r"/relay/([a-z0-9_-]+)", u)
     if m_relay:
         return m_relay.group(1)
@@ -491,14 +509,18 @@ def sync_antigravity_models_from_file() -> dict:
     """
     entries, src = read_addon_models()
     if not entries:
-        return {"path": str(src), "file_count": 0, "matched_ids": set(), "display_by_id": {}, "imported": 0}
+        return {"path": str(src), "file_count": 0, "matched_ids": set(), "file_ids": set(),
+                "display_by_id": {}, "imported": 0, "tokenless_skipped": 0}
     conn = db.connect()
     matched_ids: set[str] = set()
+    file_ids: set[str] = set()
     display_by_id: dict[str, str] = {}
     imported = 0
+    tokenless_skipped = 0
     try:
-        prov_rows = [db.row_to_dict(r) for r in conn.execute("SELECT id, name, base_url FROM providers").fetchall()]
+        prov_rows = [db.row_to_dict(r) for r in conn.execute("SELECT id, name, base_url, auth_type FROM providers").fetchall()]
         known_pids = {p["id"] for p in prov_rows}
+        token_by_prov: dict[str, bool] = {}
         ts = db.now_iso()
         for entry in entries:
             if entry.get("enabled") is False:
@@ -521,8 +543,15 @@ def sync_antigravity_models_from_file() -> dict:
                          "Sincronizado do custom_models.json do Antigravity", ts, ts),
                     )
                     known_pids.add(cid)
-                    prov_rows.append({"id": cid, "name": nm, "base_url": api_url.rstrip("/")})
+                    prov_rows.append({"id": cid, "name": nm, "base_url": api_url.rstrip("/"),
+                                      "auth_type": "none" if entry.get("allowUnauthorized") else "bearer"})
                 pid = cid
+
+            if pid not in token_by_prov:
+                auth_row = conn.execute("SELECT auth_type FROM providers WHERE id=?", (pid,)).fetchone()
+                token_by_prov[pid] = providers._conn_has_access_token(
+                    conn, pid, auth_row["auth_type"] if auth_row else "bearer")
+            provider_has_token = bool(token_by_prov.get(pid))
 
             ext = str(entry.get("externalModelName") or "").strip()
             if not ext:
@@ -543,6 +572,15 @@ def sync_antigravity_models_from_file() -> dict:
                        WHERE m.provider_id=? AND c.model_parameter=?""",
                     (pid, ext),
                 ).fetchone()
+            if not provider_has_token:
+                # Entrada de fornecedor sem token ativo: nao importa nem altera selecao; apenas
+                # registra que existe no arquivo para a UI mostrar "sem token — fora da lista".
+                tokenless_skipped += 1
+                if row:
+                    file_ids.add(row["id"])
+                    if entry.get("displayName"):
+                        display_by_id[row["id"]] = str(entry["displayName"])
+                continue
             if not row:
                 # Importa modelo presente no Antigravity que ainda nao estava no banco do plugin
                 mid = db.new_id("mdl")
@@ -570,21 +608,24 @@ def sync_antigravity_models_from_file() -> dict:
                 mid = row["id"]
                 if not int(row["show_in_antigravity"] or 0):
                     conn.execute("UPDATE models SET show_in_antigravity=1, enabled=1 WHERE id=?", (mid,))
+            file_ids.add(mid)
             matched_ids.add(mid)
             if entry.get("displayName"):
                 display_by_id[mid] = str(entry["displayName"])
 
         # Se o usuario ainda nao tinha ativado o modo curado mas ja existe custom_models.json,
         # alinha automaticamente com o que ja esta no Antigravity.
-        if matched_ids and db.get_setting_conn(conn, "antigravity_models_curated", "0") != "1":
+        if file_ids and db.get_setting_conn(conn, "antigravity_models_curated", "0") != "1":
             db.set_setting_conn(conn, "antigravity_models_curated", "1", "sync_antigravity")
         conn.commit()
         return {
             "path": str(src),
-            "file_count": len(matched_ids),
+            "file_count": len(file_ids),
             "matched_ids": matched_ids,
+            "file_ids": file_ids,
             "display_by_id": display_by_id,
             "imported": imported,
+            "tokenless_skipped": tokenless_skipped,
         }
     finally:
         conn.close()
@@ -765,6 +806,8 @@ def tray_running() -> bool:
 
 def start_tray() -> dict:
     """Inicia o icone da systray (se ainda nao estiver carregado)."""
+    if os.name != "nt":
+        return {"ok": False, "running": False, "message": "Systray suportado apenas no Windows"}
     if tray_running():
         return {"ok": True, "running": True, "message": "Systray ja esta em execucao"}
     wscript = shutil.which("wscript.exe") or shutil.which("wscript") or "wscript.exe"

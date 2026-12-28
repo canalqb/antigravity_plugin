@@ -1,19 +1,19 @@
 # Pendências e Concluídos — Antigravity CanalQb
 
-Atualizado em: 27/12/2026
+Atualizado em: 28/12/2026
 Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`; há commits locais ainda não enviados ao `origin/main`)
 
 ## Resumo
 
 | Situação | Quantidade |
 |---|---:|
-| Concluídos | 32 |
-| Pendentes | 6 |
-| **Total** | **38** |
+| Concluídos | 37 |
+| Pendentes | 2 (ambas aguardam ação do usuário) |
+| **Total** | **39** |
 
 ---
 
-## Concluídos (34)
+## Concluídos (37)
 
 | # | Item | Evidência |
 |---|---|---|
@@ -51,17 +51,17 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`; há commits locais ainda
 | 32 | **Central de notificações: botão "Revalidar todas" e exclusão imediata da notificação resolvida** | `notifications.revalidate_all_notifications`, `revalidate_notification`/`process_due_revalidations` com `deleted=True` e remoção de `notification_events`; rota `POST /api/notifications/revalidate-all`; botão `revalidateAllNotifs` em `ui.html`; `tests/test_plugin.py` (52 OK) e `tests/test_tray.py` (6 OK) |
 | 33 | **Correção do `TypeError: ico is not a function` ao abrir o detalhe de uma notificação** (`const ico` local sombreava a função global `ico()` em `explainNotif`; ajuste preventivo equivalente em `uiConfirm`) | `src/antigravity_plugin/ui.html` (`sevIcon` e `dialogIco`), `site/index.html` regenerado por `scripts/build_site.py`; teste RED/GREEN em `tests/test_tray.py` (7 OK) executando `explainNotif` no Node; versão 1.2.1 |
 | 34 | **`update_state.json` atualizado após o envio da v1.2.1** | `git push origin main` via SSH confirmado; `python -m antigravity_plugin update --mark-current --json` gravou o commit remoto e a versão 1.2.1 no marcador local |
+| 35 | **Regra da lista Antigravity: modelos sem token de acesso não permanecem mais na lista** | `providers.py` (`_conn_has_access_token`, `list_models(include_tokenless=False)`, `list_gateway_models`, `resolve_gateway_model`, `get_model`, `list_antigravity_models_state`, `set_antigravity_models` com `skipped`, `enable_free_models_in_antigravity`), `proxy_manager.py` (`_build_addon_model_list` 3-tupla com `skipped`, `write_addon_models().skipped_no_token`, `sync_antigravity_models_from_file` com `file_ids`/`matched_ids`/`tokenless_skipped`, `_provider_for_url` honra `entry["provider"]`), `routing.py` (`_try_model_once` → `sem_token` sem chamada HTTP, `retest_unavailable_models`), `ui.html` (seção "Sem token — fora da lista", badge `sem token — fora da lista`, aviso ao tentar adicionar); `site/index.html` regenerado; `AntigravityTokenRuleTests` (11 testes do commit `a8a27ef`) verdes; testes legados ajustados com credenciais explícitas |
+| 36 | **Atualização automática em segundo plano na bandeja (Abordagem 1)** | `updater.py` reescrito (travas `update_run.lock`/`update_copy.lock` com recuperação de trava obsoleta, manifesto `update_manifest.json`, cópia arquivo por arquivo com retentativa, `pending_restart`, `last_check_at`/`last_error`, `state()`, `clear_pending_restart()`, `mark_notified()`); CLI `update --state/--clear-pending/--mark-notified`; `server.ensure_server()` aguarda a trava de cópia e limpa `pending_restart`; `tray/update_helpers.ps1` (novo), `tray/restart_for_update.ps1` (novo) e `tray/antigravity_tray.ps1` sem `Show-UpdateModal`/reinício automático, com item "Reiniciar para atualizar", balão único por commit e timer de 1 s para o processo oculto; `tests/test_updater_background.py` (17 OK) e `tests/test_tray_update.py` (10 testes, executados no Windows onde há `powershell.exe`) |
+| 37 | **Portabilidade Linux (código)** | `security.py` com import lazy de `ctypes.wintypes` e proteção local `secret.key` (0600, SHA-256 + HMAC-SHA256, prefixo `lkey:v1:`; `b64:` legado continua legível); `startup.py` no-op fora do Windows; `paths.py` com `XDG_DATA_HOME`/`~/.local/share`; `proxy_manager.start_tray()` no-op fora do Windows; `tests/test_linux_portability.py` (7 OK); `docs/PORTABILIDADE_LINUX.md` atualizado |
 
 ---
 
-## Pendências (5)
+## Pendências (2)
 
 | # | Item | Situação | Próximo passo |
 |---|---|---|---|
-| 1 | **Envio real de e-mail dos relatórios** | Código pronto e validado com SMTP mockado; não há credenciais Gmail no ambiente, no arquivo `nao_enviar_para_github/smtp.env` nem no Git | Executar `python -m antigravity_plugin smtp` e informar o e-mail Gmail + senha de aplicativo (ou definir `EMAIL_USER` e `EMAIL_PASSWORD`), depois disparar um relatório de teste e confirmar recebimento |
-| 2 | **Aplicar a correção do instalador na instalação real** | `%LOCALAPPDATA%\Programs\antigravity-plugin-canalqb` ainda contém `src\src\antigravity_plugin` aninhado e o tray antigo — causa do `No module named antigravity_plugin` | Com confirmação do usuário (pois encerra processos do plugin em uso), rodar o instalador/sincronização corrigidos e validar o serviço, o tray e `/v1/models` |
-| 3 | **Regra da lista Antigravity: modelos sem token de acesso não podem permanecer na lista** | Hoje a UI mostra `aguardando token` para `in_antigravity_file=false` (inclusive quando o fornecedor tem credencial ativa) e o modo curado não exige credencial; modelos como `aimlapi/ergo-1.0-uncensored` aparecem mesmo sem estarem ativos no `custom_models.json` | Alinhar `providers.list_antigravity_models_state`, `proxy_manager._build_addon_model_list`/`write_addon_models`/`sync_antigravity_models_from_file` e a UI para exigir credencial ativa com segredo quando `auth_type != 'none'` (mantendo `auth_type='none'` e os que não precisam de token); escrever teste que falha antes da correção |
-| 4 | **Atualização automática em segundo plano na bandeja (Abordagem 1)** | Design doc escrito em `docs/superpowers/specs/2026-12-27-systray-auto-update-design.md`, aguardando aprovação explícita do usuário | Após aprovação: invocar `writing-plans`, escrever testes que falham, implementar `updater.py` (travas, manifesto, `pending_restart`), CLI, `tray/antigravity_tray.ps1` (sem modal; aviso por menu/balão) e `tray/restart_for_update.ps1` |
-| 5 | **Portabilidade Linux (opcional)** | Guia documentado, mas os bloqueios de código seguem abertos: import de `ctypes.wintypes` em `security.py` (fallback `b64:` não criptografa), `ModuleNotFoundError` em `startup.py`, pasta `~/AppData/Local` em `paths.py` e `start_tray` sem no-op no Linux | Se aprovado: criar testes para ambiente não-Windows e corrigir `security.py` (import lazy + proteção forte), `startup.py` (no-op fora do Windows), `paths.py` (XDG) e `start_tray`; o restante (tray, IDE, instalador) permanece Windows-only |
+| 1 | **Envio real de e-mail dos relatórios** | Código pronto e validado com SMTP mockado; não há credenciais Gmail no ambiente, no arquivo `nao_enviar_para_github/smtp.env` nem no Git. Depende de ação do usuário (não executável no ambiente de testes) | Executar `python -m antigravity_plugin smtp` e informar o e-mail Gmail + senha de aplicativo (ou definir `EMAIL_USER` e `EMAIL_PASSWORD`), depois disparar um relatório de teste e confirmar recebimento |
+| 2 | **Aplicar a correção do instalador na instalação real** | `%LOCALAPPDATA%\Programs\antigravity-plugin-canalqb` ainda contém `src\src\antigravity_plugin` aninhado e o tray antigo — causa do `No module named antigravity_plugin`. Depende de ação do usuário (o instalador encerra processos do plugin em uso) | Com confirmação do usuário, rodar `powershell -ExecutionPolicy Bypass -File .\install\INSTALADOR.ps1 -Repair -NoDeps` e validar o serviço, o tray e `/v1/models` |
 
 Nota: `op.bat` segue não rastreado pelo Git e só será commitado com confirmação explícita do usuário.
