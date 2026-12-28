@@ -1501,5 +1501,270 @@ class HttpApiTests(PluginTestBase):
             up.server_close()
 
 
+class AntigravityTokenRuleTests(PluginTestBase):
+    """Regra: fornecedor sem token ativo jamais exporta modelos ao Antigravity."""
+
+    def _make_model(self, provider_id="aimlapi", ext="ergo-1.0-uncensored", show=True, tested=False):
+        from antigravity_plugin import db, providers
+        m = providers.create_custom_model(provider_id, {
+            "display_name": ext,
+            "external_model_id": ext,
+            "show_in_antigravity": show,
+        })
+        conn = db.connect()
+        try:
+            conn.execute(
+                "UPDATE models SET tested=?, test_status=? WHERE id=?",
+                (1 if tested else 0, "ok" if tested else "", m["id"]),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        return m
+
+    def _insert_credential(self, provider_id, secret, enabled=1, priority=1):
+        from antigravity_plugin import db, security
+        cid = db.new_id("crd")
+        ts = db.now_iso()
+        conn = db.connect()
+        try:
+            conn.execute(
+                """INSERT INTO credentials (id, provider_id, label, secret, secret_mask, priority,
+                   status, enabled, created_at, updated_at) VALUES (?,?,?,?,?,?,'untested',?,?,?)""",
+                (cid, provider_id, "teste", secret, "",
+                 priority, enabled, ts, ts),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        return cid
+
+    def _cm_entry(self, m, api_key="chave-falsa"):
+        return {
+            "name": "models/" + m["external_model_id"].replace("/", "-"),
+            "displayName": m["display_name"],
+            "provider": m["provider_id"],
+            "apiFormat": "openai",
+            "apiUrl": "https://api.aimlapi.com/v1",
+            "apiKey": api_key,
+            "externalModelName": m["external_model_id"],
+            "enabled": True,
+        }
+
+    def _write_cm(self, entries):
+        addon_dir = self.data / "addon-data"
+        addon_dir.mkdir(parents=True, exist_ok=True)
+        (addon_dir / "custom_models.json").write_text(json.dumps({"models": entries}), encoding="utf-8")
+
+    def _state_model(self, mid):
+        from antigravity_plugin import providers
+        st = providers.list_antigravity_models_state()
+        for m in st["models"]:
+            if m["id"] == mid:
+                return st, m
+        self.fail("modelo nao encontrado no estado da aba Antigravity")
+
+    def test_bearer_without_token_blocked_even_when_selected_and_in_file(self):
+        from antigravity_plugin import providers
+        m = self._make_model("aimlapi", "aimlapi/ergo-1.0-uncensored", show=True, tested=True)
+        self._write_cm([self._cm_entry(m)])
+        st, row = self._state_model(m["id"])
+        self.assertEqual(row.get("provider_has_access_token"), False)
+        self.assertEqual(row.get("provider_has_credential"), False)
+        self.assertEqual(row.get("effective_in_antigravity"), False)
+        self.assertEqual(row.get("blocked_reason"), "sem_token")
+        self.assertEqual(row.get("in_antigravity_file"), True)
+        self.assertEqual(st.get("selected_count"), 0)
+
+    def test_credential_states_control_access_token(self):
+        from antigravity_plugin import providers
+        m = self._make_model("aimlapi", "aimlapi/ergo-estado")
+        cid = self._insert_credential("aimlapi", "", enabled=1)
+        _, row = self._state_model(m["id"])
+        self.assertEqual(row.get("provider_has_access_token"), False)
+        self.assertEqual(row.get("blocked_reason"), "sem_token")
+
+        providers.update_credential(cid, {"token": "sk-valido-123456"})
+        _, row = self._state_model(m["id"])
+        self.assertEqual(row.get("provider_has_access_token"), True)
+        self.assertEqual(row.get("blocked_reason"), None)
+        self.assertEqual(row.get("effective_in_antigravity"), True)
+
+        providers.update_credential(cid, {"enabled": False})
+        _, row = self._state_model(m["id"])
+        self.assertEqual(row.get("provider_has_access_token"), False)
+        self.assertEqual(row.get("blocked_reason"), "sem_token")
+
+        providers.update_credential(cid, {"enabled": True, "token": "dpapi:SEGREDO-INDECIFRAVEL"})
+        _, row = self._state_model(m["id"])
+        self.assertEqual(row.get("provider_has_access_token"), False)
+        self.assertEqual(row.get("blocked_reason"), "sem_token")
+
+    def test_auth_none_provider_allows_without_credential(self):
+        from antigravity_plugin import providers
+        m = self._make_model("ollama", "llama3.2", show=True)
+        _, row = self._state_model(m["id"])
+        self.assertEqual(row.get("provider_has_access_token"), True)
+        self.assertEqual(row.get("effective_in_antigravity"), True)
+        from antigravity_plugin import proxy_manager
+        entries, keys = proxy_manager._build_addon_model_list()[:2]
+        self.assertTrue(any(e.get("externalModelName") == "llama3.2" for e in entries))
+
+    def test_build_addon_model_list_excludes_tokenless_tested_ok(self):
+        from antigravity_plugin import providers, proxy_manager
+        m = self._make_model("aimlapi", "aimlapi/ergo-tested", show=True, tested=True)
+        entries, keys, skipped = proxy_manager._build_addon_model_list()
+        self.assertEqual(entries, [])
+        self.assertEqual(keys, [])
+        self.assertIn(m["id"], skipped)
+        self.assertEqual(proxy_manager.write_addon_models().get("skipped_no_token"), 1)
+
+    def test_build_addon_list_includes_token_and_uses_none_only_for_auth_none(self):
+        from antigravity_plugin import providers, proxy_manager
+        m = self._make_model("aimlapi", "aimlapi/ergo-com-token", show=True)
+        providers.add_credential("aimlapi", "", "sk-valida-123")
+        entries, keys, skipped = proxy_manager._build_addon_model_list()
+        self.assertEqual(skipped, 0)
+        found = [e for e in entries if e.get("externalModelName") == m["external_model_id"]]
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0].get("apiKey"), "")
+        self.assertNotEqual(found[0].get("allowUnauthorized"), True)
+
+    def test_set_antigravity_models_rejects_tokenless_and_preserves_when_token_returns(self):
+        from antigravity_plugin import providers, db
+        m = self._make_model("aimlapi", "aimlapi/ergo-set", show=False)
+        res = providers.set_antigravity_models([m["id"]], True)
+        self.assertEqual(res.get("updated"), 0)
+        self.assertIn(m["id"], res.get("skipped", []))
+        conn = db.connect()
+        try:
+            self.assertEqual(conn.execute("SELECT show_in_antigravity FROM models WHERE id=?", (m["id"],)).fetchone()[0], 0)
+        finally:
+            conn.close()
+        providers.add_credential("aimlapi", "", "sk-valida-456")
+        res2 = providers.set_antigravity_models([m["id"]], True)
+        self.assertEqual(res2.get("updated"), 1)
+        _, row = self._state_model(m["id"])
+        self.assertEqual(row.get("effective_in_antigravity"), True)
+
+    def test_sync_from_file_ignores_tokenless_entries(self):
+        from antigravity_plugin import providers, proxy_manager
+        m1 = self._make_model("aimlapi", "aimlapi/ergo-arquivo", show=False)
+        m2 = self._make_model("llm7", "llm7/modelo-com-token", show=False)
+        self._write_cm([self._cm_entry(m1), dict(self._cm_entry(m2), provider="llm7")])
+        providers.add_credential("llm7", "", "sk-llm7-valida")
+        res = proxy_manager.sync_antigravity_models_from_file()
+        self.assertNotIn(m1["id"], res.get("matched_ids", set()))
+        self.assertIn(m2["id"], res.get("matched_ids", set()))
+        _, row1 = self._state_model(m1["id"])
+        self.assertEqual(row1.get("effective_in_antigravity"), False)
+        self.assertEqual(row1.get("in_antigravity_file"), True)
+
+    def test_pick_credential_and_listings_require_decryptable_secret(self):
+        from antigravity_plugin import providers
+        bad = self._insert_credential("aimlapi", "dpapi:INVALIDO")
+        empty = self._insert_credential("aimlapi", "", priority=2)
+        m = self._make_model("aimlapi", "aimlapi/ergo-listagens", show=True)
+        self.assertEqual(providers.pick_credential("aimlapi"), None)
+        listed = {x["id"] for x in providers.list_models()}
+        self.assertNotIn(m["id"], listed)
+        gw = {x["external_model_id"] for x in providers.list_gateway_models()}
+        self.assertNotIn(m["external_model_id"], gw)
+        self.assertEqual(providers.resolve_gateway_model(m["external_model_id"]), None)
+        self.assertEqual(providers.get_model(m["id"]).get("provider_has_access_token"), False)
+        providers.add_credential("aimlapi", "", "sk-agora-valida")
+        self.assertIn(m["id"], {x["id"] for x in providers.list_models()})
+        self.assertIn(m["external_model_id"], {x["external_model_id"] for x in providers.list_gateway_models()})
+
+    def test_routing_refuses_without_token_without_network_call(self):
+        from antigravity_plugin import providers, routing
+        m = self._make_model("aimlapi", "aimlapi/ergo-routing", show=True)
+        with mock.patch.object(providers, "http_request") as req:
+            res = routing._try_model_once(m, [{"role": "user", "content": "oi"}])
+        self.assertEqual(res.get("ok"), False)
+        self.assertEqual(res.get("status"), providers.STATE_NO_TOKEN)
+        req.assert_not_called()
+
+    def test_enable_free_and_retest_require_valid_token(self):
+        from antigravity_plugin import providers, routing, db
+        self._insert_credential("aimlapi", "dpapi:INVALIDO")
+        m = self._make_model("aimlapi", "aimlapi/ergo-free", show=False)
+        res = providers.enable_free_models_in_antigravity(only_with_credentials=True)
+        self.assertEqual(res.get("added"), 0)
+        _, row = self._state_model(m["id"])
+        self.assertEqual(row.get("effective_in_antigravity"), False)
+        conn = db.connect()
+        try:
+            conn.execute("UPDATE models SET availability_status='unavailable' WHERE id=?", (m["id"],))
+            conn.commit()
+        finally:
+            conn.close()
+        retest = routing.retest_unavailable_models()
+        self.assertNotIn(m["id"], {r.get("model_id") for r in retest.get("results", [])})
+
+    def test_ui_shows_three_badges_and_blocks_add_without_token(self):
+        import shutil
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node ausente para validar o script da interface")
+        ui = ROOT / "src" / "antigravity_plugin" / "ui.html"
+        text = ui.read_text(encoding="utf-8", errors="replace")
+
+        def extract(name: str) -> str:
+            start = text.find("function %s(" % name)
+            self.assertGreaterEqual(start, 0, "funcao JS %s ausente em ui.html" % name)
+            if start >= 6 and text[start - 6:start] == "async ":
+                start -= 6
+            end = text.find("\n}\n", start)
+            self.assertGreaterEqual(end, 0, "fim da funcao JS %s ausente em ui.html" % name)
+            return text[start:end + 3]
+
+        script = "\n".join([
+            "const toasts=[]; let apiResp={ok:false,error:'sem_token',skipped:['m1']};",
+            "function ico(n){return '<i>'+n+'</i>';}",
+            "function esc(s){return String(s==null?'':s);}",
+            "function matchText(){return true;}",
+            "function renderOpencodeCard(){return '';}",
+            "function toast(msg,kind){toasts.push([msg,kind]);}",
+            "function loadAntigravityModels(){return Promise.resolve();}",
+            "function api(){return Promise.resolve(apiResp);}",
+            "const AG_BUSY=new Set();",
+            "const els={'tab-antigravity':{innerHTML:''},'ag-sel-info':{textContent:''},'ag-add-info':{textContent:''},'ag-add-count':{textContent:''},'ag-sel-count':{textContent:''}};",
+            "const document={getElementById:(id)=>els[id],querySelectorAll:()=>[]};",
+            "const base={id:'m1',display_name:'Ergo',external_model_id:'ergo-1',provider_name:'AI/ML API',provider_id:'aimlapi',enabled:1,chat_compatible:true,availability_status:'available'};",
+            "const state={agModels:{models:[],curated:true},providers:[],agAddProvider:'',agAddSearch:'',agSelectedSearch:'',agOnlyFree:false,agOnlyWithCred:false,opencode:null};",
+            extract("agSearchText"),
+            extract("renderAntigravityModels"),
+            extract("filterAgSelected"),
+            extract("filterAgAvailable"),
+            extract("agSetBusy"),
+            extract("agMutateModel"),
+            extract("agAddModel"),
+            "(async()=>{",
+            "state.agModels.models=[Object.assign({},base,{effective_in_antigravity:true,provider_has_access_token:false,in_antigravity_file:true,provider_has_credential:false,blocked_reason:'sem_token'})];",
+            "renderAntigravityModels();",
+            "const sel=els['tab-antigravity'].innerHTML;",
+            "if(!sel.includes('sem token')) throw new Error('badge sem token ausente');",
+            "if(sel.includes('no Antigravity</span>')) throw new Error('badge no Antigravity indevido para sem token');",
+            "if(ctxSearch().indexOf('sem token')<0) throw new Error('data-search sem sem token');",
+            "state.agModels.models=[Object.assign({},base,{effective_in_antigravity:true,provider_has_access_token:true,in_antigravity_file:true,provider_has_credential:true,blocked_reason:null}),Object.assign({},base,{id:'m2',effective_in_antigravity:false,provider_has_access_token:false,provider_has_credential:false,blocked_reason:'sem_token'})];",
+            "renderAntigravityModels();",
+            "const html=els['tab-antigravity'].innerHTML;",
+            "if(!html.includes('no Antigravity')) throw new Error('badge no Antigravity ausente');",
+            "if((html.match(/aguardando token/g)||[]).length!==1) throw new Error('badge aguardando token indevido');",
+            "if((html.match(/sem token — fora da lista/g)||[]).length!==1) throw new Error('badge sem token fora da lista ausente');",
+            "if((html.match(/data-cred=\"0\"/g)||[]).length!==0) throw new Error('modelo sem token listado como disponivel');",
+            "await agAddModel('m1');",
+            "if(!toasts.some(t=>t[0]==='Modelo não adicionado: fornecedor sem token ativo.'&&t[1]==='err')) throw new Error('toast de bloqueio ausente');",
+            "process.stdout.write('OK');",
+            "})().catch(e=>{console.error(e);process.exitCode=1;});",
+            "function ctxSearch(){return agSearchText(state.agModels.models[0]);}",
+        ])
+        cp = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=30, encoding="utf-8", errors="replace")
+        self.assertEqual(cp.returncode, 0, "renderAntigravityModels/agAddModel falhou: %s%s" % (cp.stdout, cp.stderr))
+        self.assertEqual(cp.stdout, "OK")
+
+
 if __name__ == "__main__":
     unittest.main()
