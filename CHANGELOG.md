@@ -15,6 +15,9 @@ Formato baseado em Keep a Changelog; versão em `VERSION` (fonte única).
 ### Corrigido
 - **Modelos sem token ativo deixam de aparecer na lista do Antigravity e no gateway**: `providers.list_models`, `list_gateway_models`, `resolve_gateway_model`, `get_model`, `list_antigravity_models_state`, `set_antigravity_models` e `enable_free_models_in_antigravity` exigem token ativo/decifrável quando `auth_type != 'none'`; `proxy_manager._build_addon_model_list`/`write_addon_models`/`sync_antigravity_models_from_file` pulam esses modelos (`skipped_no_token`, `tokenless_skipped`) e `routing._try_model_once` responde `sem_token` sem chamada HTTP. UI mostra "sem token — fora da lista" e recusa adicionar com aviso.
 - `update_state.json` e o fluxo da bandeja: falha em segundo plano fica só em `tray.log`; nenhuma atualização reinicia o plugin sozinha.
+- **Onboarding em acesso remoto não cai mais sozinho no dashboard** (site em `https://antigravity.canalqb.com.br/`): sem `?api_port` válido nem `localStorage.apc_api_base`, `initApp()` mantém a tela de instalação e não consulta o backend automaticamente; a conexão só acontece pelo botão **Já instalei — conectar agora**. `showOnboarding(autoRetry)` só agenda a verificação a cada 5 s quando há porta/base explícita; inicialização extraída para `initApp()` e coberta por `OnboardingGuardTests` em `tests/test_plugin.py` (sem porta, com porta online e com porta offline). `site/index.html` regenerado.
+- **`?api_port` preservado durante o init**: `resolveApiBase()` marca `API_PORT_FROM_URL` antes de a URL ser limpa, garantindo a conexão com o plugin local na porta informada (`86d2876`).
+- **Aba skill / Habilidades e guarda de onboarding remoto**: nova aba com cards das habilidades do plugin, cards na Visão geral e verificação de acesso remoto sem `api_port` (`febbe84`).
 
 ## [1.2.1] — 27/12/2026
 

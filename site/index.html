@@ -2221,7 +2221,11 @@ async function checkBackend(){
     return r.ok;
   }catch(e){ return false; }
 }
-function showOnboarding(){
+function showOnboarding(autoRetry){
+  const auto = autoRetry === true;
+  const statusText = auto
+    ? "Verificando o plugin local a cada 5 segundos..."
+    : 'Clique em "Já instalei — conectar agora" quando o plugin estiver rodando no seu computador.';
   const cmd1 = 'irm https://raw.githubusercontent.com/canalqb/antigravity_plugin/main/install/INSTALADOR.ps1 -OutFile "$env:TEMP\\INSTALADOR.ps1"\npowershell -ExecutionPolicy Bypass -File "$env:TEMP\\INSTALADOR.ps1"';
   const cmd2 = 'git clone https://github.com/canalqb/antigravity_plugin.git "$HOME\\antigravity_plugin"\ncd "$HOME\\antigravity_plugin"\npowershell -ExecutionPolicy Bypass -File .\\install\\INSTALADOR.ps1';
   const raw = "https://raw.githubusercontent.com/canalqb/antigravity_plugin/main/install/INSTALADOR.ps1";
@@ -2265,12 +2269,14 @@ function showOnboarding(){
     </div>
     <div class="row" style="margin-top:16px">
       <button class="btn" onclick="retryConnect()">Já instalei — conectar agora</button>
-      <span class="small" id="ob-status">Verificando o plugin local a cada 5 segundos...</span>
+      <span class="small" id="ob-status">${esc(statusText)}</span>
     </div>
     <div class="small" style="margin-top:10px">A página tenta conectar em <span class="mono">${esc(API_BASE||"http://127.0.0.1:50998")}</span> (API local do plugin). Se você usa outra porta para a interface na systray, passe <code>?api_port=PORTA</code> na URL ou defina em <code>localStorage.apc_api_base</code>.</div>
   </div></div>`;
   el.style.display = "block";
   clearInterval(window.__obTimer);
+  window.__obTimer = null;
+  if(!auto) return;
   window.__obTimer = setInterval(async ()=>{
     if(await checkBackend()){ clearInterval(window.__obTimer); el.style.display="none"; el.innerHTML=""; await refreshAll(); showTab(resolveInitialTab()); }
   }, 5000);
@@ -2326,7 +2332,7 @@ window.addEventListener("hashchange", ()=>{
   else cleanLocationBar();
 });
 // init
-(async function(){
+async function initApp(){
   const initialTab = resolveInitialTab();
   cleanLocationBar();
   if(!LOCAL_HOST){
@@ -2337,20 +2343,24 @@ window.addEventListener("hashchange", ()=>{
       hasSavedApiBase=!!(saved && /^https?:\/\/(127\.0\.0\.1|localhost):\d{2,5}\/?$/i.test(saved));
     }catch(e){}
     const hasApiPort=API_PORT_FROM_URL || qs.has("api_port") || hasSavedApiBase;
+    const canAutoConnect=API_PORT_FROM_URL || hasSavedApiBase;
     if(!hasApiPort){
       // Acesso pelo site remoto (Cloudflare Pages) sem porta configurada:
       // sempre mostra a tela inicial de boas-vindas/instalacao para nao entrar
-      // direto no dashboard sem o plugin local configurado.
-      showOnboarding(); return;
+      // direto no dashboard sem o plugin local configurado. Sem porta/base
+      // explicita nao inicia timer automatico: a conexao so acontece ao
+      // clicar em "Ja instalei - conectar agora".
+      showOnboarding(false); return;
     }
-    if(!(await checkBackend())){ showOnboarding(); return; }
+    if(!(await checkBackend())){ showOnboarding(canAutoConnect); return; }
   }
   try{
     await refreshAll();
     showTab(initialTab);
   }catch(e){}
   setInterval(async()=>{try{state.status=await api("GET","/api/status"); renderHeader();}catch(e){}}, 15000);
-})();
+}
+initApp();
 </script>
 </body>
 </html>

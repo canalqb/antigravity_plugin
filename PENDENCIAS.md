@@ -1,19 +1,19 @@
 # Pendências e Concluídos — Antigravity CanalQb
 
 Atualizado em: 28/12/2026
-Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`; há commits locais ainda não enviados ao `origin/main`)
+Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 
 ## Resumo
 
 | Situação | Quantidade |
 |---|---:|
-| Concluídos | 37 |
+| Concluídos | 40 |
 | Pendentes | 2 (ambas aguardam ação do usuário) |
-| **Total** | **39** |
+| **Total** | **42** |
 
 ---
 
-## Concluídos (37)
+## Concluídos (40)
 
 | # | Item | Evidência |
 |---|---|---|
@@ -54,6 +54,9 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`; há commits locais ainda
 | 35 | **Regra da lista Antigravity: modelos sem token de acesso não permanecem mais na lista** | `providers.py` (`_conn_has_access_token`, `list_models(include_tokenless=False)`, `list_gateway_models`, `resolve_gateway_model`, `get_model`, `list_antigravity_models_state`, `set_antigravity_models` com `skipped`, `enable_free_models_in_antigravity`), `proxy_manager.py` (`_build_addon_model_list` 3-tupla com `skipped`, `write_addon_models().skipped_no_token`, `sync_antigravity_models_from_file` com `file_ids`/`matched_ids`/`tokenless_skipped`, `_provider_for_url` honra `entry["provider"]`), `routing.py` (`_try_model_once` → `sem_token` sem chamada HTTP, `retest_unavailable_models`), `ui.html` (seção "Sem token — fora da lista", badge `sem token — fora da lista`, aviso ao tentar adicionar); `site/index.html` regenerado; `AntigravityTokenRuleTests` (11 testes do commit `a8a27ef`) verdes; testes legados ajustados com credenciais explícitas |
 | 36 | **Atualização automática em segundo plano na bandeja (Abordagem 1)** | `updater.py` reescrito (travas `update_run.lock`/`update_copy.lock` com recuperação de trava obsoleta, manifesto `update_manifest.json`, cópia arquivo por arquivo com retentativa, `pending_restart`, `last_check_at`/`last_error`, `state()`, `clear_pending_restart()`, `mark_notified()`); CLI `update --state/--clear-pending/--mark-notified`; `server.ensure_server()` aguarda a trava de cópia e limpa `pending_restart`; `tray/update_helpers.ps1` (novo), `tray/restart_for_update.ps1` (novo) e `tray/antigravity_tray.ps1` sem `Show-UpdateModal`/reinício automático, com item "Reiniciar para atualizar", balão único por commit e timer de 1 s para o processo oculto; `tests/test_updater_background.py` (17 OK) e `tests/test_tray_update.py` (10 testes, executados no Windows onde há `powershell.exe`) |
 | 37 | **Portabilidade Linux (código)** | `security.py` com import lazy de `ctypes.wintypes` e proteção local `secret.key` (0600, SHA-256 + HMAC-SHA256, prefixo `lkey:v1:`; `b64:` legado continua legível); `startup.py` no-op fora do Windows; `paths.py` com `XDG_DATA_HOME`/`~/.local/share`; `proxy_manager.start_tray()` no-op fora do Windows; `tests/test_linux_portability.py` (7 OK); `docs/PORTABILIDADE_LINUX.md` atualizado |
+| 38 | **Aba skill / Habilidades e guarda de onboarding para acesso remoto** | `src/antigravity_plugin/ui.html`: aba `skill` com `SKILL_ITEMS`/`renderSkill`/`loadSkill`, cards na Visão geral e `hasApiPort` no init remoto; `site/index.html` regenerado; commit `febbe84` |
+| 39 | **`?api_port` preservado antes do init** | `resolveApiBase()` marca `API_PORT_FROM_URL`; init remoto usa a porta informada antes de `cleanLocationBar()`; `site/index.html` regenerado; commit `86d2876` |
+| 40 | **Onboarding remoto não inicia conexão automática sem porta/base explícita** | `showOnboarding(autoRetry)` com timer de 5 s apenas quando `API_PORT_FROM_URL` ou `localStorage.apc_api_base` está presente; sem porta, a tela de instalação permanece e a conexão ocorre só por **Já instalei — conectar agora**; `initApp()` extraído para teste; `tests/test_plugin.py` `OnboardingGuardTests` (3 cenários) e suíte completa com 204 testes OK (3 skipped); `site/index.html` regenerado e publicado no Cloudflare Pages |
 
 ---
 
