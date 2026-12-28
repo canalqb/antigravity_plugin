@@ -281,6 +281,7 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
   <button data-tab="antigravity">Modelos no Antigravity</button>
   <button data-tab="agents">Agentes de IA</button>
   <button data-tab="mcps">Lista de MCPs</button>
+  <button data-tab="skill">skill / Habilidades</button>
   <button data-tab="editors" id="nav-editors" style="display:none">Editores de IA</button>
   <button data-tab="notifications">Notificações</button>
   <button data-tab="settings">Configurações</button>
@@ -294,6 +295,7 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
   <section class="tab" id="tab-antigravity"></section>
   <section class="tab" id="tab-agents"></section>
   <section class="tab" id="tab-mcps"></section>
+  <section class="tab" id="tab-skill"></section>
   <section class="tab" id="tab-editors"></section>
   <section class="tab" id="tab-notifications"></section>
   <section class="tab" id="tab-settings"></section>
@@ -1859,6 +1861,38 @@ function renderMcps(){
     </div>`;
 }
 
+// ---------------- SKILL / HABILIDADES
+const SKILL_ITEMS = [
+  { nome:"Proxy local Antigravity", desc:"Endpoint OpenAI compatível em http://127.0.0.1:50999 que recebe requisições do Antigravity IDE e encaminha para os fornecedores configurados.", status:"ativo" },
+  { nome:"Gateway OpenAI unificado", desc:"Interface /v1 em http://127.0.0.1:50998/v1 para clientes como Claude Code, OpenCode e qualquer app compatível com OpenAI.", status:"ativo" },
+  { nome:"Gerenciamento de fornecedores", desc:"Cadastro, validação e rotação de tokens de API (NVIDIA, TokenRouter, OpenRouter, Hugging Face, Ollama etc.) com DPAPI local.", status:"ativo" },
+  { nome:"Modelos no Antigravity", desc:"Sincronização de modelos selecionados para o custom_models.json do Antigravity IDE, com suporte a token ausente (bloqueio seguro).", status:"ativo" },
+  { nome:"Agentes de IA (WorkBuddyAI)", desc:"Integração com WorkBuddyAI para replicar modelos selecionados no editor local.", status:"opcional" },
+  { nome:"Catálogo de MCPs", desc:"Lista de servidores MCP (Model Context Protocol) com busca, filtros por tipo e fonte, e paginação.", status:"ativo" },
+  { nome:"Atualização automática", desc:"Verificação de novas versões no GitHub em segundo plano com travas de cópia, manifesto de arquivos e reinício sob demanda do usuário.", status:"ativo" },
+  { nome:"Central de notificações", desc:"Relatórios com OTP de 8 dígitos, sessão segura com CSRF, SMTP Gmail 587 STARTTLS e revalidação de notificações.", status:"ativo" },
+  { nome:"OpenCode (opencode.jsonc)", desc:"Integração com o OpenCode: provedor local apontando para o gateway, modelos liberados da aba Antigravity e correção de JSONC.", status:"opcional" },
+  { nome:"Portabilidade Linux", desc:"Execução fora do Windows com proteção local de segredos (secret.key, SHA-256 + HMAC-SHA256) e caminhos XDG.", status:"experimental" },
+];
+async function loadSkill(){
+  const el=document.getElementById("tab-skill"); if(!el) return;
+  el.innerHTML = renderSkill();
+}
+function renderSkill(){
+  const cards = SKILL_ITEMS.map(s=>{
+    const cls = s.status==="ativo"?"tag v":(s.status==="opcional"?"tag w":"tag");
+    return `<div class="card">
+      <div class="row between" style="gap:8px;align-items:center;margin-bottom:6px">
+        <strong>${esc(s.nome)}</strong><span class="${cls}">${esc(s.status)}</span>
+      </div>
+      <div class="small">${esc(s.desc)}</div>
+    </div>`;
+  }).join("");
+  return `<h2 class="sec">skill / Habilidades do plugin</h2>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-top:10px">${cards}</div>
+  <div class="small" style="margin-top:10px">Todas as habilidades são executadas localmente no seu computador. Nenhum dado de token é enviado para a internet.</div>`;
+}
+
 // ---------------- REPORTS (OTP + SMTP)
 const REPORT_TABS = ["Geral","Fornecedores","Modelos","Modelos no Antigravity","Agentes de IA","Notificações","Configurações"];
 const REPORT_SUCCESS_MSG = "Seu relatório foi enviado com sucesso. Obrigado por contribuir para a melhoria do aplicativo.";
@@ -2129,7 +2163,7 @@ async function saveRetestInterval(){
 }
 
 // ---------------- TABS
-const VALID_TABS = ["overview", "providers", "models", "antigravity", "agents", "mcps", "editors", "notifications", "settings"];
+const VALID_TABS = ["overview", "providers", "models", "antigravity", "agents", "mcps", "skill", "editors", "notifications", "settings"];
 function resolveInitialTab(){
   try{
     const qtab=(new URLSearchParams(location.search).get("tab")||"").toLowerCase();
@@ -2160,6 +2194,7 @@ function showTab(name, updateHash){
   else if(name==="antigravity") refreshAll(loadAntigravityModels);
   else if(name==="agents") refreshAll(loadAgents);
   else if(name==="mcps") refreshAll(loadMcps);
+  else if(name==="skill") refreshAll(loadSkill);
   else if(name==="editors") refreshAll(loadEditors);
   else if(name==="notifications") refreshAll(loadNotifications);
   else if(name==="settings") refreshAll(loadSettings);
