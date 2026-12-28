@@ -1768,5 +1768,108 @@ class AntigravityTokenRuleTests(PluginTestBase):
         self.assertEqual(cp.stdout, "OK")
 
 
+class OnboardingGuardTests(PluginTestBase):
+    def _run_ui_scenario(self, scenario: str):
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node ausente para validar o script da interface")
+        ui = ROOT / "src" / "antigravity_plugin" / "ui.html"
+        text = ui.read_text(encoding="utf-8", errors="replace")
+
+        def extract(name: str) -> str:
+            start = text.find("function %s(" % name)
+            self.assertGreaterEqual(start, 0, "funcao JS %s ausente em ui.html" % name)
+            if start >= 6 and text[start - 6:start] == "async ":
+                start -= 6
+            end = text.find("\n}\n", start)
+            self.assertGreaterEqual(end, 0, "fim da funcao JS %s ausente em ui.html" % name)
+            return text[start:end + 3]
+
+        settings = {
+            "no_port": {"search": "", "fetch_ok": True},
+            "with_port": {"search": "?api_port=50998", "fetch_ok": True},
+            "offline_port": {"search": "?api_port=50998", "fetch_ok": False},
+        }[scenario]
+        search_json = json.dumps(settings["search"])
+        fetch_ok_json = "true" if settings["fetch_ok"] else "false"
+        script = "\n".join([
+            "let fetchOk=%s;" % fetch_ok_json,
+            "const fetchCalls=[]; const refreshCalls=[]; const tabCalls=[]; const timers=[];",
+            "let nextTimer=1;",
+            "function esc(s){return String(s==null?'':s);}",
+            "const window={};",
+            "const location={hostname:'antigravity.canalqb.com.br',protocol:'https:',search:%s,pathname:'/',hash:''};" % search_json,
+            "const localStorage={_data:{},getItem(k){return this._data[k]||null;},setItem(k,v){this._data[k]=String(v);}};",
+            "const history={replaceState(){}};",
+            "const els={onboarding:{style:{display:''},innerHTML:''},'ob-status':{textContent:''}};",
+            "const document={getElementById:(id)=>els[id]};",
+            "function setInterval(fn,ms){const t={id:nextTimer++,fn,ms,cleared:false};timers.push(t);return t.id;}",
+            "function clearInterval(id){const t=timers.find(x=>x.id===id);if(t)t.cleared=true;}",
+            "function setTimeout(){return 0;} function clearTimeout(){}",
+            "class AbortController{constructor(){this.signal={};}abort(){}}",
+            "const fetch=async(url)=>{fetchCalls.push(url);return {ok:fetchOk};};",
+            "async function refreshAll(){refreshCalls.push(1);}",
+            "function showTab(t){tabCalls.push(t);}",
+            "function resolveInitialTab(){return 'overview';}",
+            "function api(){return Promise.resolve({});}",
+            "function renderHeader(){}",
+            "let API_PORT_FROM_URL=false; const LOCAL_HOST=false;",
+            "function cleanLocationBar(){try{history.replaceState(null,'','/');}catch(e){}}",
+            extract("resolveApiBase"),
+            "let API_BASE=resolveApiBase();",
+            extract("checkBackend"),
+            extract("showOnboarding"),
+            extract("retryConnect"),
+            extract("initApp"),
+            "(async()=>{",
+            "try{",
+            "await initApp();",
+            "if(__IF_NO_PORT__){",
+            "  if(els.onboarding.style.display!=='block') throw new Error('onboarding nao exibido sem api_port');",
+            "  if(timers.filter(t=>!t.cleared).length!==0) throw new Error('timer automatico ativo sem api_port');",
+            "  if(fetchCalls.length!==0) throw new Error('checkBackend automatico sem api_port');",
+            "  if(tabCalls.length!==0) throw new Error('dashboard exibido sem api_port');",
+            "  fetchOk=true;",
+            "  await retryConnect();",
+            "  if(els.onboarding.style.display!=='none') throw new Error('conexao manual nao fechou onboarding');",
+            "  if(tabCalls[0]!=='overview') throw new Error('conexao manual nao abriu dashboard');",
+            "} else if(__IF_WITH_PORT__){",
+            "  if(API_PORT_FROM_URL!==true) throw new Error('api_port nao marcado');",
+            "  if(API_BASE!=='http://127.0.0.1:50998') throw new Error('API_BASE incorreto: '+API_BASE);",
+            "  if(fetchCalls.length<1 || fetchCalls[0]!=='http://127.0.0.1:50998/api/status') throw new Error('backend com api_port nao consultado');",
+            "  if(refreshCalls.length!==1) throw new Error('refreshAll nao executado');",
+            "  if(tabCalls[0]!=='overview') throw new Error('dashboard nao aberto com api_port');",
+            "} else {",
+            "  if(API_PORT_FROM_URL!==true) throw new Error('api_port offline nao marcado');",
+            "  if(els.onboarding.style.display!=='block') throw new Error('onboarding nao exibido com backend offline');",
+            "  const active=timers.filter(t=>!t.cleared);",
+            "  if(active.length!==1) throw new Error('timer de reconexao ausente com api_port');",
+            "  if(tabCalls.length!==0) throw new Error('dashboard exibido com backend offline');",
+            "  fetchOk=true;",
+            "  await active[0].fn();",
+            "  if(els.onboarding.style.display!=='none') throw new Error('reconexao automatica nao fechou onboarding');",
+            "  if(tabCalls[0]!=='overview') throw new Error('reconexao automatica nao abriu dashboard');",
+            "}",
+            "process.stdout.write('OK');",
+            "}catch(e){console.error(e);process.exitCode=1;}",
+            "})();",
+        ])
+        script = script.replace("__IF_NO_PORT__", "true" if scenario == "no_port" else "false")
+        script = script.replace("__IF_WITH_PORT__", "true" if scenario == "with_port" else "false")
+        cp = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=30, encoding="utf-8", errors="replace")
+        self.assertEqual(cp.returncode, 0, "cenario %s falhou: %s%s" % (scenario, cp.stdout, cp.stderr))
+        self.assertEqual(cp.stdout, "OK")
+
+    def test_remote_without_api_port_stays_on_onboarding_and_connects_manually(self):
+        self._run_ui_scenario("no_port")
+
+    def test_remote_with_api_port_connects_when_backend_is_online(self):
+        self._run_ui_scenario("with_port")
+
+    def test_remote_with_api_port_polls_only_when_explicitly_configured(self):
+        self._run_ui_scenario("offline_port")
+
+
 if __name__ == "__main__":
     unittest.main()
