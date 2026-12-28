@@ -326,12 +326,14 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
 <script>
 "use strict";
 const LOCAL_HOST = (location.hostname === "127.0.0.1" || location.hostname === "localhost") && location.protocol !== "file:";
+let API_PORT_FROM_URL = false;
 function resolveApiBase(){
   if(LOCAL_HOST) return "";
   try{
     const qs=new URLSearchParams(location.search);
     const p=parseInt(qs.get("api_port")||"", 10);
     if(Number.isInteger(p) && p>=1024 && p<=65535){
+      API_PORT_FROM_URL = true;
       const base="http://127.0.0.1:"+p;
       localStorage.setItem("apc_api_base", base);
       qs.delete("api_port");
@@ -2329,7 +2331,12 @@ window.addEventListener("hashchange", ()=>{
   cleanLocationBar();
   if(!LOCAL_HOST){
     const qs=new URLSearchParams(location.search);
-    const hasApiPort=qs.has("api_port");
+    let hasSavedApiBase=false;
+    try{
+      const saved=localStorage.getItem("apc_api_base");
+      hasSavedApiBase=!!(saved && /^https?:\/\/(127\.0\.0\.1|localhost):\d{2,5}\/?$/i.test(saved));
+    }catch(e){}
+    const hasApiPort=API_PORT_FROM_URL || qs.has("api_port") || hasSavedApiBase;
     if(!hasApiPort){
       // Acesso pelo site remoto (Cloudflare Pages) sem porta configurada:
       // sempre mostra a tela inicial de boas-vindas/instalacao para nao entrar
