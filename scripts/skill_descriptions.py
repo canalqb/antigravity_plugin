@@ -17,9 +17,12 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 TRANSLATE_URL = (
-    "https://translate.googleapis.com/translate_a/single"
-    "?client=gtx&sl=auto&tl=pt-BR&dt=t&q="
+    "https://clients5.google.com/translate_a/t"
+    "?client=dict-chrome-ex&sl=auto&tl=pt-BR&"
 )
+TRANSLATE_TIMEOUT = 20
+TRANSLATE_MAX_QUERIES = 20
+TRANSLATE_MAX_URL_CHARS = 5000
 
 SOURCE_FAVICONS = {
     "Skills.sh": "https://www.skills.sh/favicon.ico",
@@ -54,6 +57,19 @@ EN_HINTS = (
     " the ", " and ", " for ", " with ", " to ", " of ", " use ", " create ", " manage ",
     " your ", " this ", " when ", " helps ", " provides ", " guide ", " tool ", " skill ",
     " build ", " from ", " files ", " data ", " document ", " image ", " search ",
+)
+# Verbos e substantivos frequentes em descricoes em pt-BR que nao aparecem em ingles.
+PT_WORDS = re.compile(
+    r"\b(gerencia|gerenciar|gerencie|consulta|consultar|consulte|cria|criar|crie|"
+    r"edita|editar|edite|organiza|organizar|automatiza|automatizar|integra|integrar|"
+    r"traduz|traduzir|pesquisa|pesquisar|analisa|analisar|monitora|monitorar|"
+    r"executa|executar|valida|validar|extrai|extrair|envia|enviar|recebe|receber|"
+    r"acessa|acessar|acesse|fornece|fornecer|oferece|oferecer|permite|permitir|"
+    r"ajuda|ajudar|apoia|apoiar|suporta|suportar|conecta|conectar|controla|controlar|"
+    r"leia|abra|abrir|busca|buscar|salva|salvar|baixa|baixar|instala|instalar|"
+    r"configura|configurar|arquivos|documentos|dados|banco|bancos|consultas|esquemas|"
+    r"servidor|ferramenta|ferramentas|habilidade|habilidades|usuario|projeto|codigo|"
+    r"pagina|imagem|imagens|texto|textos|notas|mensagens|tarefas|relatorios|indices)\b"
 )
 
 THEMES = (
@@ -130,43 +146,108 @@ def clean_description(text: str | None, limit: int = 340) -> str:
 
 def looks_portuguese(text: str) -> bool:
     low = " " + re.sub(r"\s+", " ", text.lower().strip()) + " "
-    pt = sum(low.count(h) for h in PT_HINTS) + len(re.findall(r"[áâãéêíóôõúç]", low))
+    weak = sum(low.count(h) for h in (" a ", " o ", " e ", " em ", " no ", " na "))
+    strong = sum(low.count(h) for h in PT_HINTS if h.strip() not in ("a", "o", "e", "em", "no", "na"))
+    strong += len(re.findall(r"[áâãéêíóôõúç]", low)) + len(PT_WORDS.findall(low))
     en = sum(low.count(h) for h in EN_HINTS)
-    return pt >= 2 and pt > en
+    pt = strong + weak
+    return strong >= 1 and ((pt >= 2 and pt > en) or en == 0)
+
+
+def _parse_translate_payload(raw) -> list[str]:
+    """Aceita resposta do endpoint em lote e o formato antigo da traducao do Google."""
+    if not raw:
+        return []
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return []
+    if not isinstance(data, list) or not data:
+        return []
+    first = data[0]
+    # Formato antigo: [[["texto traduzido", "texto original", ...], ...]]
+    if isinstance(first, list) and first and isinstance(first[0], list):
+        parts = [str(seg[0]) for seg in first if isinstance(seg, list) and seg and isinstance(seg[0], str)]
+        merged = clean_description("".join(parts))
+        return [merged] if merged else []
+    out: list[str] = []
+    for item in data:
+        if isinstance(item, str):
+            out.append(clean_description(item))
+        elif isinstance(item, list) and item and isinstance(item[0], str):
+            out.append(clean_description(item[0]))
+    return out
+
+
+def translate_batch(texts: list[str], fetch) -> list[str]:
+    """Traduz varios textos em uma unica requisicao por lote, com cache e novas tentativas."""
+    cleaned = [clean_description(t) for t in texts]
+    out = ["" for _ in cleaned]
+    pending: dict[str, list[int]] = {}
+    cache = load_cache()
+    for idx, s in enumerate(cleaned):
+        if not s:
+            continue
+        if looks_portuguese(s):
+            out[idx] = s
+            continue
+        key = hashlib.sha256(s.encode("utf-8")).hexdigest()
+        if key in cache:
+            out[idx] = clean_description(cache[key])
+            continue
+        pending.setdefault(s, []).append(idx)
+
+    unique = list(pending)
+    chunks: list[list[str]] = []
+    current: list[str] = []
+    current_len = len(TRANSLATE_URL)
+    for text in unique:
+        piece = len(urllib.parse.quote(text, safe="")) + 3
+        if current and (len(current) >= TRANSLATE_MAX_QUERIES or current_len + piece > TRANSLATE_MAX_URL_CHARS):
+            chunks.append(current)
+            current, current_len = [], len(TRANSLATE_URL)
+        current.append(text)
+        current_len += piece
+    if current:
+        chunks.append(current)
+
+    newly: dict[str, str] = {}
+    for chunk in chunks:
+        url = TRANSLATE_URL + "&".join("q=" + urllib.parse.quote(t, safe="") for t in chunk)
+        for attempt in range(3):
+            translated: list[str] = []
+            try:
+                translated = _parse_translate_payload(fetch(url, timeout=TRANSLATE_TIMEOUT))
+            except Exception:
+                translated = []
+            if translated and len(translated) >= len(chunk):
+                for src, dst in zip(chunk, translated):
+                    if dst:
+                        out[pending[src][0]] = dst
+                        key = hashlib.sha256(src.encode("utf-8")).hexdigest()
+                        newly[key] = dst
+                        cache = load_cache()
+                        cache[key] = dst
+                        save_cache(cache)
+                break
+            if attempt < 2:
+                time.sleep(0.5 * (2 ** attempt))
+
+    if newly:
+        cache = load_cache()
+        cache.update(newly)
+        save_cache(cache)
+        for src in unique:
+            key = hashlib.sha256(src.encode("utf-8")).hexdigest()
+            if key in newly:
+                for idx in pending[src]:
+                    out[idx] = newly[key]
+    return out
 
 
 def translate_description(text: str, fetch) -> str:
     """Traduz um texto para portugues do Brasil; reaproveita cache local em caso de repeticao."""
-    s = clean_description(text)
-    if not s or looks_portuguese(s):
-        return s
-    key = hashlib.sha256(s.encode("utf-8")).hexdigest()
-    cache = load_cache()
-    if key in cache:
-        return clean_description(cache[key])
-    url = TRANSLATE_URL + urllib.parse.quote(s, safe="")
-    for attempt in range(2):
-        try:
-            raw = fetch(url, timeout=6)
-            if raw:
-                data = json.loads(raw)
-                parts = data[0]
-                translated = clean_description("".join(
-                    str(p[0]) for p in parts if isinstance(p, list) and p and isinstance(p[0], str)
-                ))
-                if translated:
-                    cache = load_cache()
-                    cache[key] = translated
-                    save_cache(cache)
-                    return translated
-        except Exception:
-            pass
-        if attempt < 1:
-            time.sleep(0.3)
-    cache = load_cache()
-    cache[key] = ""
-    save_cache(cache)
-    return ""
+    return translate_batch([text], fetch)[0]
 
 
 def fallback_description(name: str, url: str = "") -> str:
@@ -231,18 +312,15 @@ def enrich_items(items: list[dict], fetch, workers: int = 10, verbose: bool = Fa
             continue
         pending.setdefault(desc, []).append(key)
 
-    if len(pending) > max_translate:
-        for text in list(pending)[max_translate:]:
-            for key in pending.pop(text):
-                cache[key] = ""
-        save_cache(cache)
-
     def translate_one(text: str) -> tuple[str, str]:
         return text, translate_description(text, fetch)
 
+    # Traduz apenas um lote por execucao: o restante fica sem registro no cache,
+    # para que a proxima execucao possa traduzi-lo.
+    batch = dict(list(pending.items())[:max(1, max_translate)])
     done = 0
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        futures = [pool.submit(translate_one, t) for t in pending]
+        futures = [pool.submit(translate_one, t) for t in batch]
         for fut in as_completed(futures):
             orig, tr = fut.result()
             keys = pending.get(orig, [])
@@ -251,7 +329,7 @@ def enrich_items(items: list[dict], fetch, workers: int = 10, verbose: bool = Fa
                     cache[key] = tr
             done += 1
             if verbose and done % 200 == 0:
-                print("  traduzidas: %d/%d" % (done, len(pending)), flush=True)
+                print("  traduzidas: %d/%d" % (done, len(batch)), flush=True)
 
     save_cache(cache)
     real = 0

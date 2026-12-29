@@ -88,7 +88,7 @@ def stage_collect(limit: int) -> None:
     print("coletados:", len(items), "fontes:", data["sources"], flush=True)
 
 
-def stage_enrich(batch: int, workers: int) -> None:
+def stage_enrich(batch: int, workers: int, max_translate: int = 300) -> None:
     data = json.loads(bmc.OUT.read_text(encoding="utf-8"))
     items = data.get("items") or []
     cache = md.load_cache(md.cache_file())
@@ -105,12 +105,17 @@ def stage_enrich(batch: int, workers: int) -> None:
             real += 1
         else:
             it["description"] = md.fallback_description(it["name"], it["kind"], it["url"])
+        it["logo"] = md.item_logo(it["url"], it.get("sources", ""), it.get("logo", ""))
+        it["rating"] = md.descriptive_rating(it, bool(desc))
+    trans = md.translate_items(items, bmc.fetch, max_translate=max_translate, workers=workers)
+    for it in items:
+        it["rating"] = md.descriptive_rating(it, bool(cache.get(it["url"])))
     data["generated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     data["real_descriptions"] = real
     data["fallback_descriptions"] = len(items) - real
     _write(data)
-    print("catalogo gravado: %d itens | descricoes reais: %d | fallback: %d" % (
-        len(items), real, len(items) - real), flush=True)
+    print("catalogo gravado: %d itens | descricoes reais: %d | fallback: %d | traduzidas agora: %d | fallback pt: %d" % (
+        len(items), real, len(items) - real, trans["translated"], trans["fallback"]), flush=True)
 
 
 def _write(data: dict) -> None:
@@ -125,11 +130,12 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=bmc.MAX_ITEMS)
     ap.add_argument("--batch", type=int, default=2000)
     ap.add_argument("--workers", type=int, default=12)
+    ap.add_argument("--max-translate", type=int, default=300)
     args = ap.parse_args()
     if args.stage == "collect":
         stage_collect(args.limit)
     else:
-        stage_enrich(args.batch, args.workers)
+        stage_enrich(args.batch, args.workers, max_translate=args.max_translate)
 
 
 if __name__ == "__main__":

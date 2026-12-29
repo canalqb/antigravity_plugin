@@ -5,14 +5,21 @@ milhares de paginas nem credenciais. Uso via build_mcp_catalog.py.
 """
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import os
 import re
 import time
+import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable
+
+try:
+    from . import skill_descriptions as sd
+except ImportError:
+    import skill_descriptions as sd
 
 _META_A = re.compile(
     r'<meta[^>]+(?:name|property)=["\'](?:description|og:description)["\'][^>]*content=["\']([^"\']*)["\']',
@@ -145,3 +152,78 @@ def enrich_items(items: list[dict], fetch_fn: Callable[[str, int], str | None],
     return {"cached": len(items) - len(todo), "fetched": len(todo), "real": real,
             "real_total": sum(1 for it in items if it["url"] in cache),
             "fallback_total": sum(1 for it in items if it["url"] not in cache)}
+
+
+def item_logo(url: str, source: str = "", logo: str = "") -> str:
+    """Logo proprio do item: avatar do autor no GitHub ou favicon direto do site da fonte."""
+    cand = str(logo or "").strip().replace("&amp;", "&")[:400]
+    if sd.is_http_url(cand):
+        return "https://" + cand.split("://", 1)[1] if cand.lower().startswith("http://") else cand
+    if not sd.is_http_url(url):
+        fallback = sd.SOURCE_FAVICONS.get(str(source or ""), "")
+        return fallback if sd.is_http_url(fallback) else ""
+    parts = urllib.parse.urlsplit(url)
+    host = parts.hostname or ""
+    segments = [p for p in parts.path.split("/") if p]
+    owner = ""
+    if host in ("github.com", "www.github.com") and segments:
+        owner = segments[0]
+    elif host == "glama.ai" and len(segments) >= 4 and segments[:2] == ["mcp", "servers"]:
+        owner = segments[2]
+    if re.fullmatch(r"[A-Za-z0-9_.-]{1,60}", owner):
+        return "https://github.com/%s.png?size=64" % owner
+    favicon = "https://%s/favicon.ico" % host
+    return favicon if sd.is_http_url(favicon) else ""
+
+
+def descriptive_rating(it: dict, real_description: bool = False) -> int:
+    """Nota de 1 a 5 baseada em sinais objetivos do catalogo (descricao, logo e fonte)."""
+    desc = sd.clean_description(it.get("description"))
+    score = 1
+    if real_description:
+        score += 2
+    if len(desc) >= 90:
+        score += 1
+    if desc and not desc.lower().startswith("servidor mcp") and it.get("logo"):
+        score += 1
+    raw_sources = it.get("sources") or ""
+    sources = raw_sources if isinstance(raw_sources, list) else [s.strip() for s in str(raw_sources).split(",") if s.strip()]
+    if len(sources) >= 2 or raw_sources in ("Glama", "PulseMCP"):
+        score += 1
+    return max(1, min(5, score))
+
+
+def translate_items(items: list[dict], fetch_fn: Callable[[str, int], str | None],
+                    max_translate: int = 300, workers: int = 8) -> dict[str, int]:
+    """Traduz descricoes em ingles para portugues reaproveitando o cache compartilhado."""
+    cache = sd.load_cache()
+    pending: dict[str, list[str]] = {}
+    for it in items:
+        desc = sd.clean_description(it.get("description"))
+        if not desc or sd.looks_portuguese(desc):
+            continue
+        key = hashlib.sha256(desc.encode("utf-8")).hexdigest()
+        if key in cache:
+            continue
+        pending.setdefault(desc, []).append(key)
+    # Traduz apenas um lote por execucao em requisicoes agrupadas: o restante permanece
+    # sem registro no cache, para que a proxima execucao possa traduzi-lo.
+    translated = 0
+    batch = list(pending)[:max(1, max_translate)]
+    if batch:
+        results = sd.translate_batch(batch, fetch_fn)
+        translated = sum(1 for r in results if r)
+    cache = sd.load_cache()
+    untranslated = 0
+    for it in items:
+        desc = sd.clean_description(it.get("description"))
+        if desc and not sd.looks_portuguese(desc):
+            key = hashlib.sha256(desc.encode("utf-8")).hexdigest()
+            pt = sd.clean_description(cache.get(key, ""))
+            if pt:
+                it["description"] = pt
+            else:
+                # Preserva a descricao real em ingles ate a traducao ficar disponivel;
+                # nunca troca por texto generico de fallback.
+                untranslated += 1
+    return {"translated": translated, "fallback": untranslated}

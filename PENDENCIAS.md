@@ -7,13 +7,13 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 
 | Situação | Quantidade |
 |---|---:|
-| Concluídos | 42 |
+| Concluídos | 46 |
 | Pendentes | 1 (aguarda ação do usuário) |
-| **Total** | **43** |
+| **Total** | **47** |
 
 ---
 
-## Concluídos (42)
+## Concluídos (46)
 
 | # | Item | Evidência |
 |---|---|---|
@@ -59,6 +59,10 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 | 40 | **Onboarding remoto não inicia conexão automática sem porta/base explícita** | `showOnboarding(autoRetry)` com timer de 5 s apenas quando `API_PORT_FROM_URL` ou `localStorage.apc_api_base` está presente; sem porta, a tela de instalação permanece e a conexão ocorre só por **Já instalei — conectar agora**; `initApp()` extraído para teste; `tests/test_plugin.py` `OnboardingGuardTests` (3 cenários) e suíte completa com 204 testes OK (3 skipped); `site/index.html` regenerado (publicação no Cloudflare Pages pendente de token no ambiente) |
 | 41 | **Configurações: MCPs localizados/cadastrados com aparência de diretório de plugins (sem CSS externo)** | `src/antigravity_plugin/ui.html`: seção `#st-mcps-shell`/`#st-mcps-body` via `renderSettingsMcpsShell`, `loadSettingsMcps`, `renderSettingsMcps`, `setSettingsMcpsKind`, `onSettingsMcpsQuery`, `settingsMcpInitials`, `settingsMcpVendor`; cards em `.agents-grid` com `.agent-card`/`.agent-body`/`.agent-logo-fallback`/`.agent-desc`/`.agent-vendor`, nome, explicação, tipo, "Por <fonte>", link `target="_blank" rel="noopener noreferrer"` e bloqueio de URL não `http(s)`; busca com debounce de 350 ms, filtros Todos/Clientes/Servidores, contagem 10.000 em pt-BR, estados de erro/catálogo ausente/vazio e atalho para a aba MCPs; `SettingsMcpsDirectoryTests` (7 OK) em `tests/test_plugin.py`; `site/index.html` regenerado |
 | 42 | **Envio real de e-mail dos relatórios validado de ponta a ponta** | Credenciais Gmail fornecidas pelo usuário e gravadas apenas em `nao_enviar_para_github/smtp.env` (pasta ignorada pelo Git, nunca exibidas nem commitadas); `POST /api/auth/email/request` enviou código de 8 dígitos (recebido na caixa de entrada), `POST /api/auth/email/verify` autenticou a sessão com cookie `HttpOnly` e token de proteção contra falsificação de requisição, e `POST /api/reports/submit` devolveu sucesso com o e-mail `[NOVO RELATÓRIO] - Geral` confirmado no Gmail |
+| 43 | **Correção do instalador aplicada à instalação real** | `%LOCALAPPDATA%\Programs\antigravity-plugin-canalqb\src\src` não existe mais; `src\antigravity_plugin\__main__.py` presente; o catálogo e a interface instalados ainda são de versão anterior e só serão atualizados em uma reparação/reinstalação confirmada pelo usuário |
+| 44 | **Aba MCPs com logotipo e nota de qualidade de 1 a 5** | `scripts/mcp_descriptions.py` (`item_logo`, `descriptive_rating`, `translate_items`), `scripts/refresh_mcp_catalog.py`, `src/antigravity_plugin/mcps_catalog.json` (10.000 itens com `logo` e `rating`), `server.py` (`/api/mcps` com `logo` validado e `rating` de 1 a 5), `ui.html` (`mcpInitials`, `mcpLogoHtml`, `mcpRatingHtml`) e `site/index.html` regenerado; `McpsRatingAndLogoTests` e `ReportHttpTests` verdes; validação em navegador (1366×900 e 390×844) com 50 cards de MCPs e 24 cards de habilidades, sem erros de console |
+| 45 | **Tradução em lote das descrições de MCPs** | 5.919 descrições únicas em português do Brasil (5.927 reais, 4.073 de reserva, zero vazias); `scripts/skill_descriptions.py` com `translate_batch` (até 20 consultas e 5.000 caracteres por requisição), `_parse_translate_payload`, novas tentativas sem gravar falha passageira no cache, `looks_portuguese` com pista forte; `tests/test_skills_catalog.py` (19 OK) e `tests/test_mcp_catalog.py` (12 OK); cache compartilhado com 7.846 entradas |
+| 46 | **Status local sem bloqueio pelo complemento Node** | `src/antigravity_plugin/proxy_manager.py`: cache de 10 s, trava, contador de geração, atualização em segundo plano (`invalidate_service_status`, `prewarm_service_status`, `service_status_fast`), uso em `status_snapshot()`, pré-aquecimento em `make_server()`, atualização em `start_service`/`stop_service`; `ServiceStatusCacheTests` (3 OK) em `tests/test_plugin.py`; suíte completa com 250 testes OK (3 pulados); `/api/status` HTTP 200 ao vivo |
 
 ---
 
@@ -66,6 +70,6 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 
 | # | Item | Situação | Próximo passo |
 |---|---|---|---|
-| 1 | **Aplicar a correção do instalador na instalação real** | `%LOCALAPPDATA%\Programs\antigravity-plugin-canalqb` ainda contém `src\src\antigravity_plugin` aninhado e o tray antigo - causa do `No module named antigravity_plugin`. Depende de ação do usuário (o instalador encerra processos do plugin em uso) | Com confirmação do usuário, rodar `powershell -ExecutionPolicy Bypass -File .\install\INSTALADOR.ps1 -Repair -NoDeps` e validar o serviço, o tray e `/v1/models` |
+| 1 | **Publicar o site atualizado no Cloudflare Pages** | O `site/index.html` local já contém a aba de habilidades, a guarda de onboarding e os cards de MCPs com logotipo e nota, mas o site em produção ainda está na versão anterior; não há token válido do Cloudflare no ambiente (o token antigo em `implementacao.txt` devolveu 401 e não deve ser exposto) | Com um token válido do Cloudflare configurado apenas no ambiente ou no Cloudflare, publicar o projeto `antigravity-plugin-canalqb` (conta `70ece5ea6b85b2dc83d78f12a279aa66`, ramo `main`) e validar `https://antigravity.canalqb.com.br/` |
 
-Nota: `op.bat` segue não rastreado pelo Git e só será commitado com confirmação explícita do usuário.
+Nota: `op.bat`, `medio_claude.md` e `docs/superpowers/` seguem não rastreados pelo Git e só serão commitados com confirmação explícita do usuário. A pasta `nao_enviar_para_github/` permanece ignorada pelo Git e nunca deve ser exibida nem commitada.
