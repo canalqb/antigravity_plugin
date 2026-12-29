@@ -8,6 +8,7 @@ import socket
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.request
 from pathlib import Path
@@ -1335,6 +1336,120 @@ class AddonAndPortTests(PluginTestBase):
         self.assertFalse(proxy_manager.validate_port(50996)[0])
         ok, _ = proxy_manager.validate_port(51001, allow_same=True)
         self.assertTrue(ok)
+
+
+class ServiceStatusCacheTests(PluginTestBase):
+    def tearDown(self):
+        from antigravity_plugin import proxy_manager
+        proxy_manager.invalidate_service_status()
+        super().tearDown()
+
+    def test_status_snapshot_does_not_block_on_slow_node_probe(self):
+        from antigravity_plugin import proxy_manager
+
+        started = threading.Event()
+        release = threading.Event()
+        calls = []
+
+        def slow_run_node(script, args, timeout=90):
+            calls.append((script, list(args)))
+            started.set()
+            release.wait(5)
+            return 0, json.dumps({"status": "running", "port": 50999, "pid": 123,
+                                  "endpoint": "http://127.0.0.1:50999"}), ""
+
+        proxy_manager.invalidate_service_status()
+        with mock.patch.object(proxy_manager, "addon_ready", return_value=True), \
+             mock.patch.object(proxy_manager, "_run_node", side_effect=slow_run_node):
+            try:
+                t0 = time.monotonic()
+                snap = proxy_manager.status_snapshot()
+                elapsed = time.monotonic() - t0
+                self.assertLess(elapsed, 0.8)
+                self.assertEqual(snap["service"]["status"], "verificando")
+                self.assertFalse(snap["service_running"])
+                self.assertTrue(started.wait(2))
+                release.set()
+                for _ in range(60):
+                    snap = proxy_manager.status_snapshot()
+                    if snap["service_running"]:
+                        break
+                    time.sleep(0.05)
+                self.assertTrue(snap["service_running"])
+                self.assertEqual(snap["service"]["status"], "running")
+                total = len(calls)
+                again = proxy_manager.status_snapshot()
+                self.assertEqual(len(calls), total)
+                self.assertTrue(again["service_running"])
+            finally:
+                release.set()
+
+    def test_service_actions_update_status_cache_immediately(self):
+        from antigravity_plugin import proxy_manager
+
+        def fake_run_node(script, args, timeout=90):
+            command = (args or ["status"])[0]
+            if command == "start":
+                return 0, json.dumps({"status": "running", "port": 50999, "pid": 44,
+                                      "endpoint": "http://127.0.0.1:50999"}), ""
+            if command == "stop":
+                return 0, json.dumps({"status": "stopped"}), ""
+            return 0, json.dumps({"status": "stopped"}), ""
+
+        proxy_manager.invalidate_service_status()
+        with mock.patch.object(proxy_manager, "addon_ready", return_value=True), \
+             mock.patch.object(proxy_manager, "_run_node", side_effect=fake_run_node) as run_mock:
+            res = proxy_manager.start_service()
+            self.assertTrue(res["ok"])
+            t0 = time.monotonic()
+            snap = proxy_manager.status_snapshot()
+            self.assertLess(time.monotonic() - t0, 0.8)
+            self.assertTrue(snap["service_running"])
+            self.assertEqual(snap["service"]["pid"], 44)
+            self.assertEqual(run_mock.call_count, 1)
+
+            res = proxy_manager.stop_service()
+            self.assertTrue(res["ok"])
+            snap = proxy_manager.status_snapshot()
+            self.assertFalse(snap["service_running"])
+            self.assertEqual(snap["service"]["status"], "stopped")
+            self.assertEqual(run_mock.call_count, 2)
+
+    def test_http_status_responds_fast_with_slow_node_probe(self):
+        from antigravity_plugin import proxy_manager, server
+
+        release = threading.Event()
+        started = threading.Event()
+
+        def slow_run_node(script, args, timeout=90):
+            started.set()
+            release.wait(5)
+            return 0, json.dumps({"status": "running", "port": 50999, "pid": 123}), ""
+
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+        sock.close()
+        proxy_manager.invalidate_service_status()
+        with mock.patch.object(proxy_manager, "addon_ready", return_value=True), \
+             mock.patch.object(proxy_manager, "_run_node", side_effect=slow_run_node):
+            try:
+                httpd = server.make_server("127.0.0.1", port)
+                threading.Thread(target=httpd.serve_forever, daemon=True).start()
+                try:
+                    t0 = time.monotonic()
+                    with urllib.request.urlopen("http://127.0.0.1:%d/api/status" % port, timeout=2.5) as r:
+                        self.assertEqual(r.status, 200)
+                        status = json.loads(r.read())
+                    self.assertLess(time.monotonic() - t0, 2.0)
+                    self.assertEqual(status["product"], "Antigravity plugin canalqb")
+                    self.assertTrue(started.wait(2))
+                finally:
+                    release.set()
+                    httpd.shutdown()
+                    httpd.server_close()
+            finally:
+                release.set()
 
 
 class HttpApiTests(PluginTestBase):
