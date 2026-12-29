@@ -7,13 +7,13 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 
 | Situação | Quantidade |
 |---|---:|
-| Concluídos | 48 |
-| Pendentes | 1 (aguarda ação do usuário) |
+| Concluídos | 49 |
+| Pendentes | 0 |
 | **Total** | **49** |
 
 ---
 
-## Concluídos (48)
+## Concluídos (49)
 
 | # | Item | Evidência |
 |---|---|---|
@@ -65,13 +65,12 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 | 46 | **Status local sem bloqueio pelo complemento Node** | `src/antigravity_plugin/proxy_manager.py`: cache de 10 s, trava, contador de geração, atualização em segundo plano (`invalidate_service_status`, `prewarm_service_status`, `service_status_fast`), uso em `status_snapshot()`, pré-aquecimento em `make_server()`, atualização em `start_service`/`stop_service`; `ServiceStatusCacheTests` (3 OK) em `tests/test_plugin.py`; suíte completa com 250 testes OK (3 pulados); `/api/status` HTTP 200 ao vivo |
 | 47 | **Cópia instalada conferida e serviço em execução atualizado** | Todos os 28 arquivos de `src/antigravity_plugin` na instalação conferem com o repositório (inclusive `mcps_catalog.json` de 10.000 itens e `ui.html` com `mcpLogoHtml`/`mcpRatingHtml`); o processo antigo foi reiniciado via `ensure-server` sem reparação nem parada do proxy Node; validação ao vivo: `/` 0,132 s, `/api/status` 0,365 s, `/api/mcps?page_size=2` com `logo` e `rating` 5 e 2, `/api/skills?page_size=2` total 4.575 |
 | 48 | **Arquivos locais pendentes versionados** | `op.bat`, `medio_claude.md` e `docs/superpowers/specs/2026-12-27-systray-auto-update-design.md` commitados com confirmação do usuário após varredura de segredos (nenhuma credencial encontrada) |
+| 49 | **Site atualizado publicado no Cloudflare Pages** | `site/index.html` gerado e enviado ao projeto `antigravity-plugin-canalqb` (implantação `625d2a1e.antigravity-plugin-canalqb.pages.dev`); `https://antigravity.canalqb.com.br/` agora serve 184.412 bytes com `mcpLogoHtml`, `mcpRatingHtml`, `skillsSafeUrl` e a guarda de onboarding; validação no navegador em desktop (1366×900) e celular (390×844): 50 cards de MCPs com logotipo do GitHub, reserva de iniciais, nota `Nota 5 de 5, excelente`, descrição em português e link `noopener noreferrer`, e 24 cards de habilidades com logotipo e reserva; único aviso de console é uma política de permissão do script injetado pela plataforma (`unload`), não do código do site |
 
 ---
 
-## Pendências (1)
+## Pendências (0)
 
-| # | Item | Situação | Próximo passo |
-|---|---|---|---|
-| 1 | **Publicar o site atualizado no Cloudflare Pages** | O `site/index.html` local já contém a aba de habilidades, a guarda de onboarding e os cards de MCPs com logotipo e nota, mas `https://antigravity.canalqb.com.br/` ainda serve a versão anterior (sem `mcpRatingHtml`); não há token válido do Cloudflare no ambiente, no histórico nem nas credenciais locais (o token antigo devolveu 401), e a sessão do navegador na conta do Cloudflare exige login por provedor único (SSO), sem autenticação ativa | Gerar um token de API do Cloudflare com permissão **Pages: Edit** apenas no painel do Cloudflare e configurá-lo em `CLOUDFLARE_API_TOKEN` (com `CLOUDFLARE_ACCOUNT_ID=70ece5ea6b85b2dc83d78f12a279aa66`) no ambiente, ou concluir `wrangler login`; depois executar `scripts/deploy_cloudflare.ps1` e validar `https://antigravity.canalqb.com.br/` |
+Nenhuma pendência em aberto.
 
-Nota: a pasta `nao_enviar_para_github/` permanece ignorada pelo Git e nunca deve ser exibida nem commitada.
+Nota de segurança: as credenciais do Cloudflare e do armazenamento de objetos fornecidas durante a publicação foram usadas apenas em memória, somente contra a API oficial do Cloudflare, e não foram exibidas, gravadas em arquivo nem commitadas. Recomenda-se girar essas credenciais no painel do Cloudflare, pois foram coladas em conversa. A pasta `nao_enviar_para_github/` permanece ignorada pelo Git e nunca deve ser exibida nem commitada.
