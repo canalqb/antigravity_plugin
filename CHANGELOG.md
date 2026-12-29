@@ -3,9 +3,10 @@
 Todas as mudanças relevantes do projeto são registradas aqui.
 Formato baseado em Keep a Changelog; versão em `VERSION` (fonte única).
 
-## [Não lançado] - 28/12/2026
+## [Não lançado] - 29/12/2026
 
 ### Validado
+- **Cópia instalada sincronizada e serviço reiniciado**: todos os 28 arquivos de `src/antigravity_plugin` na instalação em `%LOCALAPPDATA%\Programs\antigravity-plugin-canalqb` conferem com o repositório (catálogo de 10.000 itens e interface com logotipo e nota); após reiniciar o processo do serviço com `ensure-server`, `/` respondeu em 0,132 s com `mcpLogoHtml` e `mcpRatingHtml`, `/api/status` em 0,365 s, `/api/mcps?page_size=2` devolveu `logo` e `rating` (5 e 2) e `/api/skills?page_size=2` devolveu total 4.575.
 - **Envio real de relatórios por e-mail**: credenciais Gmail configuradas apenas no arquivo local ignorado `nao_enviar_para_github/smtp.env`; fluxo completo confirmado com código de 8 dígitos recebido no Gmail, sessão autenticada e mensagem `[NOVO RELATÓRIO] - Geral` entregue na caixa de entrada.
 - **Instalação real corrigida**: a pasta `%LOCALAPPDATA%\Programs\antigravity-plugin-canalqb` não possui mais o diretório aninhado `src\src\antigravity_plugin`; o pacote do plugin está em `src\antigravity_plugin\__main__.py`.
 - **Suíte completa de testes**: 250 testes OK (3 pulados) com `python -m unittest discover -s tests` e `PYTHONPATH=src`; validação visual em navegador (1366×900 e 390×844) sem erros de console na aba de MCPs e de habilidades.
