@@ -1,10 +1,12 @@
 """Testes do coletor de skills: traducao para portugues, deduplicacao e logos."""
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 import tempfile
 import unittest
+import urllib.parse
 from pathlib import Path
 from unittest import mock
 
@@ -31,13 +33,14 @@ class SkillDescriptionTests(unittest.TestCase):
         self.assertTrue(sd.looks_portuguese("Gerencia arquivos de dados e relatórios."))
         self.assertFalse(sd.looks_portuguese("Create and edit documents for your project."))
         self.assertFalse(sd.looks_portuguese("Manage Jira Agile boards and sprints."))
+        self.assertFalse(sd.looks_portuguese("A simple server."))
 
     def test_translate_description_uses_portuguese_endpoint(self):
         calls = []
 
         def fake_fetch(url, timeout=18):
             calls.append(url)
-            return json.dumps([[["Gerencia quadros e sprints do Jira Agile.", "Manage Jira Agile boards and sprints.", None, None, 1]]])
+            return json.dumps(["Gerencia quadros e sprints do Jira Agile."])
 
         with tempfile.TemporaryDirectory() as tmp:
             with mock.patch.dict("os.environ", {"ANTIGRAVITY_PLUGIN_DATA_DIR": tmp}):
@@ -45,12 +48,39 @@ class SkillDescriptionTests(unittest.TestCase):
         self.assertEqual(out, "Gerencia quadros e sprints do Jira Agile.")
         self.assertTrue(calls[0].startswith(sd.TRANSLATE_URL))
 
+    def test_translate_batch_sends_multiple_queries_in_one_request_and_caches(self):
+        calls = []
+
+        def fake_fetch(url, timeout=18):
+            calls.append(url)
+            qs = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query).get("q", [])
+            return json.dumps(["Cria apresentações.", "Extrai texto de documentos."][:len(qs)])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.dict("os.environ", {"ANTIGRAVITY_PLUGIN_DATA_DIR": tmp}):
+                out = sd.translate_batch(["Create presentations.", "Extract text from documents."], fake_fetch)
+                again = sd.translate_batch(["Create presentations."], fake_fetch)
+        self.assertEqual(out, ["Cria apresentações.", "Extrai texto de documentos."])
+        self.assertEqual(again, ["Cria apresentações."])
+        self.assertEqual(len(calls), 1)
+        self.assertIn("q=Create%20presentations.", calls[0])
+        self.assertIn("q=Extract%20text%20from%20documents.", calls[0])
+
+    def test_translate_description_accepts_legacy_nested_payload(self):
+        def fake_fetch(url, timeout=18):
+            return json.dumps([[["Gerencia quadros e sprints do Jira Agile.", "Manage Jira Agile boards and sprints.", None, None, 1]]])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.dict("os.environ", {"ANTIGRAVITY_PLUGIN_DATA_DIR": tmp}):
+                out = sd.translate_description("Manage Jira Agile boards and sprints.", fake_fetch)
+        self.assertEqual(out, "Gerencia quadros e sprints do Jira Agile.")
+
     def test_translate_description_reuses_cache(self):
         calls = []
 
         def fake_fetch(url, timeout=18):
             calls.append(url)
-            return json.dumps([[["Orienta o projeto de interfaces.", "Guides interface design.", None, None, 1]]])
+            return json.dumps(["Orienta o projeto de interfaces."])
 
         with tempfile.TemporaryDirectory() as tmp:
             with mock.patch.dict("os.environ", {"ANTIGRAVITY_PLUGIN_DATA_DIR": tmp}):
@@ -58,18 +88,20 @@ class SkillDescriptionTests(unittest.TestCase):
                 sd.translate_description("Guides interface design.", fake_fetch)
         self.assertEqual(len(calls), 1)
 
-    def test_translate_description_caches_unavailable_translation(self):
+    def test_translate_description_does_not_poison_cache_on_transient_failure(self):
         calls = []
+        responses = [None, None, None, json.dumps(["Cria um documento."])]
 
         def fake_fetch(url, timeout=18):
             calls.append(url)
-            return None
+            return responses.pop(0) if responses else None
 
         with tempfile.TemporaryDirectory() as tmp:
             with mock.patch.dict("os.environ", {"ANTIGRAVITY_PLUGIN_DATA_DIR": tmp}):
                 self.assertEqual(sd.translate_description("Create a document.", fake_fetch), "")
-                self.assertEqual(sd.translate_description("Create a document.", fake_fetch), "")
-        self.assertEqual(len(calls), 2)
+                self.assertNotIn(hashlib.sha256(b"Create a document.").hexdigest(), sd.load_cache())
+                self.assertEqual(sd.translate_description("Create a document.", fake_fetch), "Cria um documento.")
+        self.assertEqual(len(calls), 4)
 
     def test_fallback_description_is_portuguese_and_names_skill(self):
         desc = sd.fallback_description("pdf-extractor", "https://example.test/skills/pdf-extractor")
@@ -85,8 +117,8 @@ class SkillDescriptionTests(unittest.TestCase):
 
     def test_enrich_items_translates_english_and_keeps_portuguese(self):
         def fake_fetch(url, timeout=18):
-            if "translate.googleapis.com" in url:
-                return json.dumps([[["Cria apresentações em PowerPoint.", "Create PowerPoint presentations.", None, None, 1]]])
+            if "translate" in url and "google" in url:
+                return json.dumps(["Cria apresentações em PowerPoint."])
             return None
 
         items = [
