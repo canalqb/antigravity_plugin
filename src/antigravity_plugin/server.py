@@ -543,11 +543,17 @@ class Handler(BaseHTTPRequestHandler):
                         hay = (str(it.get("name") or "") + " " + str(it.get("description") or "")).lower()
                         if query not in hay:
                             continue
+                    try:
+                        rating = max(1, min(5, int(it.get("rating") or 3)))
+                    except (TypeError, ValueError):
+                        rating = 3
                     filtered.append({
                         "name": it.get("name") or "",
                         "url": it.get("url") or "",
                         "kind": it_kind,
                         "description": it.get("description") or "",
+                        "logo": _safe_external_url(it.get("logo")),
+                        "rating": rating,
                         "sources": it_sources,
                     })
                 total = len(filtered)
