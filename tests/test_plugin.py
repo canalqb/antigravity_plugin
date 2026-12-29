@@ -1977,7 +1977,8 @@ class SettingsMcpsDirectoryTests(PluginTestBase):
             "if(html.includes('javascript:alert')) throw new Error('URL perigosa renderizada');"
             "if(html.includes('cds-')||html.includes('<link')) throw new Error('CSS externo da referencia usado');"
             "if(!html.includes('10.000') && !html.includes('10000')) throw new Error('contagem do catalogo ausente');",
-            ["settingsMcpInitials", "settingsMcpVendor", "renderSettingsMcps"],
+            ["settingsMcpInitials", "settingsMcpVendor", "renderSettingsMcps",
+             "mcpRatingHtml", "mcpLogoHtml", "mcpInitials", "skillsSafeUrl"],
             prelude=prelude,
         )
         self._run_node(script)
@@ -2211,6 +2212,64 @@ class SkillsCatalogTabTests(PluginTestBase):
         self.assertIn("const skillsState", text)
         self.assertIn("/api/skills", text)
         self.assertEqual(text.count("<style"), 1)
+
+
+class McpsRatingAndLogoTests(PluginTestBase):
+    """Catalogo de conectores: logotipo proprio e nota de qualidade de 1 a 5."""
+
+    _ui_text = SettingsMcpsDirectoryTests._ui_text
+    _extract_func = SettingsMcpsDirectoryTests._extract_func
+    _run_node = SettingsMcpsDirectoryTests._run_node
+    _node_wrap = SettingsMcpsDirectoryTests._node_wrap
+
+    def test_mcp_cards_show_logo_and_quality_rating(self):
+        prelude = (
+            "const els={'tab-mcps':{innerHTML:''},'mcps-body':{innerHTML:''}};"
+            "const document={getElementById:(id)=>els[id]||null};"
+            "const mcpsState={q:'',kind:'',source:'',page:1,pageSize:50,data:null,timer:null,error:''};"
+        )
+        body = (
+            "mcpsState.data={available:true,total:1,catalog_total:10000,page:1,total_pages:1,"
+            "kinds:['Servidor'],sources:['Glama'],"
+            "items:[{name:'postgres manager',url:'https://glama.ai/mcp/servers/acme/postgres',kind:'Servidor',"
+            "description:'Gerencia bancos PostgreSQL.',logo:'https://github.com/acme.png?size=64',"
+            "sources:['Glama'],rating:5}]};"
+            "renderMcps();"
+            "const html=els['tab-mcps'].innerHTML+els['mcps-body'].innerHTML;"
+            "for(const needle of ['agent-logo-box','<img','https://github.com/acme.png',"
+            "'referrerpolicy=\"no-referrer\"','agent-logo-fallback','agent-rating','Nota 5 de 5']){"
+            "  if(!html.includes(needle)) throw new Error('ausente no card de conector: '+needle);"
+            "}"
+        )
+        self._run_node(self._node_wrap(
+            body, ["renderMcps", "mcpRatingHtml", "mcpLogoHtml", "mcpInitials", "skillsSafeUrl"], prelude=prelude,
+        ))
+
+    def test_settings_mcp_cards_show_logo_rating_and_escape_bad_logo(self):
+        prelude = (
+            "const els={'st-mcps-body':{innerHTML:''}};"
+            "const document={getElementById:(id)=>els[id]||null};"
+            "const settingsMcpsState={q:'',kind:'',data:null,error:'',timer:null,pageSize:24};"
+        )
+        body = (
+            "settingsMcpsState.data={available:true,total:2,catalog_total:10000,"
+            "items:[{name:'postgres',url:'https://glama.ai/mcp/servers/acme/postgres',kind:'Servidor',"
+            "description:'Gerencia bancos.',logo:'https://github.com/acme.png?size=64',"
+            "sources:'Glama',rating:4},"
+            "{name:'ruim',url:'https://glama.ai/mcp/servers/acme/ruim',kind:'Servidor',"
+            "description:'Teste.',logo:'javascript:alert(1)',sources:'Glama',rating:2}]};"
+            "renderSettingsMcps();"
+            "const html=els['st-mcps-body'].innerHTML;"
+            "for(const needle of ['<img','https://github.com/acme.png','agent-rating','Nota 4 de 5','Nota 2 de 5']){"
+            "  if(!html.includes(needle)) throw new Error('ausente: '+needle);"
+            "}"
+            "if(html.includes('src=\"javascript:')) throw new Error('logo inseguro aceito');"
+        )
+        self._run_node(self._node_wrap(
+            body, ["renderSettingsMcps", "mcpRatingHtml", "mcpLogoHtml", "mcpInitials", "skillsSafeUrl",
+                   "settingsMcpInitials", "settingsMcpVendor"],
+            prelude=prelude,
+        ))
 
 
 if __name__ == "__main__":

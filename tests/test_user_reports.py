@@ -513,6 +513,10 @@ class ReportHttpTests(ReportsBase):
         self.assertIn(item["kind"], ("Cliente", "Servidor"))
         self.assertIsInstance(item["sources"], list)
         self.assertTrue(item["sources"])
+        self.assertTrue(item["logo"].startswith("https://"))
+        self.assertIsInstance(item["rating"], int)
+        self.assertGreaterEqual(item["rating"], 1)
+        self.assertLessEqual(item["rating"], 5)
 
     def test_mcps_filters_and_pagination_bounds(self):
         st, body, _ = self.call("GET", "/api/mcps?kind=Cliente&page_size=10&page=1")
