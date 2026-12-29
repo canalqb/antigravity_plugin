@@ -7,6 +7,7 @@ import re
 import shutil
 import socket
 import subprocess
+import threading
 import time
 import unicodedata
 from pathlib import Path
@@ -104,7 +105,15 @@ def addon_ready() -> bool:
     return (addon / "scripts" / "desktop-service.mjs").exists() and (addon / "dist" / "standaloneService.js").exists()
 
 
-def service_status() -> dict:
+_SERVICE_STATUS_TTL = 10.0
+_service_status_lock = threading.Lock()
+_service_status_cache: dict | None = None
+_service_status_cached_at = 0.0
+_service_status_refreshing = False
+_service_status_generation = 0
+
+
+def _probe_service_status() -> dict:
     if not addon_ready():
         return {"status": "unavailable", "message": "complemento antigravity-add-model nao encontrado", "port": get_port()}
     code, out, err = _run_node("desktop-service.mjs", ["status"], timeout=30)
@@ -114,8 +123,87 @@ def service_status() -> dict:
     return {"status": "stopped" if code == 0 else "error", "raw": (out + err).strip()[:400], "port": get_port()}
 
 
+def _store_service_status(data: dict) -> None:
+    global _service_status_cache, _service_status_cached_at, _service_status_generation
+    with _service_status_lock:
+        _service_status_cache = dict(data)
+        _service_status_cached_at = time.monotonic()
+        _service_status_generation += 1
+
+
+def invalidate_service_status() -> None:
+    global _service_status_cache, _service_status_cached_at, _service_status_generation
+    with _service_status_lock:
+        _service_status_cache = None
+        _service_status_cached_at = 0.0
+        _service_status_generation += 1
+
+
+def _refresh_service_status_bg(generation: int) -> None:
+    global _service_status_refreshing, _service_status_cache, _service_status_cached_at
+    try:
+        data = _probe_service_status()
+    except Exception as exc:
+        data = {"status": "error", "message": str(exc)[:200], "port": get_port()}
+    with _service_status_lock:
+        _service_status_refreshing = False
+        if generation == _service_status_generation:
+            _service_status_cache = dict(data)
+            _service_status_cached_at = time.monotonic()
+
+
+def _start_service_status_refresh() -> bool:
+    global _service_status_refreshing
+    with _service_status_lock:
+        if _service_status_refreshing:
+            return False
+        _service_status_refreshing = True
+        generation = _service_status_generation
+    threading.Thread(target=_refresh_service_status_bg, args=(generation,),
+                     name="service-status-refresh", daemon=True).start()
+    return True
+
+
+def prewarm_service_status() -> None:
+    """Dispara a verificacao do complemento em segundo plano, sem esperar o Node."""
+    _start_service_status_refresh()
+
+
+def service_status() -> dict:
+    data = _probe_service_status()
+    _store_service_status(data)
+    return dict(data)
+
+
+def service_status_fast() -> dict:
+    """Status do complemento sem bloquear a API local.
+
+    Mantem o ultimo resultado por alguns segundos; quando vence, responde o valor
+    anterior enquanto atualiza em segundo plano. Sem cache previo, devolve
+    "verificando" e dispara a primeira verificacao.
+    """
+    now = time.monotonic()
+    with _service_status_lock:
+        cached = _service_status_cache
+        age = now - _service_status_cached_at
+        if cached is not None and age < _SERVICE_STATUS_TTL:
+            return dict(cached)
+    _start_service_status_refresh()
+    with _service_status_lock:
+        cached = _service_status_cache
+    if cached is not None:
+        return dict(cached)
+    return {"status": "verificando", "message": "verificando servico local", "port": get_port()}
+
+
 def _status_running(data: dict | None = None) -> bool:
-    d = data if isinstance(data, dict) else service_status()
+    if isinstance(data, dict):
+        return (data.get("status") or "").lower() == "running"
+    now = time.monotonic()
+    with _service_status_lock:
+        cached = _service_status_cache
+        fresh = cached is not None and (now - _service_status_cached_at) < _SERVICE_STATUS_TTL
+    d = cached if fresh else service_status()
     return (d.get("status") or "").lower() == "running"
 
 
@@ -131,6 +219,10 @@ def start_service(port: int | None = None) -> dict:
     code, out, err = _run_node("desktop-service.mjs", ["start", "--port", str(port)], timeout=90)
     data = _parse_json(out) or {}
     ok = code == 0 and (data.get("status") or "").lower() == "running" and int(data.get("port") or port) == port
+    if ok:
+        _store_service_status(data)
+    else:
+        invalidate_service_status()
     return {"ok": ok, "message": (err or out or "").strip()[:400], "service": data, "port": port}
 
 
@@ -139,7 +231,12 @@ def stop_service() -> dict:
         return {"ok": True, "message": "complemento ausente", "service": {"status": "stopped"}}
     code, out, err = _run_node("desktop-service.mjs", ["stop"], timeout=60)
     data = _parse_json(out) or {}
-    return {"ok": code == 0, "message": (err or out or "").strip()[:400], "service": data}
+    ok = code == 0
+    if ok:
+        _store_service_status(data or {"status": "stopped"})
+    else:
+        invalidate_service_status()
+    return {"ok": ok, "message": (err or out or "").strip()[:400], "service": data}
 
 
 def restart_service() -> dict:
@@ -853,7 +950,7 @@ def status_snapshot() -> dict:
         last_sync = conn.execute("SELECT finished_at FROM sync_history ORDER BY id DESC LIMIT 1").fetchone()
     finally:
         conn.close()
-    svc = service_status()
+    svc = service_status_fast()
     from . import routing
     prefs = routing.list_preferences()
     pref_general = next((p for p in prefs if p.get("task_type") == "general"), None)

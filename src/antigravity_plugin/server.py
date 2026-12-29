@@ -1187,6 +1187,7 @@ def make_server(host: str = "127.0.0.1", port: int | None = None) -> ThreadingHT
     port = int(port or proxy_manager.get_web_port())
     httpd = ThreadingHTTPServer((host, port), Handler)
     httpd.daemon_threads = True
+    proxy_manager.prewarm_service_status()
     return httpd
 
 
