@@ -3,6 +3,16 @@
 Todas as mudanças relevantes do projeto são registradas aqui.
 Formato baseado em Keep a Changelog; versão em `VERSION` (fonte única).
 
+## [Não lançado] - 30/12/2026
+
+### Corrigido
+- **Systray abre o dashboard automaticamente, sem ficar presa na tela de instalação**: navegadores bloqueiam chamadas automáticas de um site HTTPS para `http://127.0.0.1` (política de acesso à rede local), mesmo com o plugin e a systray em execução; `tray/antigravity_tray.ps1` (`Get-UiUrl` e segunda instância) passou a abrir o painel na mesma origem da API (`http://127.0.0.1:<porta>/`), carregando o dashboard sem gesto adicional. Na página HTTPS, `initApp()` passou a acionar `retryConnect(true)` automaticamente quando há `?api_port` ou porta salva, armou `armAutoRetryOnGesture()`/`disarmAutoRetryOnGesture()` para aproveitar o primeiro gesto do usuário e `.ob` ganhou espaço inferior para o botão não ficar coberto pelo aviso de cookies; `tests/test_tray.py` e `tests/test_plugin.py` atualizados, `tests/test_onboarding_branding.py` criado.
+- **Nenhum traço do repositório do GitHub na interface ou no bootstrap do instalador**: removidos da tela inicial o bloco "Alternativa: clonar o repositório", o link de arquivo `.zip` do GitHub, "Ver INSTALADOR.ps1 no GitHub" e "LEIA-ME (guia completo)"; o comando de instalação, o link do instalador na faixa da systray e `$zipUrl` no bootstrap de `install/INSTALADOR.ps1` agora apontam para `https://antigravity.canalqb.com.br/INSTALADOR.ps1` e `https://antigravity.canalqb.com.br/antigravity_plugin.zip`; `scripts/build_site.py` gera e publica ambos (sem segredos, sem histórico do Git); artefatos gerados ignorados pelo Git; log do complemento deixou de exibir endereço externo.
+
+### Validado
+- **Fluxo real da systray no Chrome**: ao abrir `http://127.0.0.1:50998/` (endereço passado a abrir pela systray), o dashboard apareceu de imediato sem tela de onboarding, com `systray: ativo`, 50 cards de conectores, 24 cards de habilidades, zero links do GitHub e zero erros de console; cópia instalada sincronizada e bandeja reiniciada.
+- **Site oficial atualizado**: `https://antigravity.canalqb.com.br/` publicado sem menções ao GitHub, servindo `INSTALADOR.ps1` (35.747 bytes) e `antigravity_plugin.zip` (5.268.755 bytes) no próprio domínio; suíte completa com 254 testes OK (3 pulados).
+
 ## [Não lançado] - 29/12/2026
 
 ### Validado

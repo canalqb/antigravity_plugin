@@ -1,19 +1,19 @@
 # Pendências e Concluídos — Antigravity CanalQb
 
-Atualizado em: 29/12/2026
+Atualizado em: 30/12/2026
 Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 
 ## Resumo
 
 | Situação | Quantidade |
 |---|---:|
-| Concluídos | 49 |
+| Concluídos | 51 |
 | Pendentes | 0 |
-| **Total** | **49** |
+| **Total** | **51** |
 
 ---
 
-## Concluídos (49)
+## Concluídos (51)
 
 | # | Item | Evidência |
 |---|---|---|
@@ -66,6 +66,8 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 | 47 | **Cópia instalada conferida e serviço em execução atualizado** | Todos os 28 arquivos de `src/antigravity_plugin` na instalação conferem com o repositório (inclusive `mcps_catalog.json` de 10.000 itens e `ui.html` com `mcpLogoHtml`/`mcpRatingHtml`); o processo antigo foi reiniciado via `ensure-server` sem reparação nem parada do proxy Node; validação ao vivo: `/` 0,132 s, `/api/status` 0,365 s, `/api/mcps?page_size=2` com `logo` e `rating` 5 e 2, `/api/skills?page_size=2` total 4.575 |
 | 48 | **Arquivos locais pendentes versionados** | `op.bat`, `medio_claude.md` e `docs/superpowers/specs/2026-12-27-systray-auto-update-design.md` commitados com confirmação do usuário após varredura de segredos (nenhuma credencial encontrada) |
 | 49 | **Site atualizado publicado no Cloudflare Pages** | `site/index.html` gerado e enviado ao projeto `antigravity-plugin-canalqb` (implantação `625d2a1e.antigravity-plugin-canalqb.pages.dev`); `https://antigravity.canalqb.com.br/` agora serve 184.412 bytes com `mcpLogoHtml`, `mcpRatingHtml`, `skillsSafeUrl` e a guarda de onboarding; validação no navegador em desktop (1366×900) e celular (390×844): 50 cards de MCPs com logotipo do GitHub, reserva de iniciais, nota `Nota 5 de 5, excelente`, descrição em português e link `noopener noreferrer`, e 24 cards de habilidades com logotipo e reserva; único aviso de console é uma política de permissão do script injetado pela plataforma (`unload`), não do código do site |
+| 50 | **Systray reconhecida com abertura automática do dashboard** | Bloqueio de rede local do navegador impedia chamadas automáticas de `https://antigravity.canalqb.com.br/?api_port=50998` para `http://127.0.0.1:50998/api/status`, mantendo a tela de onboarding mesmo com plugin e systray ativos; `tray/antigravity_tray.ps1` abre `http://127.0.0.1:<porta>/` (mesma origem da API), e a página HTTPS passou a chamar `retryConnect(true)` automaticamente com tentativa no primeiro gesto e espaço para o aviso de cookies não cobrir o botão; validação no Chrome real: dashboard aberto de imediato, `systray: ativo`, 50 cards de MCPs e 24 de habilidades, zero erros de console |
+| 51 | **Endereços do GitHub ocultados do usuário** | Removidos da tela inicial a alternativa de clonagem, o link de `.zip`, "Ver INSTALADOR.ps1 no GitHub" e "LEIA-ME"; `INSTALADOR.ps1` e `antigravity_plugin.zip` passaram a ser servidos em `https://antigravity.canalqb.com.br/` por `scripts/build_site.py`, com o bootstrap do instalador usando o pacote do próprio domínio e o log sem endereço externo; `tests/test_onboarding_branding.py` (4 OK), suíte completa com 254 testes OK (3 pulados) e site publicado sem menções ao repositório |
 
 ---
 

@@ -113,7 +113,7 @@ if (-not $script:CreatedNew) {
     $webPort = 50998
     $st0 = Invoke-CliJson -CliArgs @('status', '--json')
     if ($st0 -and $st0.web_port) { $webPort = [int]$st0.web_port }
-    try { Start-Process ('https://antigravity.canalqb.com.br/?api_port=' + $webPort) } catch { }
+    try { Start-Process ('http://127.0.0.1:' + $webPort + '/') } catch { }
     exit 0
 }
 
@@ -140,18 +140,14 @@ $script:IconPath = Join-Path $AppRoot 'assets\tray.ico'
 $script:NotificationAppId = 'CanalQb.AntigravityPlugin'
 
 function Get-UiUrl {
+    # Navegadores bloqueiam chamadas automaticas de um site HTTPS para a API
+    # local (acesso a rede local), deixando a tela de onboarding presa mesmo
+    # com a systray carregada. O painel aberto pela systray usa a mesma origem
+    # da API (http://127.0.0.1:<porta>/), entao o dashboard carrega sem gesto.
     $st = $script:Status
     $webPort = 50998
     if ($st -and $st.web_port) { $webPort = [int]$st.web_port }
-    $base = 'https://antigravity.canalqb.com.br/'
-    if ($st -and $st.site_url -and ([string]$st.site_url).Trim().Length -gt 0) {
-        $cand = ([string]$st.site_url).Trim()
-        if ($cand -match '^https?://' -and $cand -notmatch '^https?://(127\.0\.0\.1|localhost)(:[/]|[:/]|$)') {
-            if ($cand.Contains('#')) { $cand = $cand.Substring(0, $cand.IndexOf('#')) }
-            $base = $cand.TrimEnd('/') + '/'
-        }
-    }
-    return ($base + '?api_port=' + $webPort)
+    return ('http://127.0.0.1:' + $webPort + '/')
 }
 
 function Register-NotificationIdentity {

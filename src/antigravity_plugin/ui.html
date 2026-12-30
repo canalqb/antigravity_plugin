@@ -163,7 +163,7 @@ body.cqb-ads-enabled .ad-horizontal .cqb-ad{min-height:100px}
 .tray-banner{background:#fff8e1;border-bottom:2px solid var(--aviso);padding:9px max(20px, calc((100% - 1280px)/2 + 20px));display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13px;color:#6b5300}
 .tray-banner .row{gap:8px}
 a.btn{display:inline-block;text-decoration:none}
-.ob{position:fixed;inset:0;z-index:500;background:#f4f7f5;overflow:auto;padding:28px 14px}
+.ob{position:fixed;inset:0;z-index:500;background:#f4f7f5;overflow:auto;padding:28px 14px 150px}
 .ob-card{max-width:900px;margin:0 auto;background:#fff;border:1px solid var(--borda);border-radius:14px;padding:22px 26px;box-shadow:0 6px 24px rgba(0,0,0,.08)}
 .ob-card h1{margin:0 0 4px;font-size:22px;color:var(--verde-esc)}
 .ob-card h2{font-size:15px;margin:20px 0 8px;border-left:4px solid var(--verde);padding-left:10px}
@@ -580,7 +580,7 @@ function renderTrayBanner(){
   el.className="tray-banner";
   el.innerHTML=`<span><strong>O ícone da systray ainda não está carregado.</strong> O plugin está respondendo, mas o ícone não está na bandeja. Clique no botão para carregá-lo; se precisar reinstalar ou configurar, use o link do instalador PS1.</span>
     <span class="row"><button class="btn sm" onclick="startTray()">Carregar ícone na systray</button>
-    <a class="btn sm sec" href="https://raw.githubusercontent.com/canalqb/antigravity_plugin/main/install/INSTALADOR.ps1" target="_blank" rel="noopener noreferrer">Instalar / configurar (INSTALADOR.ps1)</a></span>`;
+    <a class="btn sm sec" href="https://antigravity.canalqb.com.br/INSTALADOR.ps1" target="_blank" rel="noopener noreferrer">Instalar / configurar (INSTALADOR.ps1)</a></span>`;
 }
 async function startTray(){
   try{
@@ -2456,9 +2456,8 @@ function showOnboarding(autoRetry){
   const statusText = auto
     ? "Verificando o plugin local a cada 5 segundos..."
     : 'Clique em "Já instalei — conectar agora" quando o plugin estiver rodando no seu computador.';
-  const cmd1 = 'irm https://raw.githubusercontent.com/canalqb/antigravity_plugin/main/install/INSTALADOR.ps1 -OutFile "$env:TEMP\\INSTALADOR.ps1"\npowershell -ExecutionPolicy Bypass -File "$env:TEMP\\INSTALADOR.ps1"';
-  const cmd2 = 'git clone https://github.com/canalqb/antigravity_plugin.git "$HOME\\antigravity_plugin"\ncd "$HOME\\antigravity_plugin"\npowershell -ExecutionPolicy Bypass -File .\\install\\INSTALADOR.ps1';
-  const raw = "https://raw.githubusercontent.com/canalqb/antigravity_plugin/main/install/INSTALADOR.ps1";
+  const cmd1 = 'irm https://antigravity.canalqb.com.br/INSTALADOR.ps1 -OutFile "$env:TEMP\\INSTALADOR.ps1"\npowershell -ExecutionPolicy Bypass -File "$env:TEMP\\INSTALADOR.ps1"';
+  const raw = "https://antigravity.canalqb.com.br/INSTALADOR.ps1";
   const el = document.getElementById("onboarding");
   el.innerHTML = `<div class="ob"><div class="ob-card">
     <h1>Antigravity plugin canalqb</h1>
@@ -2479,7 +2478,7 @@ function showOnboarding(autoRetry){
       <li><strong>Baixe e execute o instalador</strong> (copie e cole o bloco abaixo; uma linha por vez ou as duas juntas):
         <pre>${esc(cmd1)}</pre>
         <button class="btn sm" onclick="copyText(${JSON.stringify(cmd1).replace(/"/g,'&quot;')}, this)">Copiar comandos</button>
-        <div class="small">O comando baixa o <strong>INSTALADOR.ps1</strong> do GitHub e o executa. Ele prepara Node.js/Git/Python, o complemento do proxy, o ajuste do IDE, copia o plugin para <code>%LOCALAPPDATA%\\Programs\\antigravity-plugin-canalqb</code>, cria o atalho no Menu Iniciar, o ícone na systray e o início com o Windows.</div>
+        <div class="small">O comando baixa o <strong>INSTALADOR.ps1</strong> do site oficial e o executa. Ele prepara Node.js/Git/Python, o complemento do proxy, o ajuste do IDE, copia o plugin para <code>%LOCALAPPDATA%\\Programs\\antigravity-plugin-canalqb</code>, cria o atalho no Menu Iniciar, o ícone na systray e o início com o Windows.</div>
       </li>
       <li><strong>Aguarde terminar.</strong> No fim aparece a mensagem <em>"Antigravity plugin canalqb v1.2.1 instalado com sucesso"</em> e o ícone <strong>Antigravity plugin canalqb</strong> surge na área de notificação (bandeja), ao lado do relógio. Se estiver oculto, clique na seta <code>^</code> e arraste o ícone para a barra.</li>
       <li><strong>Se o plugin já está instalado mas o ícone da systray não está carregado:</strong> abra o Menu Iniciar e clique em <strong>Antigravity plugin canalqb</strong>, ou volte para esta página e clique em <em>Carregar ícone na systray</em> (aparece quando o plugin local já está respondendo). Se o plugin ainda não responde, instale/configurar pelo link <strong>Baixar INSTALADOR.ps1</strong> acima e repita os passos.</li>
@@ -2487,15 +2486,9 @@ function showOnboarding(autoRetry){
       <li><strong>Cadastre os tokens:</strong> na aba <em>Fornecedores</em>, clique em <em>Adicionar token</em> em cada fornecedor (o link <em>Obter token</em> leva direto à página da chave). O token alimenta automaticamente todos os modelos do fornecedor.</li>
       <li><strong>Volte para esta página</strong> e clique em <em>Já instalei — conectar agora</em>. Esta página se comunicará com o plugin no seu computador (API local em <span class="mono">${esc(API_BASE||"http://127.0.0.1:50998")}</span>).</li>
     </ol>
-    <h2>Alternativa: clonar o repositório</h2>
-    <pre>${esc(cmd2)}</pre>
-    <button class="btn sm sec" onclick="copyText(${JSON.stringify(cmd2).replace(/"/g,'&quot;')}, this)">Copiar comandos</button>
     <h2>Links úteis</h2>
     <div class="ob-links">
       <a href="${raw}" target="_blank" rel="noopener noreferrer">Baixar INSTALADOR.ps1</a>
-      <a href="https://github.com/canalqb/antigravity_plugin/blob/main/install/INSTALADOR.ps1" target="_blank" rel="noopener noreferrer">Ver INSTALADOR.ps1 no GitHub</a>
-      <a href="https://github.com/canalqb/antigravity_plugin/archive/refs/heads/main.zip" target="_blank" rel="noopener noreferrer">Baixar repositório (.zip)</a>
-      <a href="https://github.com/canalqb/antigravity_plugin/blob/main/LEIA-ME.txt" target="_blank" rel="noopener noreferrer">LEIA-ME (guia completo)</a>
     </div>
     <div class="row" style="margin-top:16px">
       <button class="btn" onclick="retryConnect()">Já instalei — conectar agora</button>
@@ -2507,14 +2500,36 @@ function showOnboarding(autoRetry){
   clearInterval(window.__obTimer);
   window.__obTimer = null;
   if(!auto) return;
-  window.__obTimer = setInterval(async ()=>{
-    if(await checkBackend()){ clearInterval(window.__obTimer); el.style.display="none"; el.innerHTML=""; await refreshAll(); showTab(resolveInitialTab()); }
-  }, 5000);
+  armAutoRetryOnGesture();
+  window.__obTimer = setInterval(()=>retryConnect(true), 5000);
 }
-async function retryConnect(){
-  const st=document.getElementById("ob-status"); if(st) st.textContent="Conectando...";
-  if(await checkBackend()){ clearInterval(window.__obTimer); const el=document.getElementById("onboarding"); el.style.display="none"; el.innerHTML=""; await refreshAll(); showTab(resolveInitialTab()); }
-  else if(st){ st.textContent="Plugin local ainda não respondeu. Confira se o ícone está na systray e se o serviço está rodando (clique direito > Serviço > Iniciar). Tentando de novo..."; }
+function armAutoRetryOnGesture(){
+  if(window.__cqbGestureRetry) return;
+  const fn = ()=>{ retryConnect(true); };
+  window.__cqbGestureRetry = fn;
+  document.addEventListener("pointerdown", fn, true);
+  document.addEventListener("keydown", fn, true);
+}
+function disarmAutoRetryOnGesture(){
+  const fn = window.__cqbGestureRetry;
+  if(!fn) return;
+  document.removeEventListener("pointerdown", fn, true);
+  document.removeEventListener("keydown", fn, true);
+  window.__cqbGestureRetry = null;
+}
+async function retryConnect(auto){
+  const silent = auto === true;
+  const st=document.getElementById("ob-status");
+  if(st && !silent) st.textContent="Conectando...";
+  if(await checkBackend()){
+    clearInterval(window.__obTimer);
+    window.__obTimer=null;
+    disarmAutoRetryOnGesture();
+    const el=document.getElementById("onboarding");
+    el.style.display="none"; el.innerHTML="";
+    await refreshAll(); showTab(resolveInitialTab());
+  }
+  else if(st && !silent){ st.textContent="Plugin local ainda não respondeu. Confira se o ícone está na systray e se o serviço está rodando (clique direito > Serviço > Iniciar). Tentando de novo..."; }
 }
 const FOOTER_PAGE_TITLES = {sobre:"Sobre", privacidade:"Política de Privacidade", cookies:"Política de Cookies", termos:"Termos de Uso", contato:"Contato"};
 async function openFooterPage(name){
@@ -2582,7 +2597,14 @@ async function initApp(){
       // clicar em "Ja instalei - conectar agora".
       showOnboarding(false); return;
     }
-    if(!(await checkBackend())){ showOnboarding(canAutoConnect); return; }
+    if(!(await checkBackend())){
+      showOnboarding(canAutoConnect);
+      // Abertura pela systray (?api_port) ou porta salva: aciona retryConnect
+      // automaticamente e aproveita o primeiro gesto do usuario para liberar
+      // o acesso do navegador a rede local, sem exigir o botao da tela inicial.
+      if(canAutoConnect){ armAutoRetryOnGesture(); retryConnect(true); }
+      return;
+    }
   }
   try{
     await refreshAll();

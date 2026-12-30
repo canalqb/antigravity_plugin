@@ -47,6 +47,8 @@ dist_installer/
 build/
 _output/
 scripts/.mcp_catalog_previous.json
+site/INSTALADOR.ps1
+site/antigravity_plugin.zip
 
 # Windows
 Thumbs.db

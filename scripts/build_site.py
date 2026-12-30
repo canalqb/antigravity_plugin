@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,6 +45,26 @@ def _load_public_config() -> dict:
         except ValueError:
             print("aviso: site/google-config.js invalido; usando configuracao vazia")
     return {}
+
+
+def _build_package_zip() -> None:
+    """Gera o pacote baixado pelo bootstrap do instalador no proprio dominio.
+
+    Exclui historico do Git, pasta de segredos, caches e arquivos de ambiente:
+    nada privado pode ser publicado junto com o pacote.
+    """
+    skip_dirs = {".git", ".opencode", "nao_enviar_para_github", "node_modules", "__pycache__", "site"}
+    skip_suffixes = (".env",)
+    with zipfile.ZipFile(SITE / "antigravity_plugin.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+        for path in sorted(ROOT.rglob("*")):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(ROOT)
+            if any(part in skip_dirs for part in rel.parts):
+                continue
+            if rel.name.endswith(skip_suffixes):
+                continue
+            zf.write(path, "antigravity_plugin-main/" + rel.as_posix())
 
 
 def main() -> int:
@@ -81,6 +102,9 @@ def main() -> int:
     (SITE / "index.html").write_text(ui, encoding="utf-8")
     shutil.copyfile(icon, SITE / "assets" / "tray.ico")
     shutil.copyfile(og_image, SITE / "assets" / "og-image.jpg")
+    installer = ROOT / "install" / "INSTALADOR.ps1"
+    shutil.copyfile(installer, SITE / "INSTALADOR.ps1")
+    _build_package_zip()
     vf = ROOT / "VERSION"
     if vf.exists():
         shutil.copyfile(vf, SITE / "VERSION")

@@ -85,8 +85,8 @@ if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot 'src\antigravity_plugin\__
         exit 1
     }
     Write-Host ''
-    Write-Host '== Bootstrap: baixando o repositorio Antigravity plugin canalqb do GitHub...' -ForegroundColor Cyan
-    $zipUrl = 'https://github.com/canalqb/antigravity_plugin/archive/refs/heads/main.zip'
+    Write-Host '== Bootstrap: baixando o pacote de instalacao Antigravity plugin canalqb...' -ForegroundColor Cyan
+    $zipUrl = 'https://antigravity.canalqb.com.br/antigravity_plugin.zip'
     $tmpRoot = Join-Path $env:TEMP ('antigravity-plugin-bootstrap-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
     try {
         New-Item -ItemType Directory -Path $tmpRoot -Force | Out-Null
@@ -462,7 +462,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $AddonPath 'scripts\desktop-service.
         Write-Info "Removendo pasta incompleta do complemento em $AddonPath ..."
         try { Remove-Item -LiteralPath $AddonPath -Recurse -Force -ErrorAction SilentlyContinue } catch { }
     }
-    Write-Info "Clonando https://github.com/vahapogut/antigravity-add-model.git em $AddonPath ..."
+    Write-Info "Preparando o complemento local do proxy em $AddonPath ..."
     $pai = Split-Path -Parent $AddonPath
     if ($pai -and -not (Test-Path $pai)) { New-Item -ItemType Directory -Path $pai -Force | Out-Null }
     $cloneCode = Invoke-Native -FilePath 'git' -Arguments @('clone', 'https://github.com/vahapogut/antigravity-add-model.git', $AddonPath)
