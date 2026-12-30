@@ -313,7 +313,7 @@ function Show-SupportMatrix {
         'Claude CLI/Desktop: nomes Anthropic e MCP local',
         'OpenCode: opencode.jsonc + provedor do gateway',
         'WorkBuddy AI e Kimi: sincronizacao de modelos',
-        'Systray, atualizacao GitHub, aba Lista de MCPs',
+        'Systray, atualizacao automatica, aba Lista de MCPs',
         'Testes automaticos: OTP, CSRF, SMTP mockado'
     )
     $experimental = @(
