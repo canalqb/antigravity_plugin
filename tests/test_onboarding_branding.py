@@ -70,6 +70,10 @@ class OnboardingAutoConnectTests(unittest.TestCase):
             self.assertTrue(any(n.endswith("src/antigravity_plugin/__main__.py") for n in names))
             self.assertFalse(any("nao_enviar_para_github" in n for n in names))
             self.assertFalse(any(n.endswith(".env") for n in names))
+            for name in names:
+                if name.endswith((".md", ".txt", ".html", ".ps1")):
+                    body = zf.read(name).decode("utf-8", "ignore").lower()
+                    self.assertNotIn("canalqb/antigravity_plugin", body, "%s menciona o repositorio" % name)
 
 
 if __name__ == "__main__":

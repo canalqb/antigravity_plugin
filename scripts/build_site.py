@@ -53,6 +53,8 @@ def _build_package_zip() -> None:
     Exclui historico do Git, pasta de segredos, caches e arquivos de ambiente:
     nada privado pode ser publicado junto com o pacote.
     """
+    include_dirs = {"install", "src", "assets", "tray", "scripts"}
+    include_files = {"VERSION", "wrangler.toml", ".gitignore"}
     skip_dirs = {".git", ".opencode", "nao_enviar_para_github", "node_modules", "__pycache__", "site"}
     skip_suffixes = (".env",)
     with zipfile.ZipFile(SITE / "antigravity_plugin.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
@@ -60,6 +62,9 @@ def _build_package_zip() -> None:
             if not path.is_file():
                 continue
             rel = path.relative_to(ROOT)
+            top = rel.parts[0]
+            if top not in include_dirs and rel.as_posix() not in include_files:
+                continue
             if any(part in skip_dirs for part in rel.parts):
                 continue
             if rel.name.endswith(skip_suffixes):
