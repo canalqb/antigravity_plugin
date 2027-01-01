@@ -16,8 +16,11 @@ class LinuxPortabilityTests(unittest.TestCase):
         self._old_env = {k: os.environ.get(k) for k in (
             "ANTIGRAVITY_PLUGIN_DATA_DIR", "XDG_DATA_HOME", "LOCALAPPDATA")}
         os.environ["ANTIGRAVITY_PLUGIN_DATA_DIR"] = str(self.data)
+        self._dir_patch = mock.patch("antigravity_plugin.paths.data_dir", return_value=self.data)
+        self._dir_patch.start()
 
     def tearDown(self):
+        self._dir_patch.stop()
         for k, v in self._old_env.items():
             if v is None:
                 os.environ.pop(k, None)

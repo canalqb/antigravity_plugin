@@ -1,6 +1,7 @@
 """Testes do servidor MCP local do gateway."""
 import json
 import os
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +16,18 @@ def _all_modules_off() -> None:
 
 
 class McpBridgeTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="apc-mcp-bridge-")
+        self._old = os.environ.get("ANTIGRAVITY_PLUGIN_DATA_DIR")
+        os.environ["ANTIGRAVITY_PLUGIN_DATA_DIR"] = self.tmp
+
+    def tearDown(self):
+        if self._old is None:
+            os.environ.pop("ANTIGRAVITY_PLUGIN_DATA_DIR", None)
+        else:
+            os.environ["ANTIGRAVITY_PLUGIN_DATA_DIR"] = self._old
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
     def test_initialize_and_tools_list(self):
         _all_modules_off()
         res = mcp_bridge.handle_message({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})

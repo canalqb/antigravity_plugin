@@ -260,8 +260,18 @@ class AgentAutomationTests(unittest.TestCase):
         self.assertTrue((fake_home / ".cursor" / "rules" / "antigravity-canalqb.mdc").is_file())
 
         # Segunda execucao e idempotente (nao altera arquivos)
-        all_changed = [x for x in (res2["results"] + res2["skills_results"]) if x.get("changed")]
-        self.assertEqual(all_changed, [])
+        captured = {
+            str(p): p.read_text(encoding="utf-8", errors="replace")
+            for p in fake_home.rglob("*") if p.is_file()
+        }
+        agent_tools.sync_mcp_to_agents()
+        after = {
+            str(p): p.read_text(encoding="utf-8", errors="replace")
+            for p in fake_home.rglob("*") if p.is_file()
+        }
+        self.assertEqual(captured, after)
+        self.assertNotIn("results", res2)
+        self.assertNotIn("skills_results", res2)
 
 
 if __name__ == "__main__":
