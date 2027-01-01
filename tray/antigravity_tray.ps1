@@ -843,10 +843,25 @@ try {
     $script:NotifyIcon.Visible = $true
     Write-TrayLog "Systray iniciado (Startup=$Startup)"
 
+    function Ensure-WebServerAlive {
+        try {
+            $webPort = 50998
+            if ($script:Status -and $script:Status.web_port) { $webPort = [int]$script:Status.web_port }
+            $tcp = New-Object System.Net.Sockets.TcpClient
+            $ar = $tcp.BeginConnect('127.0.0.1', $webPort, $null, $null)
+            $ok = $ar.AsyncWaitHandle.WaitOne(400, $false)
+            if ($ok -and $tcp.Connected) { $tcp.EndConnect($ar); $tcp.Close(); return }
+            try { $tcp.Close() } catch { }
+            Write-TrayLog "Servidor local (porta $webPort) inativo; reiniciando automaticamente..."
+            [void](Invoke-Cli -CliArgs @('ensure-server'))
+        } catch { }
+    }
+
     $timer = New-Object System.Windows.Forms.Timer
     $timer.Interval = 10000
     $timer.Add_Tick({
         try {
+            Ensure-WebServerAlive
             Update-TrayState
             $h = [CanalQbTrayNative]::FindWindow('Shell_TrayWnd', $null)
             if ($h -ne $script:LastTrayHandle) {
