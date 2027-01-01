@@ -103,6 +103,49 @@ class InstallerRegressionTests(unittest.TestCase):
             time.sleep(0.2)
         self.fail("nao foi possivel confirmar o processo auxiliar")
 
+    def test_installer_is_non_interactive_and_reopens_closed_apps(self):
+        text = INSTALLER.read_text(encoding="utf-8-sig", errors="replace")
+        self.assertNotIn("Read-Host", text, "instalador nao deve pedir confirmacao interativa")
+        self.assertNotIn("Read-AgentChoice", text, "instalador nao deve usar Read-AgentChoice")
+        self.assertNotIn("[S/n]", text, "instalador nao deve exibir prompt [S/n]")
+        self.assertIn("Save-ClosedAppRecord", text)
+        self.assertIn("Restore-ClosedApps", text)
+        self.assertIn("install-reopen.json", text)
+        start = text.find("function Close-AntigravityIdeIfRunning")
+        self.assertGreater(start, 0)
+        end = text.find("\n}\n", start)
+        fn = text[start:end + 3]
+        self.assertIn("Save-ClosedAppRecord", fn)
+        self.assertNotIn("Read-Host", fn)
+        self.assertNotIn("Read-AgentChoice", fn)
+
+    def test_closed_app_record_helpers_roundtrip_and_restore(self):
+        state = self.tmp / "install-reopen.json"
+        fake_exe = self.tmp / "FakeApp.exe"
+        fake_exe.write_bytes(b"MZ")
+        missing_exe = self.tmp / "MissingApp.exe"
+        ps = "\n".join([
+            ". " + _ps_quote(str(HELPERS)),
+            "$state = " + _ps_quote(str(state)),
+            "$exe = " + _ps_quote(str(fake_exe)),
+            "[void](Save-ClosedAppRecord -StatePath $state -Name 'FakeApp' -Path $exe)",
+            "[void](Save-ClosedAppRecord -StatePath $state -Name 'FakeApp' -Path $exe)",
+            "$recs = @(Get-ClosedAppRecords -StatePath $state)",
+            "Write-Output ('COUNT=' + $recs.Count + ';NAME=' + $recs[0].name + ';PATH=' + $recs[0].path)",
+            "$script:started = @()",
+            "function Start-Process { param([string]$FilePath) if (-not (Test-Path -LiteralPath $FilePath)) { throw 'not found' }; $script:started += $FilePath }",
+            "$restored = @(Restore-ClosedApps -StatePath $state)",
+            "Write-Output ('RESTORED=' + ($restored -join ',') + ';STARTED=' + ($script:started -join ',') + ';EXISTS=' + (Test-Path -LiteralPath $state))",
+            "[void](Save-ClosedAppRecord -StatePath $state -Name 'MissingApp' -Path " + _ps_quote(str(missing_exe)) + ")",
+            "$r2 = @(Restore-ClosedApps -StatePath $state)",
+            "Write-Output ('MISSING_COUNT=' + $r2.Count + ';MISSING_EXISTS=' + (Test-Path -LiteralPath $state))",
+        ])
+        cp = _run_ps(ps)
+        self.assertEqual(cp.returncode, 0, cp.stdout + cp.stderr)
+        self.assertIn("COUNT=1;NAME=FakeApp;PATH=" + str(fake_exe), cp.stdout)
+        self.assertIn("RESTORED=FakeApp;STARTED=" + str(fake_exe) + ";EXISTS=False", cp.stdout)
+        self.assertIn("MISSING_COUNT=0;MISSING_EXISTS=False", cp.stdout)
+
     def test_helpers_file_exists_and_installer_uses_it(self):
         self.assertTrue(HELPERS.is_file(), "install/install_helpers.ps1 ausente")
         text = INSTALLER.read_text(encoding="utf-8", errors="replace")

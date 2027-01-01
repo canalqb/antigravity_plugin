@@ -155,6 +155,7 @@ if (-not (Test-Path -LiteralPath $helpersFile)) {
     exit 1
 }
 . $helpersFile
+$script:ReopenStatePath = Join-Path $DataDir 'install-reopen.json'
 
 if ($Uninstall -and $RemoveData) {
     $InstallLog = Join-Path $env:TEMP 'antigravity-plugin-uninstall.log'
@@ -218,6 +219,9 @@ function Write-Info([string]$Msg) { Write-Host "  [..] $Msg" -ForegroundColor Gr
 function Write-Aviso([string]$Msg) { Write-Host "  [!!] $Msg" -ForegroundColor Yellow; Write-Log "[aviso] $Msg" }
 function Fail([string]$Msg) {
     try { Write-Progress -Id 1 -Activity $ProductName -Completed } catch { }
+    try {
+        if ($script:ReopenStatePath) { [void](Restore-ClosedApps -StatePath $script:ReopenStatePath) }
+    } catch { }
     Write-Host ''
     Write-Host "  [ERRO] $Msg" -ForegroundColor Red
     Write-Host "  Log completo: $InstallLog" -ForegroundColor DarkGray
@@ -451,14 +455,23 @@ function Stop-AddonService([string]$NodeExe, [string]$AddonDir) {
 function Close-AntigravityIdeIfRunning {
     $procs = @(Get-Process -Name 'Antigravity IDE', 'Antigravity' -ErrorAction SilentlyContinue)
     if ($procs.Count -eq 0) { return $true }
-    $shouldClose = $true
-    if (-not $Silent) {
-        Write-Aviso 'O Antigravity IDE está aberto; ele precisa ser fechado para aplicar o ajuste do proxy.'
-        $shouldClose = Read-AgentChoice '  Fechar o Antigravity IDE automaticamente agora?' $true
-    } else {
-        Write-Info 'Fechando Antigravity IDE automaticamente (-Silent)...'
+    Write-Info 'Antigravity IDE está aberto; fechando automaticamente para aplicar o ajuste do proxy (será reaberto ao concluir)...'
+    $seen = @{}
+    foreach ($p in $procs) {
+        $exePath = ''
+        try { $exePath = [string]$p.Path } catch { }
+        if (-not $exePath) {
+            try { $exePath = [string]$p.MainModule.FileName } catch { }
+        }
+        $procName = [string]$p.ProcessName
+        $key = if ($exePath) { $exePath.ToLowerInvariant() } else { 'name:' + $procName.ToLowerInvariant() }
+        if (-not $seen.ContainsKey($key)) {
+            $seen[$key] = $true
+            try {
+                [void](Save-ClosedAppRecord -StatePath $script:ReopenStatePath -Name $procName -Path $exePath)
+            } catch { }
+        }
     }
-    if (-not $shouldClose) { return $false }
     foreach ($p in $procs) {
         try { [void]$p.CloseMainWindow() } catch { }
     }
@@ -528,19 +541,6 @@ function Test-AnyPath {
         try { if (Get-Command $c -ErrorAction SilentlyContinue) { return $true } } catch { }
     }
     return $false
-}
-
-function Read-AgentChoice {
-    param([string]$Question, [bool]$DefaultYes)
-    if ($Silent) { return $DefaultYes }
-    $hint = if ($DefaultYes) { '[S/n]' } else { '[s/N]' }
-    $answer = ''
-    try { $answer = (Read-Host "$Question $hint").Trim() } catch { return $DefaultYes }
-    if ([string]::IsNullOrEmpty($answer)) { return $DefaultYes }
-    $first = $answer.Substring(0, 1).ToLowerInvariant()
-    if ($first -eq 's' -or $first -eq 'y') { return $true }
-    if ($first -eq 'n') { return $false }
-    return $DefaultYes
 }
 
 function Show-AgentsTable {
@@ -857,15 +857,8 @@ Show-AgentsTable -Agents $agentRows
 
 $useClaude = $claudePresent
 $useOpencode = $opencodePresent
-if (-not $Silent -and ($claudePresent -or $opencodePresent)) {
-    $optNames = @()
-    if ($claudePresent) { $optNames += 'Claude' }
-    if ($opencodePresent) { $optNames += 'OpenCode' }
-    $integrateDetected = Read-AgentChoice ("  Integrar automaticamente " + ($optNames -join ' e ') + " ao gateway local?") $true
-    if (-not $integrateDetected) {
-        $useClaude = $false
-        $useOpencode = $false
-    }
+if ($claudePresent -or $opencodePresent) {
+    Write-Info 'Integrando automaticamente os agentes detectados ao gateway local...'
 }
 Write-Log ("Agentes detectados: Claude=$claudePresent OpenCode=$opencodePresent WorkBuddy=$workbuddyPresent Kimi=$kimiPresent; integrados: Claude=$useClaude OpenCode=$useOpencode")
 $sel = @('Antigravity IDE')
@@ -960,6 +953,12 @@ Write-Host '  • Clique esquerdo abre o painel; clique direito abre o menu ráp
 Write-Host '  • Para desinstalar: Configurações do Windows > Aplicativos instalados.' -ForegroundColor DarkGray
 Write-Host ''
 
+try {
+    $reopened = @(Restore-ClosedApps -StatePath $script:ReopenStatePath)
+    if ($reopened.Count -gt 0) {
+        Write-Ok ('Aplicativo(s) reaberto(s) automaticamente: ' + ($reopened -join ', '))
+    }
+} catch { }
 if (-not $Silent -and -not $NoLaunch -and -not $NoBrowser) {
     try { Start-Process $SiteUrl } catch { }
 }

@@ -359,6 +359,7 @@ body.has-notif-dock #toast{bottom:86px}
   <button data-tab="mcps"><i class="fas fa-plug" aria-hidden="true"></i> Lista de MCPs</button>
   <button data-tab="skill"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> skill / Habilidades</button>
   <button data-tab="modules"><i class="fas fa-cubes" aria-hidden="true"></i> Módulos IA</button>
+  <button data-tab="monitor"><i class="fas fa-chart-line" aria-hidden="true"></i> Monitoramento</button>
   <button data-tab="editors" id="nav-editors" style="display:none"><i class="fas fa-code" aria-hidden="true"></i> Editores de IA</button>
   <button data-tab="notifications"><i class="fas fa-bell" aria-hidden="true"></i> Notificações</button>
   <button data-tab="settings"><i class="fas fa-gear" aria-hidden="true"></i> Configurações</button>
@@ -375,6 +376,7 @@ body.has-notif-dock #toast{bottom:86px}
   <section class="tab" id="tab-mcps"></section>
   <section class="tab" id="tab-skill"></section>
   <section class="tab" id="tab-modules"></section>
+  <section class="tab" id="tab-monitor"></section>
   <section class="tab" id="tab-editors"></section>
   <section class="tab" id="tab-notifications"></section>
   <section class="tab" id="tab-settings"></section>
@@ -388,7 +390,7 @@ body.has-notif-dock #toast{bottom:86px}
   <div class="cfg-modal" role="dialog" aria-modal="true" aria-labelledby="cfg-modal-title">
     <div class="row between" style="align-items:flex-start;gap:8px">
       <h3 id="cfg-modal-title">Copiar — <span id="cfg-modal-name"></span></h3>
-      <button type="button" class="btn sm sec ico" id="cfg-modal-close" data-tip="Fechar" aria-label="Fechar" onclick="closeConfigModal()"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+      <button type="button" class="btn sm sec" id="cfg-modal-close" data-tip="Fechar" aria-label="Fechar" onclick="closeConfigModal()"><i class="fas fa-xmark" aria-hidden="true"></i> Fechar</button>
     </div>
     <div class="small" id="cfg-modal-label" style="margin-top:8px">Caminho do arquivo de configuração dos modelos customizados:</div>
     <div class="cfg-path-box"><code id="cfg-modal-path"></code><button type="button" class="btn sm" data-tip="Copiar caminho" aria-label="Copiar caminho" onclick="copyConfigPath(this)"><i class="fas fa-copy" aria-hidden="true"></i> Copiar</button></div>
@@ -615,6 +617,14 @@ const ICONS = {
   gauge:'fa-gauge-high',
   rocket:'fa-rocket',
   gear:'fa-gear',
+  chart:'fa-chart-line',
+  alert:'fa-triangle-exclamation',
+  mail:'fa-envelope',
+  eraser:'fa-eraser',
+  clock:'fa-clock',
+  activity:'fa-wave-square',
+  xmark:'fa-xmark',
+  eyeSlash:'fa-eye-slash',
 };
 function ico(name){
   const cls=ICONS[name]||"fa-circle-info";
@@ -690,8 +700,8 @@ function uiConfirm(opts){
       </div>
       <p class="dialog-msg">${esc(o.message||"")}</p>
       <div class="dialog-actions">
-        <button type="button" class="btn sec" id="dlg-cancel">${esc(o.cancelText||"Cancelar")}</button>
-        <button type="button" class="${btnCls}" id="dlg-ok">${esc(o.confirmText||"Confirmar")}</button>
+        <button type="button" class="btn sec" id="dlg-cancel">${ico("xmark")} ${esc(o.cancelText||"Cancelar")}</button>
+        <button type="button" class="${btnCls}" id="dlg-ok">${ico("check")} ${esc(o.confirmText||"Confirmar")}</button>
       </div>`;
     document.getElementById("dlg-cancel").onclick=()=>closeDialog(false);
     document.getElementById("dlg-ok").onclick=()=>closeDialog(true);
@@ -715,13 +725,13 @@ function uiPrompt(opts){
         ${o.label?`<label for="dlg-input">${esc(o.label)}</label>`:""}
         <div class="dialog-input-row">
           <input id="dlg-input" type="${esc(o.inputType||"text")}" value="${esc(o.value||"")}" placeholder="${esc(o.placeholder||"")}" autocomplete="off">
-          ${isPwd?'<button type="button" class="btn sm sec" id="dlg-toggle">Mostrar</button>':''}
+          ${isPwd?`<button type="button" class="btn sm sec" id="dlg-toggle">${ico("eye")} Mostrar</button>`:''}
         </div>
         ${o.hint?`<div class="dialog-hint">${esc(o.hint)}</div>`:""}
       </div>
       <div class="dialog-actions">
-        <button type="button" class="btn sec" id="dlg-cancel">${esc(o.cancelText||"Cancelar")}</button>
-        <button type="button" class="btn" id="dlg-ok">${esc(o.confirmText||"Salvar")}</button>
+        <button type="button" class="btn sec" id="dlg-cancel">${ico("xmark")} ${esc(o.cancelText||"Cancelar")}</button>
+        <button type="button" class="btn" id="dlg-ok">${ico("save")} ${esc(o.confirmText||"Salvar")}</button>
       </div>`;
     const inp=document.getElementById("dlg-input");
     const submit=()=>{
@@ -731,7 +741,7 @@ function uiPrompt(opts){
     };
     if(isPwd){
       const tgl=document.getElementById("dlg-toggle");
-      if(tgl) tgl.onclick=()=>{ const show=inp.type==="password"; inp.type=show?"text":"password"; tgl.textContent=show?"Ocultar":"Mostrar"; inp.focus(); };
+      if(tgl) tgl.onclick=()=>{ const show=inp.type==="password"; inp.type=show?"text":"password"; tgl.innerHTML=ico(show?"eyeSlash":"eye")+" "+(show?"Ocultar":"Mostrar"); inp.focus(); };
     }
     document.getElementById("dlg-cancel").onclick=()=>closeDialog(null);
     document.getElementById("dlg-ok").onclick=submit;
@@ -751,14 +761,40 @@ async function api(method, path, body, extra){
   if(body!==undefined){opt.headers["Content-Type"]="application/json"; opt.body=JSON.stringify(body);}
   if(extra && extra.credentials) opt.credentials=extra.credentials;
   if(!LOCAL_HOST){ opt.mode="cors"; opt.targetAddressSpace="loopback"; }
-  const r=await fetch(API_BASE + path, opt);
+  let timer=null;
+  const timeoutMs = (extra && Number.isFinite(extra.timeoutMs) && extra.timeoutMs > 0) ? extra.timeoutMs : 60000;
+  let ctrl=null;
+  if(typeof AbortController!=="undefined"){
+    ctrl=new AbortController();
+    opt.signal=ctrl.signal;
+    timer=setTimeout(()=>{ try{ctrl.abort();}catch(e){} }, timeoutMs);
+  }
+  let r;
+  try{
+    r=await fetch(API_BASE + path, opt);
+  }catch(e){
+    if(timer) clearTimeout(timer);
+    if(e && (e.name==="AbortError" || /abort/i.test(String(e.message||"")))){
+      const err=new Error("Tempo esgotado ao comunicar com o servidor local.");
+      err.code="timeout";
+      toast(err.message,"err");
+      throw err;
+    }
+    throw e;
+  }
+  if(timer) clearTimeout(timer);
   let data=null; try{data=await r.json();}catch(e){data={error:"Resposta inválida"};}
   if(!r.ok || (data && data.error && r.status>=400)){
     const msg=(data && data.message && data.error) ? data.message : ((data && data.error) || ("HTTP "+r.status));
     const err=new Error(msg);
     if(data && data.error) err.code=data.error;
     err.status=r.status;
-    toast(msg,"err");
+    const outdatedRoute = r.status===404 && (path.startsWith("/api/modules") || path.startsWith("/api/monitor"));
+    if(outdatedRoute){
+      if(typeof autoRecoverLocalServer === "function") autoRecoverLocalServer();
+    } else {
+      toast(msg,"err");
+    }
     throw err;
   }
   return data;
@@ -783,8 +819,10 @@ function statusCred(st){
 }
 async function refreshAll(render){
   try{
-    state.status=await api("GET","/api/status");
+    state.status=await api("GET","/api/status",undefined,{timeoutMs:8000});
     renderHeader();
+  }catch(e){}
+  try{
     if(render) await render();
     if(render!==loadNotifications) syncNotifDock();
   }catch(e){}
@@ -818,7 +856,7 @@ function renderTrayBanner(){
   if(s.tray_running){ el.className="tray-banner hidden"; el.innerHTML=""; return; }
   el.className="tray-banner";
   el.innerHTML=`<span><strong>O ícone da systray ainda não está carregado.</strong> O plugin está respondendo, mas o ícone não está na bandeja. Clique no botão para carregá-lo; se precisar reinstalar ou configurar, use o link do instalador PS1.</span>
-    <span class="row"><button class="btn sm" onclick="startTray()">Carregar ícone na systray</button>
+    <span class="row"><button class="btn sm" onclick="startTray()">${ico("play")} Carregar ícone na systray</button>
     <a class="btn sm sec" href="https://antigravity.canalqb.com.br/INSTALADOR.ps1" target="_blank" rel="noopener noreferrer">Instalar / configurar (INSTALADOR.ps1)</a></span>`;
 }
 async function startTray(){
@@ -868,20 +906,20 @@ async function renderOverview(){
         <div class="small" style="margin-top:4px">Última sincronização dos catálogos: <strong>${fmtDate(s.last_sync)}</strong></div>
       </div>
       <div class="row">
-        <button class="btn sec ico" data-tip="Iniciar serviço do proxy local" aria-label="Iniciar serviço do proxy local" onclick="svcAction('start')">${ico("play")}</button>
-        <button class="btn sec ico" data-tip="Parar serviço do proxy local" aria-label="Parar serviço do proxy local" onclick="svcAction('stop')">${ico("stop")}</button>
-        <button class="btn ico" data-tip="Reiniciar serviço do proxy local" aria-label="Reiniciar serviço do proxy local" onclick="svcAction('restart')">${ico("refresh")}</button>
+        <button class="btn sec" data-tip="Iniciar serviço do proxy local" aria-label="Iniciar serviço do proxy local" onclick="svcAction('start')">${ico("play")} Iniciar</button>
+        <button class="btn sec" data-tip="Parar serviço do proxy local" aria-label="Parar serviço do proxy local" onclick="svcAction('stop')">${ico("stop")} Parar</button>
+        <button class="btn" data-tip="Reiniciar serviço do proxy local" aria-label="Reiniciar serviço do proxy local" onclick="svcAction('restart')">${ico("refresh")} Reiniciar</button>
       </div>
     </div>
   </div>
   <h2 class="sec">Ações rápidas</h2>
   <div class="hint"><strong>Como adicionar um modelo customizado:</strong> escolha um fornecedor na aba <em>Fornecedores</em> (ou cadastre um novo em <em>+ Novo fornecedor Custom</em>), clique em <strong>Adicionar token</strong> e valide a chave; depois vá em <a href="#" onclick="showTab('models');return false;">Modelos</a> &rarr; <strong>+ Adicionar modelo customizado</strong>, informe o identificador exato do modelo (ex.: <span class="mono">meu-modelo-v1</span>), nome, contexto e saída. O modelo entra na lista e no proxy local na hora.</div>
   <div class="row">
-    <button class="btn ico" data-tip="Sincronizar catálogos de todos os fornecedores ativos" aria-label="Atualizar catálogos agora" onclick="syncAllNow()">${ico("refresh")}</button>
-    <button class="btn ico" data-tip="Cadastrar um novo modelo manualmente" aria-label="Adicionar modelo customizado" onclick="openAddModelModal()">${ico("plus")}</button>
-    <button class="btn sec ico" data-tip="Abrir aba Fornecedores e tokens" aria-label="Gerenciar fornecedores e tokens" onclick="showTab('providers')">${ico("key")}</button>
-    <button class="btn sec ico" data-tip="Abrir aba Modelos para pesquisar" aria-label="Pesquisar modelos" onclick="showTab('models')">${ico("eye")}</button>
-    <button class="btn sec ico" data-tip="Abrir aba Modelos no Antigravity" aria-label="Abrir Modelos no Antigravity" onclick="showTab('antigravity')">${ico("spark")}</button>
+    <button class="btn" data-tip="Sincronizar catálogos de todos os fornecedores ativos" aria-label="Atualizar catálogos agora" onclick="syncAllNow()">${ico("refresh")} Sincronizar</button>
+    <button class="btn" data-tip="Cadastrar um novo modelo manualmente" aria-label="Adicionar modelo customizado" onclick="openAddModelModal()">${ico("plus")} Adicionar modelo</button>
+    <button class="btn sec" data-tip="Abrir aba Fornecedores e tokens" aria-label="Gerenciar fornecedores e tokens" onclick="showTab('providers')">${ico("key")} Fornecedores</button>
+    <button class="btn sec" data-tip="Abrir aba Modelos para pesquisar" aria-label="Pesquisar modelos" onclick="showTab('models')">${ico("eye")} Modelos</button>
+    <button class="btn sec" data-tip="Abrir aba Modelos no Antigravity" aria-label="Abrir Modelos no Antigravity" onclick="showTab('antigravity')">${ico("spark")} Antigravity</button>
     <button class="btn sec" data-tip="Ver guia de uso do site e tutorial do Ollama local" onclick="showTab('help')">${ico("help")} Ajuda e Ollama</button>
   </div>
   <div class="small" style="margin-top:10px">Complemento em <span class="mono">${esc(s.addon_path)}</span> · Dados em <span class="mono">${esc(s.data_dir)}</span> · ${s.addon_ready?"complemento pronto":"<span style='color:#d32f2f'>complemento não encontrado</span>"}</div>`;
@@ -1013,10 +1051,10 @@ function renderProviders(){
         </div>
         <div class="small">Última validação: ${fmtDate(c.last_validated_at)} ${c.last_error_message_safe?("· "+esc(c.last_error_message_safe)):""}</div>
         <div class="row" style="margin-top:6px">
-          <button class="btn sm sec ico" data-tip="Validar este token no fornecedor" aria-label="Validar token" onclick="validateCred('${esc(c.id)}','${esc(p.id)}')">${ico("shield")}</button>
-          <button class="btn sm sec ico" data-tip="${c.enabled?"Desativar este token":"Ativar este token"}" aria-label="${c.enabled?"Desativar token":"Ativar token"}" onclick="toggleCred('${esc(c.id)}', ${c.enabled?0:1}, '${esc(p.id)}')">${ico("power")}</button>
-          <button class="btn sm sec ico" data-tip="Substituir este token por um novo" aria-label="Trocar token" onclick="replaceCred('${esc(c.id)}','${esc(p.id)}')">${ico("key")}</button>
-          <button class="btn sm danger ico" data-tip="Excluir este token" aria-label="Excluir token" onclick="deleteCred('${esc(c.id)}','${esc(p.id)}')">${ico("trash")}</button>
+          <button class="btn sm sec" data-tip="Validar este token no fornecedor" aria-label="Validar token" onclick="validateCred('${esc(c.id)}','${esc(p.id)}')">${ico("shield")} Validar</button>
+          <button class="btn sm sec" data-tip="${c.enabled?"Desativar este token":"Ativar este token"}" aria-label="${c.enabled?"Desativar token":"Ativar token"}" onclick="toggleCred('${esc(c.id)}', ${c.enabled?0:1}, '${esc(p.id)}')">${ico("power")} ${c.enabled?"Desativar":"Ativar"}</button>
+          <button class="btn sm sec" data-tip="Substituir este token por um novo" aria-label="Trocar token" onclick="replaceCred('${esc(c.id)}','${esc(p.id)}')">${ico("key")} Trocar</button>
+          <button class="btn sm danger" data-tip="Excluir este token" aria-label="Excluir token" onclick="deleteCred('${esc(c.id)}','${esc(p.id)}')">${ico("trash")} Excluir</button>
         </div>
       </div>`).join("") : '<div class="small" style="margin-top:8px">Nenhum token cadastrado. Adicione um token para liberar os modelos deste fornecedor.</div>';
     const isOpen=state.openProviderCreds===p.id;
@@ -1041,12 +1079,12 @@ function renderProviders(){
       </div>
       ${p.notes?('<div class="small" style="margin-top:4px">'+esc(p.notes)+'</div>'):""}
       <div class="row" style="margin-top:10px">
-        <button class="btn sm ico" data-tip="Adicionar novo token de API neste fornecedor" aria-label="Adicionar token" onclick="openCredModal('${esc(p.id)}')">${ico("plus")}</button>
-        ${p.token_url?`<a class="btn sm sec ico" data-tip="Abrir site do fornecedor para gerar/obter o token" aria-label="Obter token" href="${esc(p.token_url)}" target="_blank" rel="noopener noreferrer">${ico("link")}</a>`:""}
-        <button class="btn sm sec ico" data-tip="Sincronizar catálogo de modelos deste fornecedor" aria-label="Atualizar catálogo de modelos" onclick="syncProvider('${esc(p.id)}')">${ico("refresh")}</button>
-        <button class="btn sm sec ico" data-tip="Adicionar um modelo customizado neste fornecedor" aria-label="Adicionar modelo customizado neste fornecedor" onclick="openCustomModelModal('${esc(p.id)}')">${ico("cube")}</button>
-        <button class="btn sm sec ico" data-tip="Editar configurações do fornecedor" aria-label="Editar fornecedor" onclick="openProviderEditModal('${esc(p.id)}')">${ico("edit")}</button>
-        ${p.builtin?"":`<button class="btn sm danger ico" data-tip="Excluir fornecedor Custom" aria-label="Excluir fornecedor" onclick="deleteProvider('${esc(p.id)}')">${ico("trash")}</button>`}
+        <button class="btn sm" data-tip="Adicionar novo token de API neste fornecedor" aria-label="Adicionar token" onclick="openCredModal('${esc(p.id)}')">${ico("plus")} Adicionar token</button>
+        ${p.token_url?`<a class="btn sm sec" data-tip="Abrir site do fornecedor para gerar/obter o token" aria-label="Obter token" href="${esc(p.token_url)}" target="_blank" rel="noopener noreferrer">${ico("link")} Obter token</a>`:""}
+        <button class="btn sm sec" data-tip="Sincronizar catálogo de modelos deste fornecedor" aria-label="Atualizar catálogo de modelos" onclick="syncProvider('${esc(p.id)}')">${ico("refresh")} Sincronizar</button>
+        <button class="btn sm sec" data-tip="Adicionar um modelo customizado neste fornecedor" aria-label="Adicionar modelo customizado neste fornecedor" onclick="openCustomModelModal('${esc(p.id)}')">${ico("cube")} Modelo custom</button>
+        <button class="btn sm sec" data-tip="Editar configurações do fornecedor" aria-label="Editar fornecedor" onclick="openProviderEditModal('${esc(p.id)}')">${ico("edit")} Editar</button>
+        ${p.builtin?"":`<button class="btn sm danger" data-tip="Excluir fornecedor Custom" aria-label="Excluir fornecedor" onclick="deleteProvider('${esc(p.id)}')">${ico("trash")} Excluir</button>`}
       </div>
       ${p.credential_count>0?credToggle:""}
       <div class="cred-list${isOpen?"":" collapsed"}">${credHtml}</div>
@@ -1068,7 +1106,7 @@ function renderProviders(){
         <span>Tokens com problema para corrigir (${problemCreds.length})</span>
         <div class="row" style="gap:8px">
           <span class="small">exibe 4 linhas por vez · role para ver todos</span>
-          <button class="btn sm sec ico" data-tip="Checar novamente todos os tokens com problema" aria-label="Checar todos os tokens com problema" onclick="validateAllProblemCreds()">${ico("refresh")}</button>
+          <button class="btn sm sec" data-tip="Checar novamente todos os tokens com problema" aria-label="Checar todos os tokens com problema" onclick="validateAllProblemCreds()">${ico("refresh")} Checar todos</button>
         </div>
       </div>
       <div class="cred-issues-list">${problemCreds.map(({prov, cred})=>`
@@ -1078,10 +1116,10 @@ function renderProviders(){
             <span class="small">${esc(cred.last_error_message_safe||"")}</span>
           </div>
           <div class="row" style="gap:4px">
-            <button class="btn sm sec ico" data-tip="Checar / validar token novamente" aria-label="Checar token novamente" onclick="validateCred('${esc(cred.id)}','${esc(prov.id)}')">${ico("refresh")}</button>
-            <button class="btn sm ico" data-tip="Trocar / substituir token" aria-label="Trocar token" onclick="replaceCred('${esc(cred.id)}','${esc(prov.id)}')">${ico("key")}</button>
-            <button class="btn sm sec ico" data-tip="Ver fornecedor na lista" aria-label="Ver fornecedor" onclick="focusProviderSearch(${JSON.stringify(prov.name).replace(/"/g,'&quot;')})">${ico("eye")}</button>
-            <button class="btn sm danger ico" data-tip="Excluir este token" aria-label="Excluir token" onclick="deleteCred('${esc(cred.id)}','${esc(prov.id)}')">${ico("trash")}</button>
+            <button class="btn sm sec" data-tip="Checar / validar token novamente" aria-label="Checar token novamente" onclick="validateCred('${esc(cred.id)}','${esc(prov.id)}')">${ico("refresh")} Checar</button>
+            <button class="btn sm" data-tip="Trocar / substituir token" aria-label="Trocar token" onclick="replaceCred('${esc(cred.id)}','${esc(prov.id)}')">${ico("key")} Trocar</button>
+            <button class="btn sm sec" data-tip="Ver fornecedor na lista" aria-label="Ver fornecedor" onclick="focusProviderSearch(${JSON.stringify(prov.name).replace(/"/g,'&quot;')})">${ico("eye")} Ver</button>
+            <button class="btn sm danger" data-tip="Excluir este token" aria-label="Excluir token" onclick="deleteCred('${esc(cred.id)}','${esc(prov.id)}')">${ico("trash")} Excluir</button>
           </div>
         </div>`).join("")}
       </div>
@@ -1095,7 +1133,7 @@ function renderProviders(){
   el.innerHTML = `
     <div class="row between" style="margin-bottom:12px">
       <h2 class="sec" style="margin:0">Fornecedores e credenciais</h2>
-      <button class="btn ico" data-tip="Cadastrar um novo fornecedor personalizado" aria-label="Novo fornecedor Custom" onclick="openProviderModal()">${ico("plus")}</button>
+      <button class="btn" data-tip="Cadastrar um novo fornecedor personalizado" aria-label="Novo fornecedor Custom" onclick="openProviderModal()">${ico("plus")} Novo fornecedor</button>
     </div>
     <div class="hint">Todos os fornecedores conhecidos já estão cadastrados. Clique em <strong>Adicionar token</strong> para liberar os modelos de cada um; para endpoints que dependem de configuração (ex.: Cloudflare com ACCOUNT_ID, Portkey, LiteLLM), use <strong>Editar fornecedor</strong>. As listas exibem até 5 itens por vez e rolam; use a pesquisa para filtrar qualquer palavra de qualquer coluna.</div>
     ${issuesBox}
@@ -1159,7 +1197,7 @@ function openProviderEditModal(pid){
       <label class="check"><input id="pe-enabled" type="checkbox" ${p.enabled?"checked":""}> ativo</label>
       <label class="check"><input id="pe-sync" type="checkbox" ${p.sync_enabled?"checked":""}> sincronizar catálogo</label>
     </div>
-    <div class="actions"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" onclick="saveProviderEdit('${esc(pid)}')">Salvar fornecedor</button></div>`;
+    <div class="actions"><button class="btn sec" onclick="closeModal()">${ico("xmark")} Cancelar</button><button class="btn" onclick="saveProviderEdit('${esc(pid)}')">${ico("save")} Salvar fornecedor</button></div>`;
   document.getElementById("modal-bg").classList.add("open");
 }
 async function saveProviderEdit(pid){
@@ -1195,7 +1233,7 @@ function openProviderModal(){
       <label class="f">Autenticação<select id="np-auth"><option value="bearer">Bearer (Authorization: Bearer …)</option><option value="header">Header direto</option><option value="x-api-key">x-api-key</option><option value="none">Sem autenticação</option></select></label>
       <label class="f">Formato<select id="np-format"><option value="openai">OpenAI compatível</option><option value="responses">responses</option><option value="anthropic">anthropic</option></select></label>
     </div>
-    <div class="actions"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" onclick="createProvider()">Salvar</button></div>`;
+    <div class="actions"><button class="btn sec" onclick="closeModal()">${ico("xmark")} Cancelar</button><button class="btn" onclick="createProvider()">${ico("save")} Salvar</button></div>`;
   document.getElementById("modal-bg").classList.add("open");
 }
 async function createProvider(){
@@ -1217,7 +1255,7 @@ function openCredModal(pid){
       <label class="f">Prioridade (automática)<input id="cm-prio" type="number" value="${nextPrio}" readonly title="Definida automaticamente na ordem em que os tokens são cadastrados"></label>
       <label class="check" style="align-self:end"><input id="cm-validate" type="checkbox" checked> Validar ao salvar</label>
     </div>
-    <div class="actions"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" onclick="addCred('${esc(pid)}')">Validar e salvar</button></div>`;
+    <div class="actions"><button class="btn sec" onclick="closeModal()">${ico("xmark")} Cancelar</button><button class="btn" onclick="addCred('${esc(pid)}')">${ico("check")} Validar e salvar</button></div>`;
   document.getElementById("modal-bg").classList.add("open");
 }
 async function addCred(pid){
@@ -1309,7 +1347,7 @@ async function openAddModelModal(pid){
       <label class="f">Capacidades (vírgula)<input id="nc-caps" placeholder="text, vision, tools, reasoning"></label>
     </div>
     <div class="row" style="margin-top:8px"><label class="check"><input id="nc-enabled" type="checkbox" checked> ativo</label></div>
-    <div class="actions"><button class="btn sec" onclick="closeModal()">Cancelar</button><button class="btn" onclick="createCustomModel('${esc(pid||"")}')">Salvar modelo</button></div>`;
+    <div class="actions"><button class="btn sec" onclick="closeModal()">${ico("xmark")} Cancelar</button><button class="btn" onclick="createCustomModel('${esc(pid||"")}')">${ico("save")} Salvar modelo</button></div>`;
   document.getElementById("modal-bg").classList.add("open");
 }
 async function createCustomModel(pid){
@@ -1349,9 +1387,9 @@ function renderModels(){
       <td>${statusTag(m)} ${m.tested?'<span class="tag v">testado</span>':''}${m.test_status&&m.test_status!=="ok"?'<span class="tag e">'+esc(m.test_status)+'</span>':''}</td>
       <td><label class="check"><input type="checkbox" ${m.enabled?"checked":""} onchange="toggleModel('${esc(m.id)}', this.checked)"> ativo</label></td>
       <td><div class="row" style="gap:4px">
-        <button class="btn sm sec ico" data-tip="Editar configurações avançadas do modelo" aria-label="Editar modelo" onclick="openModelEdit('${esc(m.id)}')">${ico("edit")}</button>
-        <button class="btn sm ico" data-tip="Testar inferência deste modelo agora" aria-label="Testar modelo" onclick="testModel('${esc(m.id)}')">${ico("play")}</button>
-        ${(m.source_metadata&&m.source_metadata.manual)?`<button class="btn sm danger ico" data-tip="Excluir este modelo manual" aria-label="Excluir modelo" onclick="deleteModel('${esc(m.id)}')">${ico("trash")}</button>`:""}
+        <button class="btn sm sec" data-tip="Editar configurações avançadas do modelo" aria-label="Editar modelo" onclick="openModelEdit('${esc(m.id)}')">${ico("edit")} Editar</button>
+        <button class="btn sm" data-tip="Testar inferência deste modelo agora" aria-label="Testar modelo" onclick="testModel('${esc(m.id)}')">${ico("play")} Testar</button>
+        ${(m.source_metadata&&m.source_metadata.manual)?`<button class="btn sm danger" data-tip="Excluir este modelo manual" aria-label="Excluir modelo" onclick="deleteModel('${esc(m.id)}')">${ico("trash")} Excluir</button>`:""}
       </div></td>
     </tr>`).join("");
   el.innerHTML=`
@@ -1359,8 +1397,8 @@ function renderModels(){
       <h2 class="sec" style="margin:0">Pesquisa e filtros de modelos</h2>
       <div class="row">
         ${typeof sortByStarsBtnHtml==="function"?sortByStarsBtnHtml("model"):""}
-        <button class="btn sec ico" data-tip="Executar re-teste imediato nos modelos indisponíveis" aria-label="Re-testar indisponíveis agora" onclick="retestUnavailableNow()">${ico("refresh")}</button>
-        <button class="btn ico" data-tip="Cadastrar um novo modelo customizado" aria-label="Adicionar modelo customizado" onclick="openAddModelModal()">${ico("plus")}</button>
+        <button class="btn sec" data-tip="Executar re-teste imediato nos modelos indisponíveis" aria-label="Re-testar indisponíveis agora" onclick="retestUnavailableNow()">${ico("refresh")} Re-testar</button>
+        <button class="btn" data-tip="Cadastrar um novo modelo customizado" aria-label="Adicionar modelo customizado" onclick="openAddModelModal()">${ico("plus")} Adicionar modelo</button>
       </div>
     </div>
     <div class="hint"><strong>Como adicionar um modelo customizado:</strong> clique em <strong>+ Adicionar modelo customizado</strong>, escolha o fornecedor (já cadastrado na aba Fornecedores), informe o identificador exato do modelo e salve. Modelos marcados como <em>indisponíveis</em> entram automaticamente no <strong>re-teste automático a cada 1 hora</strong> (ajustável em Configurações) e voltam a ficar disponíveis assim que se recuperarem.</div>
@@ -1455,10 +1493,10 @@ async function openModelEdit(id){
         <label class="f">advanced_parameters<textarea id="me-adv" placeholder='{}'>${J(c.advanced_parameters)}</textarea></label>
       </div>
       <div class="actions">
-        <button class="btn sec" data-tip="Fechar sem salvar" onclick="closeModal()">Fechar</button>
-        <button class="btn warn ico" data-tip="Restaurar configurações padrão deste modelo" aria-label="Restaurar padrão" onclick="resetModelConfig('${esc(m.id)}')">${ico("reset")}</button>
-        <button class="btn sec ico" data-tip="Testar inferência deste modelo agora" aria-label="Testar agora" onclick="testModel('${esc(m.id)}')">${ico("play")}</button>
-        <button class="btn ico" data-tip="Salvar alterações e aplicar ao plugin" aria-label="Salvar alterações do modelo" onclick="saveModelEdit('${esc(m.id)}')">${ico("save")}</button>
+        <button class="btn sec" data-tip="Fechar sem salvar" onclick="closeModal()">${ico("xmark")} Fechar</button>
+        <button class="btn warn" data-tip="Restaurar configurações padrão deste modelo" aria-label="Restaurar padrão" onclick="resetModelConfig('${esc(m.id)}')">${ico("reset")} Restaurar</button>
+        <button class="btn sec" data-tip="Testar inferência deste modelo agora" aria-label="Testar agora" onclick="testModel('${esc(m.id)}')">${ico("play")} Testar</button>
+        <button class="btn" data-tip="Salvar alterações e aplicar ao plugin" aria-label="Salvar alterações do modelo" onclick="saveModelEdit('${esc(m.id)}')">${ico("save")} Salvar</button>
       </div>`;
     document.getElementById("modal-bg").classList.add("open");
   }catch(e){}
@@ -1528,14 +1566,14 @@ function renderAntigravityModels(){
   const selSearch=(m)=>hasToken(m)?(m.in_antigravity_file?" no antigravity ativo":" aguardando token"):" sem token fora da lista";
   const selItem=(m)=>`
     <div class="ag-item" draggable="true" data-id="${esc(m.id)}" data-search="${esc(agSearchText(m)+selSearch(m))}" ondragstart="agDragStart(event,'${esc(m.id)}','right')" ondragend="agDragEnd(event)">
-      <button class="btn sm danger ico ag-arrow-btn" data-tip="Remover este modelo da listagem do Antigravity IDE" aria-label="Remover modelo do Antigravity" onclick="event.stopPropagation();agRemoveModel('${esc(m.id)}')">${ico("arrowLeft")}</button>
+      <button class="btn sm danger ag-arrow-btn" data-tip="Remover este modelo da listagem do Antigravity IDE" aria-label="Remover modelo do Antigravity" onclick="event.stopPropagation();agRemoveModel('${esc(m.id)}')">${ico("arrowLeft")} Remover</button>
       <div class="ag-item-main"><strong>${esc(m.antigravity_display_name||m.display_name)}</strong> ${selBadge(m)} ${m.is_free?'<span class="tag b">free</span>':''}<div class="small mono">${esc(m.external_model_id)}</div><div class="small">${esc(m.provider_name)} ${hasToken(m)?'<span class="tag v">com token</span>':'<span class="tag w">sem token</span>'}</div></div>
       <div class="ag-item-side small">${m.context_window?Number(m.context_window).toLocaleString("pt-BR"):"-"}</div>
     </div>`;
   const availItem=(m)=>`
     <div class="ag-item" draggable="true" data-id="${esc(m.id)}" data-search="${esc(agSearchText(m))}" data-provider="${esc(m.provider_id)}" data-free="${m.is_free?1:0}" data-cred="1" ondragstart="agDragStart(event,'${esc(m.id)}','left')" ondragend="agDragEnd(event)">
       <div class="ag-item-main"><strong>${esc(m.display_name)}</strong> ${m.is_free?'<span class="tag v">free</span>':''}<div class="small mono">${esc(m.external_model_id)}</div><div class="small">${esc(m.provider_name)} <span class="tag v">com token</span></div></div>
-      <div class="ag-item-side small">${m.context_window?Number(m.context_window).toLocaleString("pt-BR"):"—"}<br><button class="btn sm ico ag-arrow-btn" data-tip="Adicionar este modelo à listagem do Antigravity IDE" aria-label="Adicionar modelo ao Antigravity" onclick="event.stopPropagation();agAddModel('${esc(m.id)}')">${ico("arrowRight")}</button></div>
+      <div class="ag-item-side small">${m.context_window?Number(m.context_window).toLocaleString("pt-BR"):"—"}<br><button class="btn sm ag-arrow-btn" data-tip="Adicionar este modelo à listagem do Antigravity IDE" aria-label="Adicionar modelo ao Antigravity" onclick="event.stopPropagation();agAddModel('${esc(m.id)}')">${ico("arrowRight")} Adicionar</button></div>
     </div>`;
   el.innerHTML=`
     <div class="row between" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
@@ -1546,7 +1584,7 @@ function renderAntigravityModels(){
     <div class="hint">Exibindo apenas modelos prontos para uso (fornecedores com token ativo e sem erros). Para liberar mais modelos, cadastre o token na aba <strong>Fornecedores</strong>.</div>
     <div class="ag-dnd-wrap">
       <section class="ag-pane ag-dropzone" id="ag-drop-left" aria-label="Modelos disponíveis" ondragenter="event.preventDefault()" ondragover="agDragOver(event)" ondragleave="agDragLeave(event)" ondrop="agDropLeft(event)">
-        <h2 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Modelos disponíveis (<span id="ag-add-count">${available.length}</span>) <button class="btn sm sec ico" data-tip="Atualizar lista de modelos disponíveis" aria-label="Atualizar lista de modelos disponíveis" onclick="refreshAvailableModels()">${ico("refresh")}</button></h2>
+        <h2 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Modelos disponíveis (<span id="ag-add-count">${available.length}</span>) <button class="btn sm sec" data-tip="Atualizar lista de modelos disponíveis" aria-label="Atualizar lista de modelos disponíveis" onclick="refreshAvailableModels()">${ico("refresh")} Atualizar</button></h2>
         <div class="toolbar" style="margin-bottom:8px;flex-wrap:wrap">
           <input id="ag-add-search" class="searchbox" placeholder="Pesquisar modelo (nome, id, fornecedor...)" value="${esc(state.agAddSearch)}" oninput="state.agAddSearch=this.value; filterAgAvailable()">
           <select id="ag-add-prov" onchange="state.agAddProvider=this.value; filterAgAvailable()"><option value="">Todos os fornecedores</option>${provOpts}</select>
@@ -1780,20 +1818,20 @@ function renderEditors(){
   const avail=models.filter(m=>!m.in_workbuddy);
   const gw=ed.gateway_base||"http://127.0.0.1:50998/v1";
   const wbHtml=wb.detected?`
-    <div class="row between" style="gap:8px;flex-wrap:wrap"><h2 class="sec" style="margin:0">Modelos no WorkBuddyAI</h2><button class="btn sm sec ico" data-tip="Sincronizar agora os modelos de Modelos no Antigravity para o WorkBuddyAI" aria-label="Sincronizar modelos com o WorkBuddyAI" onclick="wbSyncNow()">${ico("refresh")}</button></div>
+    <div class="row between" style="gap:8px;flex-wrap:wrap"><h2 class="sec" style="margin:0">Modelos no WorkBuddyAI</h2><button class="btn sm sec" data-tip="Sincronizar agora os modelos de Modelos no Antigravity para o WorkBuddyAI" aria-label="Sincronizar modelos com o WorkBuddyAI" onclick="wbSyncNow()">${ico("refresh")} Sincronizar</button></div>
     <div class="hint">Esta lista replica automaticamente os modelos selecionados em <strong>Modelos no Antigravity</strong> no arquivo <span class="mono">${esc(wb.config_path||"")}</span>. Adicionar ou remover aqui também atualiza a seleção do Antigravity; suas entradas pessoais com outras URLs são preservadas.</div>
-    <div class="card" style="margin-bottom:10px"><div class="small">Endpoint OpenAI compatível: <span class="mono">${esc(gw)}</span> <button class="btn sm sec ico" data-tip="Copiar endpoint OpenAI compatível" aria-label="Copiar endpoint" onclick="copyText('${esc(gw)}',this)">${ico("copy")}</button></div></div>
+    <div class="card" style="margin-bottom:10px"><div class="small">Endpoint OpenAI compatível: <span class="mono">${esc(gw)}</span> <button class="btn sm sec" data-tip="Copiar endpoint OpenAI compatível" aria-label="Copiar endpoint" onclick="copyText('${esc(gw)}',this)">${ico("copy")} Copiar</button></div></div>
     <div class="ag-dnd-wrap">
       <section class="ag-pane"><h2>No WorkBuddyAI (<span>${sel.length}</span>)</h2>
-        <div class="ag-list">${sel.map(m=>`<div class="ag-item"><button class="btn sm danger ico ag-arrow-btn" data-tip="Remover do WorkBuddyAI" aria-label="Remover do WorkBuddyAI" onclick="wbRemoveModel('${esc(m.id)}')">${ico("arrowLeft")}</button><div class="ag-item-main"><strong>${esc(m.display_name)}</strong><div class="small mono">${esc(m.external_model_id)}</div><div class="small">${esc(m.provider_name)}</div></div></div>`).join("")||'<div class="ag-empty">Nenhum modelo configurado no WorkBuddyAI ainda.</div>'}</div>
+        <div class="ag-list">${sel.map(m=>`<div class="ag-item"><button class="btn sm danger ag-arrow-btn" data-tip="Remover do WorkBuddyAI" aria-label="Remover do WorkBuddyAI" onclick="wbRemoveModel('${esc(m.id)}')">${ico("arrowLeft")} Remover</button><div class="ag-item-main"><strong>${esc(m.display_name)}</strong><div class="small mono">${esc(m.external_model_id)}</div><div class="small">${esc(m.provider_name)}</div></div></div>`).join("")||'<div class="ag-empty">Nenhum modelo configurado no WorkBuddyAI ainda.</div>'}</div>
       </section>
       <section class="ag-pane"><h2>Disponíveis (<span>${avail.length}</span>)</h2>
-        <div class="ag-list">${avail.map(m=>`<div class="ag-item"><div class="ag-item-main"><strong>${esc(m.display_name)}</strong><div class="small mono">${esc(m.external_model_id)}</div><div class="small">${esc(m.provider_name)}</div></div><div class="ag-item-side"><button class="btn sm ico ag-arrow-btn" data-tip="Adicionar ao WorkBuddyAI" aria-label="Adicionar ao WorkBuddyAI" onclick="wbAddModel('${esc(m.id)}')">${ico("arrowRight")}</button></div></div>`).join("")||'<div class="ag-empty">Todos os modelos disponíveis já estão no WorkBuddyAI.</div>'}</div>
+        <div class="ag-list">${avail.map(m=>`<div class="ag-item"><div class="ag-item-main"><strong>${esc(m.display_name)}</strong><div class="small mono">${esc(m.external_model_id)}</div><div class="small">${esc(m.provider_name)}</div></div><div class="ag-item-side"><button class="btn sm ag-arrow-btn" data-tip="Adicionar ao WorkBuddyAI" aria-label="Adicionar ao WorkBuddyAI" onclick="wbAddModel('${esc(m.id)}')">${ico("arrowRight")} Adicionar</button></div></div>`).join("")||'<div class="ag-empty">Todos os modelos disponíveis já estão no WorkBuddyAI.</div>'}</div>
       </section>
     </div>`:`<div class="hint warn">WorkBuddyAI não detectado neste computador.</div>`;
   const appsHtml=apps.length?`
     <h2 class="sec">Editores VSCode-style detectados (${apps.length})</h2>
-    <div class="card"><div class="small" style="margin-bottom:8px">Use o endpoint local OpenAI compatível nos editores/plugins de IA que aceitam provedor customizado: <span class="mono">${esc(gw)}</span> <button class="btn sm sec ico" data-tip="Copiar endpoint OpenAI compatível" aria-label="Copiar endpoint" onclick="copyText('${esc(gw)}',this)">${ico("copy")}</button></div>
+    <div class="card"><div class="small" style="margin-bottom:8px">Use o endpoint local OpenAI compatível nos editores/plugins de IA que aceitam provedor customizado: <span class="mono">${esc(gw)}</span> <button class="btn sm sec" data-tip="Copiar endpoint OpenAI compatível" aria-label="Copiar endpoint" onclick="copyText('${esc(gw)}',this)">${ico("copy")} Copiar</button></div>
       <div class="table-scroll"><table class="tbl"><thead><tr><th>Editor</th><th>Executável</th><th>Status</th></tr></thead><tbody>${apps.map(a=>`<tr><td><strong>${esc(a.name)}</strong></td><td class="small mono">${esc(a.exe)}</td><td>${a.supported?'<span class="tag v">configuração automática</span>':'<span class="tag w">use endpoint /v1</span>'}</td></tr>`).join("")}</tbody></table></div></div>`:"";
   el.innerHTML=wbHtml+appsHtml+`<div class="small" style="margin-top:10px">Modelos disponíveis no gateway: <span class="mono">${esc(gw)}/models</span>. A lista de editores cobre os top 100 estilos VSCode; só são exibidos os que existem neste computador.</div>`;
 }
@@ -1907,9 +1945,9 @@ function renderNotifications(){
     <div class="m">${esc(n.message_safe)}</div>
     ${tip}
     ${eventsHtml}
-    <div class="row" style="gap:5px">${n.action_required?'<span class="tag w">ação necessária</span>':''}${resolved?'<span class="tag v">token validado</span>':''}${n.read?'<span class="tag">lida</span>':'<span class="tag b">não lida</span>'}${canReval?`<button class="btn sm sec ico" data-tip="Testar novamente a validação do token de acesso agora" aria-label="Revalidar token de acesso" onclick="revalidateNotif(${n.id})">${ico("refresh")}</button>`:""}${n.read?"":`<button class="btn sm sec ico" data-tip="Marcar notificação como lida" aria-label="Marcar como lida" onclick="markNotifRead(${n.id})">${ico("check")}</button>`}<button class="btn sm sec ico" data-tip="Explicar o que significa e o que fazer" aria-label="Explicar notificação" onclick="explainNotif(${n.id})">${ico("info")}</button><button class="btn sm danger ico" data-tip="Excluir esta notificação" aria-label="Excluir notificação" onclick="deleteNotif(${n.id})">${ico("trash")}</button></div>
+    <div class="row" style="gap:5px">${n.action_required?'<span class="tag w">ação necessária</span>':''}${resolved?'<span class="tag v">token validado</span>':''}${n.read?'<span class="tag">lida</span>':'<span class="tag b">não lida</span>'}${canReval?`<button class="btn sm sec" data-tip="Testar novamente a validação do token de acesso agora" aria-label="Revalidar token de acesso" onclick="revalidateNotif(${n.id})">${ico("refresh")} Revalidar</button>`:""}${n.read?"":`<button class="btn sm sec" data-tip="Marcar notificação como lida" aria-label="Marcar como lida" onclick="markNotifRead(${n.id})">${ico("check")} Marcar lida</button>`}<button class="btn sm sec" data-tip="Explicar o que significa e o que fazer" aria-label="Explicar notificação" onclick="explainNotif(${n.id})">${ico("info")} Explicar</button><button class="btn sm danger" data-tip="Excluir esta notificação" aria-label="Excluir notificação" onclick="deleteNotif(${n.id})">${ico("trash")} Excluir</button></div>
   </div>`;}).join("");
-  el.innerHTML=`<div class="row between" style="margin-bottom:10px"><h2 class="sec" style="margin:0">Central de notificações</h2><div class="row"><button class="btn sec" data-tip="Revalidar o token de todas as notificações pendentes; as resolvidas são excluídas automaticamente" aria-label="Revalidar todas as notificações pendentes" onclick="revalidateAllNotifs()">${ico("refresh")} Revalidar todas</button><button class="btn sec ico" data-tip="Remover notificações já lidas com mais de 24 horas" aria-label="Limpar notificações lidas com mais de 24 horas" onclick="purgeOldReadNotifs()">${ico("broom")}</button><button class="btn sec ico" data-tip="Marcar todas as notificações como lidas" aria-label="Marcar todas como lidas" onclick="markAllRead()">${ico("check")}</button><button class="btn danger ico" data-tip="Excluir permanentemente todas as notificações" aria-label="Excluir todas as notificações" onclick="clearAllNotifs()">${ico("trash")}</button></div></div>
+  el.innerHTML=`<div class="row between" style="margin-bottom:10px"><h2 class="sec" style="margin:0">Central de notificações</h2><div class="row"><button class="btn sec" data-tip="Revalidar o token de todas as notificações pendentes; as resolvidas são excluídas automaticamente" aria-label="Revalidar todas as notificações pendentes" onclick="revalidateAllNotifs()">${ico("refresh")} Revalidar todas</button><button class="btn sec" data-tip="Remover notificações já lidas com mais de 24 horas" aria-label="Limpar notificações lidas com mais de 24 horas" onclick="purgeOldReadNotifs()">${ico("broom")} Limpar lidas</button><button class="btn sec" data-tip="Marcar todas as notificações como lidas" aria-label="Marcar todas como lidas" onclick="markAllRead()">${ico("check")} Marcar todas</button><button class="btn danger" data-tip="Excluir permanentemente todas as notificações" aria-label="Excluir todas as notificações" onclick="clearAllNotifs()">${ico("trash")} Excluir todas</button></div></div>
     <div class="toolbar"><input id="notif-search" class="searchbox" placeholder="Filtrar notificações (título, mensagem, gravidade, data...)" value="${esc(state.notifSearch)}" oninput="state.notifSearch=this.value; filterNotifications()"><span class="small" id="notif-count"></span></div>
     <div class="list-scroll" id="notif-list">${items||'<div class="small">Nenhuma notificação.</div>'}</div>`;
   filterNotifications();
@@ -2052,9 +2090,9 @@ function explainNotif(id){
     ${eventsHtml}
     <div class="small" style="margin-bottom:12px">Registrada em ${fmtDate(n.created_at)}${n.provider_id?(" · fornecedor: "+esc(n.provider_id)):""}${n.resolved_at?(" · token validado; notificação resolvida excluída"):""}</div>
     <div class="dialog-actions">
-      <button type="button" class="btn sec" id="dlg-close">Fechar</button>
+      <button type="button" class="btn sec" id="dlg-close">${ico("xmark")} Fechar</button>
       ${(n.auto_revalidate&&!n.resolved_at)?`<button type="button" class="btn sec" id="dlg-reval">${ico("refresh")} Revalidar token</button>`:""}
-      ${exp.targetTab?`<button type="button" class="btn" id="dlg-go">${esc(exp.targetLabel)}</button>`:""}
+      ${exp.targetTab?`<button type="button" class="btn" id="dlg-go">${ico("arrowRight")} ${esc(exp.targetLabel)}</button>`:""}
     </div>`;
   document.getElementById("dlg-close").onclick=()=>closeDialog(null);
   if(n.auto_revalidate&&!n.resolved_at){
@@ -2164,9 +2202,9 @@ function renderNotifDock(){
       <div class="notif-dock-item-foot">
         <span class="notif-dock-go">${ico("arrowRight")} ${esc(target.label)}</span>
         <div class="row" style="gap:4px">
-          ${canReval?`<button type="button" class="btn sm sec ico" data-tip="Revalidar token agora" aria-label="Revalidar token" onclick="event.stopPropagation();revalidateNotif(${n.id})">${ico("refresh")}</button>`:""}
-          <button type="button" class="btn sm sec ico" data-tip="Explicar notificação" aria-label="Explicar notificação" onclick="event.stopPropagation();explainNotif(${n.id})">${ico("info")}</button>
-          <button type="button" class="btn sm danger ico" data-tip="Excluir notificação" aria-label="Excluir notificação" onclick="event.stopPropagation();deleteNotif(${n.id})">${ico("trash")}</button>
+          ${canReval?`<button type="button" class="btn sm sec" data-tip="Revalidar token agora" aria-label="Revalidar token" onclick="event.stopPropagation();revalidateNotif(${n.id})">${ico("refresh")} Revalidar</button>`:""}
+          <button type="button" class="btn sm sec" data-tip="Explicar notificação" aria-label="Explicar notificação" onclick="event.stopPropagation();explainNotif(${n.id})">${ico("info")} Explicar</button>
+          <button type="button" class="btn sm danger" data-tip="Excluir notificação" aria-label="Excluir notificação" onclick="event.stopPropagation();deleteNotif(${n.id})">${ico("trash")} Excluir</button>
         </div>
       </div>
     </div>`;
@@ -2287,7 +2325,7 @@ function renderMcps(){
           <label class="f" style="flex:1;min-width:220px">Buscar<input id="mcps-q" type="search" placeholder="Nome ou descrição..." value="${esc(mcpsState.q)}" oninput="onMcpsQuery(this.value)"></label>
           <label class="f">Tipo<select onchange="setMcpsFilter('kind', this.value)">${kindOpts}</select></label>
           <label class="f">Fonte<select onchange="setMcpsFilter('source', this.value)">${srcOpts}</select></label>
-          <button class="btn sec" onclick="mcpsState.q='';mcpsState.kind='';mcpsState.source='';mcpsState.page=1;document.getElementById('mcps-shell').remove();renderMcps();loadMcps()">Limpar filtros</button>
+          <button class="btn sec" onclick="mcpsState.q='';mcpsState.kind='';mcpsState.source='';mcpsState.page=1;document.getElementById('mcps-shell').remove();renderMcps();loadMcps()">${ico("broom")} Limpar filtros</button>
         </div>
       </div>
       <div id="mcps-body"></div>`;
@@ -2323,14 +2361,14 @@ function renderMcps(){
       <span class="small">${Number(d.total||0).toLocaleString("pt-BR")} resultado(s) · página ${d.page} de ${d.total_pages}</span>
       <span class="row" style="gap:6px">
         ${sortBtn}
-        <button class="btn sec sm" ${disabledPrev} onclick="gotoMcpsPage(${d.page-1})">Anterior</button>
-        <button class="btn sec sm" ${disabledNext} onclick="gotoMcpsPage(${d.page+1})">Próxima</button>
+        <button class="btn sec sm" ${disabledPrev} onclick="gotoMcpsPage(${d.page-1})">${ico("arrowLeft")} Anterior</button>
+        <button class="btn sec sm" ${disabledNext} onclick="gotoMcpsPage(${d.page+1})">${ico("arrowRight")} Próxima</button>
       </span>
     </div>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:10px;align-items:stretch">${cards}</div>
     <div class="row" style="justify-content:flex-end;margin-top:6px">
-      <button class="btn sec sm" ${disabledPrev} onclick="gotoMcpsPage(${d.page-1})">Anterior</button>
-      <button class="btn sec sm" ${disabledNext} onclick="gotoMcpsPage(${d.page+1})">Próxima</button>
+      <button class="btn sec sm" ${disabledPrev} onclick="gotoMcpsPage(${d.page-1})">${ico("arrowLeft")} Anterior</button>
+      <button class="btn sec sm" ${disabledNext} onclick="gotoMcpsPage(${d.page+1})">${ico("arrowRight")} Próxima</button>
     </div>`;
 }
 
@@ -2420,7 +2458,7 @@ function renderSkill(){
         <div class="toolbar" style="margin-top:10px;margin-bottom:0">
           <input class="searchbox" id="skills-q" type="search" placeholder="Procurar habilidade" aria-label="Procurar habilidade" value="${esc(skillsState.q||"")}" oninput="onSkillsQuery(this.value)">
           <label class="f" style="max-width:240px">Fonte<select onchange="setSkillsFilter('source', this.value)">${srcOpts}</select></label>
-          <button type="button" class="btn sec sm" onclick="if(skillsState.timer)clearTimeout(skillsState.timer);skillsState.q='';skillsState.source='';skillsState.page=1;document.getElementById('skills-shell').remove();renderSkill();loadSkill()">Limpar filtros</button>
+          <button type="button" class="btn sec sm" onclick="if(skillsState.timer)clearTimeout(skillsState.timer);skillsState.q='';skillsState.source='';skillsState.page=1;document.getElementById('skills-shell').remove();renderSkill();loadSkill()">${ico("broom")} Limpar filtros</button>
         </div>
       </div>
       <div id="skills-body" role="status" aria-live="polite"></div>`;
@@ -2455,19 +2493,19 @@ function renderSkill(){
       <span class="small">${Number(d.total||0).toLocaleString("pt-BR")} resultado(s) · página ${d.page} de ${d.total_pages}</span>
       <span class="row" style="gap:6px">
         ${sortBtn}
-        <button type="button" class="btn sec sm" ${disabledPrev} onclick="gotoSkillsPage(${d.page-1})">Anterior</button>
-        <button type="button" class="btn sec sm" ${disabledNext} onclick="gotoSkillsPage(${d.page+1})">Próxima</button>
+        <button type="button" class="btn sec sm" ${disabledPrev} onclick="gotoSkillsPage(${d.page-1})">${ico("arrowLeft")} Anterior</button>
+        <button type="button" class="btn sec sm" ${disabledNext} onclick="gotoSkillsPage(${d.page+1})">${ico("arrowRight")} Próxima</button>
       </span>
     </div>
     <div class="agents-grid" style="margin-top:8px">${cards}</div>
     <div class="row" style="justify-content:flex-end;margin-top:8px;gap:6px">
-      <button type="button" class="btn sec sm" ${disabledPrev} onclick="gotoSkillsPage(${d.page-1})">Anterior</button>
-      <button type="button" class="btn sec sm" ${disabledNext} onclick="gotoSkillsPage(${d.page+1})">Próxima</button>
+      <button type="button" class="btn sec sm" ${disabledPrev} onclick="gotoSkillsPage(${d.page-1})">${ico("arrowLeft")} Anterior</button>
+      <button type="button" class="btn sec sm" ${disabledNext} onclick="gotoSkillsPage(${d.page+1})">${ico("arrowRight")} Próxima</button>
     </div>`;
 }
 
 // ---------------- REPORTS (OTP + SMTP)
-const REPORT_TABS = ["Geral","Fornecedores","Modelos","Modelos no Antigravity","Agentes de IA","Notificações","Configurações"];
+const REPORT_TABS = ["Geral","Fornecedores","Modelos","Modelos no Antigravity","Agentes de IA","Notificações","Monitoramento","Configurações"];
 const REPORT_SUCCESS_MSG = "Seu relatório foi enviado com sucesso. Obrigado por contribuir para a melhoria do aplicativo.";
 const reportState = {
   authenticated: false, name: "", email: "", csrf: "", stage: "form",
@@ -2519,7 +2557,7 @@ function renderReportBox(){
       <div class="row" style="margin-top:8px">
         <label class="f">Nome<input id="rep-name" type="text" maxlength="120" autocomplete="name" value="${esc(st.pendingName)}"></label>
         <label class="f">E-mail<input id="rep-email" type="email" maxlength="200" autocomplete="email" value="${esc(st.pendingEmail)}"></label>
-        <button class="btn" id="rep-request" ${st.busy?"disabled":""} onclick="requestReportCode()">Receber código</button>
+        <button class="btn" id="rep-request" ${st.busy?"disabled":""} onclick="requestReportCode()">${ico("mail")} Receber código</button>
       </div>
       ${errBox}`;
     return;
@@ -2529,9 +2567,9 @@ function renderReportBox(){
       <div class="small" style="margin-top:6px">Enviamos um código de 8 dígitos para <strong>${esc(st.pendingEmail)}</strong> (válido por 5 minutos). Confira também a caixa de spam.</div>
       <div class="row" style="margin-top:8px">
         <label class="f">Código de verificação<input id="rep-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{8}" placeholder="00000000"></label>
-        <button class="btn" id="rep-verify" ${st.busy?"disabled":""} onclick="verifyReportCode()">Validar código</button>
-        <button class="btn sec" id="rep-resend" ${st.busy?"disabled":""} onclick="resendReportCode()">Reenviar código</button>
-        <button class="btn sec" onclick="cancelReportOtp()">Usar outro e-mail</button>
+        <button class="btn" id="rep-verify" ${st.busy?"disabled":""} onclick="verifyReportCode()">${ico("check")} Validar código</button>
+        <button class="btn sec" id="rep-resend" ${st.busy?"disabled":""} onclick="resendReportCode()">${ico("refresh")} Reenviar código</button>
+        <button class="btn sec" onclick="cancelReportOtp()">${ico("mail")} Usar outro e-mail</button>
         <span class="small" id="rep-cooldown"></span>
       </div>
       ${errBox}`;
@@ -2548,7 +2586,7 @@ function renderReportBox(){
   el.innerHTML = `
     <div class="row" style="margin-top:8px;justify-content:space-between">
       <div class="small">Autenticado como <strong>${esc(st.name)}</strong> · <span class="mono">${esc(st.email)}</span></div>
-      <button class="btn sec sm" onclick="logoutReport()">Sair</button>
+      <button class="btn sec sm" onclick="logoutReport()">${ico("arrowLeft")} Sair</button>
     </div>
     <div class="row" style="margin-top:8px">
       <label class="f">Aba relacionada<select id="rep-tab" onchange="reportState.selectedTab=this.value">${opts}</select></label>
@@ -2563,7 +2601,7 @@ function renderReportBox(){
     ${st.success ? `<div class="card" style="margin-top:8px;border-color:var(--verde);background:#e9f7ee;color:var(--verde-esc);font-weight:600">${esc(st.success)}</div>` : ""}
     ${errBox}
     <div class="row" style="margin-top:8px">
-      <button class="btn" id="rep-submit" ${st.busy?"disabled":""} onclick="submitReport()">Enviar relatório</button>
+      <button class="btn" id="rep-submit" ${st.busy?"disabled":""} onclick="submitReport()">${ico("mail")} Enviar relatório</button>
     </div>`;
 }
 function onReportDescInput(el){
@@ -2666,6 +2704,347 @@ async function submitReport(){
   }
 }
 
+// ---------------- MONITORAMENTO (agentes, modelos, erros de carregamento/scripts, exportar/limpar/reportar)
+const monitorState = {
+  data:null, loading:false, error:"", filterSeverity:"", filterAgent:"", filterKind:"", q:"",
+  autoRefresh:true, timer:null, reportState:{open:false, stage:"form", busy:false, error:"", success:"",
+    pendingName:"", pendingEmail:"", cooldownUntil:0, timer:null, description:""}
+};
+(function setupMonitorFrontendErrors(){
+  let sent=0;
+  function report(kind, msg, detail){
+    if(sent>=50) return;
+    sent++;
+    try{
+      const payload={kind:kind||"script", severity:"error", agent:"UI (navegador)", message:String(msg||"").slice(0,500), detail:String(detail||"").slice(0,1500)};
+      const opt={method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload), keepalive:true};
+      if(!LOCAL_HOST){ opt.mode="cors"; opt.targetAddressSpace="loopback"; }
+      fetch(API_BASE + "/api/monitor/event", opt).catch(()=>{});
+    }catch(e){}
+  }
+  if(typeof window!=="undefined" && typeof window.addEventListener==="function"){
+    window.addEventListener("error", e=>{ report("script", (e && e.message) || "Erro de script", ((e && e.filename)||"")+":"+((e && e.lineno)||"")+":"+((e && e.colno)||"")); });
+    window.addEventListener("unhandledrejection", e=>{ const r=e && e.reason; report("script", (r && r.message) || String(r || "Promise rejeitada"), (r && r.stack) || ""); });
+  }
+})();
+let _serverRecoverTimer = null;
+let _serverRecoverTries = 0;
+async function autoRecoverLocalServer(){
+  if(_serverRecoverTimer) return;
+  _serverRecoverTries = 0;
+  try{
+    const opt={method:"POST", headers:{"Content-Type":"application/json"}, body:"{}", keepalive:true};
+    if(!LOCAL_HOST){ opt.mode="cors"; opt.targetAddressSpace="loopback"; }
+    const r = await fetch(API_BASE + "/api/server/update", opt).catch(()=>null);
+    if(r && r.status === 404){
+      await fetch(API_BASE + "/api/server/restart", opt).catch(()=>{});
+    }
+  }catch(e){}
+  const tick = async () => {
+    _serverRecoverTries++;
+    let ready = false;
+    try{
+      const r = await fetch(API_BASE + "/api/status", {cache:"no-store"});
+      ready = r.ok;
+    }catch(e){}
+    if(ready){
+      const active = document.querySelector("#tabs button.active");
+      const tab = active && active.dataset ? active.dataset.tab : "";
+      if(tab === "modules"){ loadModules(); }
+      else if(tab === "monitor"){ loadMonitor(true); }
+      else if(tab){ showTab(tab, false); }
+    }
+    if(_serverRecoverTries < 15){
+      _serverRecoverTimer = setTimeout(tick, 2000);
+    } else {
+      _serverRecoverTimer = null;
+    }
+  };
+  _serverRecoverTimer = setTimeout(tick, 1500);
+}
+function monitorQueryParams(){
+  const p=new URLSearchParams();
+  if(monitorState.filterSeverity) p.set("severity", monitorState.filterSeverity);
+  if(monitorState.filterAgent) p.set("agent", monitorState.filterAgent);
+  if(monitorState.filterKind) p.set("kind", monitorState.filterKind);
+  if(monitorState.q) p.set("q", monitorState.q);
+  p.set("limit", "200");
+  return p.toString();
+}
+async function loadMonitor(silent){
+  if(monitorState.loading) return;
+  monitorState.loading=true;
+  try{
+    monitorState.data = await api("GET", "/api/monitor?"+monitorQueryParams(), undefined, {timeoutMs:15000});
+    monitorState.error = "";
+  }catch(e){
+    if(e && e.status===404){
+      monitorState.error = "";
+      autoRecoverLocalServer();
+    } else {
+      monitorState.error = (e && e.message) || "Falha ao carregar o monitoramento.";
+    }
+    if(!silent) monitorState.data = null;
+  }
+  monitorState.loading=false;
+  renderMonitor();
+}
+function monitorSeverityTag(sev){
+  if(sev==="error") return '<span class="tag e">erro</span>';
+  if(sev==="warn") return '<span class="tag w">aviso</span>';
+  return '<span class="tag v">info</span>';
+}
+function monitorKindLabel(k){ return ({request:"requisição",error:"erro",script:"script",agent:"agente",model:"modelo",gateway:"gateway",loading:"carregamento",system:"sistema"}[k]||k||"—"); }
+function renderMonitor(){
+  const el=document.getElementById("tab-monitor");
+  if(!el) return;
+  const st=monitorState;
+  const d=st.data;
+  const header=`
+    <div class="row between" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
+      <h2 class="sec" style="margin:0">Monitoramento de agentes e modelos</h2>
+      <div class="row" style="gap:6px">
+        <button type="button" class="btn sm sec" data-tip="Atualizar agora" onclick="loadMonitor()">${ico("refresh")} Atualizar</button>
+        <button type="button" class="btn sm sec" data-tip="Baixar o log em texto" onclick="downloadMonitorLog('txt')">${ico("download")} Exportar TXT</button>
+        <button type="button" class="btn sm sec" data-tip="Baixar o log em JSON" onclick="downloadMonitorLog('json')">${ico("download")} Exportar JSON</button>
+        <button type="button" class="btn sm warn" data-tip="Apagar todos os eventos do monitoramento" onclick="clearMonitorLogs()">${ico("eraser")} Limpar log</button>
+        <button type="button" class="btn sm" data-tip="Enviar resumo do monitoramento por e-mail" onclick="openMonitorReport()">${ico("mail")} Reportar por e-mail</button>
+      </div>
+    </div>`;
+  if(!d){
+    el.innerHTML=header+`<div class="card"><div class="small">${esc(st.error||"Carregando monitoramento...")}</div></div>`;
+    return;
+  }
+  const s=d.summary||{};
+  const events=Array.isArray(d.events)?d.events:[];
+  const agents=Array.isArray(d.agents)?d.agents:[];
+  const kinds=["request","error","script","agent","model","gateway","loading","system"];
+  const sevOpts=["","error","warn","info"].map(v=>`<option value="${v}" ${st.filterSeverity===v?"selected":""}>${v?({error:"Erros",warn:"Avisos",info:"Info"}[v]):"Todas as severidades"}</option>`).join("");
+  const agOpts=`<option value="">Todos os agentes</option>`+agents.map(a=>`<option value="${esc(a)}" ${st.filterAgent===a?"selected":""}>${esc(a)}</option>`).join("");
+  const kindOpts=`<option value="">Todos os tipos</option>`+kinds.map(k=>`<option value="${k}" ${st.filterKind===k?"selected":""}>${esc(monitorKindLabel(k))}</option>`).join("");
+  const readingHtml=String(d.reading||"").split("\n").filter(Boolean).map(line=>`<div style="margin:4px 0">${esc(line)}</div>`).join("");
+  const detected=(s.detected_agents||[]).map(a=>`<span class="tag b">${esc(a.name)}</span>`).join("");
+  const modelsUsed=(s.models_used||[]).slice(0,8).map(m=>`<span class="tag">${esc(m.model_name)}${m.provider_name?" · "+esc(m.provider_name):""} (${m.count})</span>`).join("");
+  const rows=events.map(ev=>{
+    const idx=ev.id;
+    const detail=ev.detail_safe?`<details style="margin-top:3px"><summary class="small" style="cursor:pointer">detalhe seguro</summary><div class="mono" style="margin-top:3px;white-space:pre-wrap">${esc(ev.detail_safe)}</div></details>`:"";
+    const prompt=ev.prompt_summary?`<div class="small" style="margin-top:3px"><strong>Prompt:</strong> ${esc(ev.prompt_summary)}</div>`:"";
+    const model=ev.model_name?`<div class="small">${esc(ev.model_name)}${ev.provider_name?" · "+esc(ev.provider_name):""}</div>`:"";
+    return `<tr>
+      <td class="small" style="white-space:nowrap">${esc(fmtDate(ev.timestamp))}</td>
+      <td>${monitorSeverityTag(ev.severity)}<div class="small">${esc(monitorKindLabel(ev.kind))}</div></td>
+      <td><strong>${esc(ev.agent||"—")}</strong></td>
+      <td>${model||'<span class="small">—</span>'}</td>
+      <td>${ev.status_code!=null?`<span class="tag ${ev.status_code>=400?'e':(ev.status_code>=300?'w':'v')}">${esc(ev.status_code)}</span>`:'<span class="small">—</span>'}${ev.latency_ms!=null?`<div class="small">${esc(ev.latency_ms)} ms</div>`:""}</td>
+      <td><div>${esc(ev.message||"—")}</div>${prompt}${detail}</td>
+    </tr>`;
+  }).join("");
+  el.innerHTML=header+`
+    ${st.error?`<div class="hint warn">${esc(st.error)}</div>`:""}
+    <div class="grid">
+      <div class="card"><div class="lbl">${ico("activity")} Eventos</div><div class="num">${Number(s.total_events||0).toLocaleString("pt-BR")}</div><div class="small">${Number(s.requests||0)} requisição(ões)</div></div>
+      <div class="card"><div class="lbl">${ico("alert")} Erros</div><div class="num" style="color:var(--erro)">${Number(s.errors||0).toLocaleString("pt-BR")}</div><div class="small">${Number(s.warnings||0)} aviso(s)</div></div>
+      <div class="card"><div class="lbl">${ico("robot")} Agentes ativos</div><div class="num">${Number((s.active_agents||[]).length)}</div><div class="small">${(s.detected_agents||[]).length} detectado(s) no PC</div></div>
+      <div class="card"><div class="lbl">${ico("clock")} Latência média</div><div class="num">${s.avg_latency_ms!=null?Math.round(s.avg_latency_ms)+" ms":"—"}</div><div class="small">últimos eventos</div></div>
+    </div>
+    <div class="card" style="border-left:4px solid var(--verde);margin-top:6px">
+      <div class="row between" style="align-items:flex-start;gap:8px">
+        <div><h3 style="margin:0">Leitura do que está acontecendo</h3><div class="small">Resumo em linguagem simples para você entender e reportar por e-mail.</div></div>
+        <button type="button" class="btn sm sec" onclick="copyText(${JSON.stringify(String(d.reading||"")).replace(/"/g,'&quot;')}, this)">${ico("copy")} Copiar resumo</button>
+      </div>
+      <div style="margin-top:8px;font-size:13px;line-height:1.55">${readingHtml||'<span class="small">Sem leitura disponível.</span>'}</div>
+      ${detected?`<div class="small" style="margin-top:8px"><strong>Detectados:</strong> ${detected}</div>`:""}
+      ${modelsUsed?`<div class="small" style="margin-top:6px"><strong>Modelos em uso:</strong> ${modelsUsed}</div>`:""}
+      ${d.smtp_configured===false?'<div class="hint warn" style="margin-top:8px;margin-bottom:0">SMTP não configurado neste computador. Você ainda pode exportar o log ou copiar o resumo; para enviar por e-mail, configure o SMTP em Configurações.</div>':""}
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="toolbar" style="margin-bottom:0">
+        <select id="mon-sev" aria-label="Filtrar severidade" onchange="monitorState.filterSeverity=this.value;loadMonitor()">${sevOpts}</select>
+        <select id="mon-agent" aria-label="Filtrar agente" onchange="monitorState.filterAgent=this.value;loadMonitor()">${agOpts}</select>
+        <select id="mon-kind" aria-label="Filtrar tipo" onchange="monitorState.filterKind=this.value;loadMonitor()">${kindOpts}</select>
+        <input class="searchbox" id="mon-q" type="search" placeholder="Buscar no log (mensagem, modelo, prompt...)" value="${esc(st.q||"")}" oninput="onMonitorQuery(this.value)">
+        <label class="check"><input type="checkbox" ${st.autoRefresh?"checked":""} onchange="monitorState.autoRefresh=this.checked"> Atualizar a cada 10s</label>
+      </div>
+    </div>
+    <div class="table-scroll" style="margin-top:10px;max-height:560px">
+      <table class="tbl">
+        <thead><tr><th>Quando</th><th>Nível / tipo</th><th>Agente</th><th>Modelo / provedor</th><th>Status</th><th>Mensagem / prompt</th></tr></thead>
+        <tbody>${rows||`<tr><td colspan="6" class="small" style="text-align:center;padding:18px">Nenhum evento para os filtros atuais.</td></tr>`}</tbody>
+      </table>
+    </div>`;
+}
+function onMonitorQuery(v){
+  monitorState.q = v || "";
+  if(monitorState.timer) clearTimeout(monitorState.timer);
+  monitorState.timer = setTimeout(()=>{ loadMonitor(); }, 350);
+}
+async function downloadMonitorLog(fmt){
+  try{
+    const opt={method:"GET", cache:"no-store"};
+    if(!LOCAL_HOST){ opt.mode="cors"; opt.targetAddressSpace="loopback"; }
+    const r=await fetch(API_BASE + "/api/monitor/export?format="+encodeURIComponent(fmt)+"&"+monitorQueryParams(), opt);
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    const blob=await r.blob();
+    const stamp=new Date().toISOString().replace(/[-:T]/g,"").slice(0,15);
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="monitor-log-"+stamp+"."+(fmt==="txt"?"txt":"json");
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>{ try{URL.revokeObjectURL(a.href);}catch(e){} }, 2000);
+    toast("Log exportado ("+(fmt==="txt"?"TXT":"JSON")+").","ok");
+  }catch(e){ toast("Não foi possível exportar o log: "+((e&&e.message)||"erro"),"err"); }
+}
+async function clearMonitorLogs(){
+  const ok=await uiConfirm({title:"Limpar log de monitoramento", message:"Todos os eventos de monitoramento serão apagados. Deseja continuar?", confirmText:"Limpar log", danger:true});
+  if(!ok) return;
+  try{
+    const r=await api("POST","/api/monitor/clear",{});
+    toast("Log limpo ("+Number((r&&r.deleted)||0)+" evento(s) removido(s)).","ok");
+    await loadMonitor();
+  }catch(e){}
+}
+function monitorReportTick(){
+  const rs=monitorState.reportState;
+  const el=document.getElementById("mon-rep-cooldown");
+  const left=Math.max(0, Math.ceil((rs.cooldownUntil-Date.now())/1000));
+  if(el) el.textContent=left>0?("Reenvio disponível em "+left+"s"):"";
+  if(left<=0 && rs.timer){ clearInterval(rs.timer); rs.timer=null; }
+}
+function openMonitorReport(){
+  const rs=monitorState.reportState;
+  rs.open=true; rs.error=""; rs.success=""; rs.busy=false;
+  rs.description = (monitorState.data && monitorState.data.reading) ? monitorState.data.reading : "";
+  if(reportState.authenticated){ rs.stage="report"; rs.pendingName=reportState.name; rs.pendingEmail=reportState.email; }
+  else if(rs.stage!=="otp") rs.stage="form";
+  renderMonitorReportModal();
+  document.getElementById("modal-bg").classList.add("open");
+}
+function renderMonitorReportModal(){
+  const rs=monitorState.reportState;
+  const modal=document.getElementById("modal");
+  if(!modal) return;
+  const smtpOk = !monitorState.data || monitorState.data.smtp_configured !== false;
+  const errBox = rs.error ? `<div class="tag e" style="display:block;margin-top:8px;padding:6px 8px">${esc(rs.error)}</div>` : "";
+  const okBox = rs.success ? `<div class="card" style="margin-top:8px;border-color:var(--verde);background:#e9f7ee;color:var(--verde-esc);font-weight:600">${esc(rs.success)}</div>` : "";
+  let body="";
+  if(rs.stage==="form"){
+    body=`
+      <div class="small" style="margin-top:4px">Para enviar o resumo do monitoramento por e-mail, informe seu nome e e-mail. Você receberá um código de 8 dígitos para confirmar.</div>
+      <div class="row" style="margin-top:10px">
+        <label class="f">Nome<input id="mon-rep-name" type="text" maxlength="120" value="${esc(rs.pendingName)}"></label>
+        <label class="f">E-mail<input id="mon-rep-email" type="email" maxlength="200" value="${esc(rs.pendingEmail)}"></label>
+        <button type="button" class="btn" ${rs.busy?"disabled":""} onclick="monitorRequestCode()">${ico("mail")} Receber código</button>
+      </div>${errBox}`;
+  } else if(rs.stage==="otp"){
+    body=`
+      <div class="small" style="margin-top:4px">Enviamos um código de 8 dígitos para <strong>${esc(rs.pendingEmail)}</strong> (válido por 5 minutos).</div>
+      <div class="row" style="margin-top:10px">
+        <label class="f">Código de verificação<input id="mon-rep-code" type="text" inputmode="numeric" maxlength="8" placeholder="00000000"></label>
+        <button type="button" class="btn" ${rs.busy?"disabled":""} onclick="monitorVerifyCode()">${ico("check")} Validar código</button>
+        <button type="button" class="btn sec" ${rs.busy?"disabled":""} onclick="monitorResendCode()">${ico("refresh")} Reenviar código</button>
+        <button type="button" class="btn sec" onclick="monitorCancelOtp()">${ico("mail")} Usar outro e-mail</button>
+        <span class="small" id="mon-rep-cooldown"></span>
+      </div>${errBox}`;
+    setTimeout(monitorReportTick, 20);
+  } else {
+    const desc=rs.description||"";
+    body=`
+      <div class="row between" style="margin-top:4px">
+        <div class="small">Autenticado como <strong>${esc(rs.pendingName||reportState.name)}</strong> · <span class="mono">${esc(rs.pendingEmail||reportState.email)}</span></div>
+        <button type="button" class="btn sec sm" onclick="monitorLogout()">${ico("arrowLeft")} Sair</button>
+      </div>
+      <div style="margin-top:10px">
+        <label class="f" style="display:block">Resumo do monitoramento (editável)<textarea id="mon-rep-desc" maxlength="3000" rows="9" oninput="monitorState.reportState.description=this.value; (document.getElementById('mon-rep-count')||{}).textContent=this.value.length+' / 3000'">${esc(desc)}</textarea></label>
+        <div class="row justify-content-between" style="justify-content:space-between;margin-top:4px">
+          <span class="small">Máximo de 3000 caracteres. Sem segredos.</span>
+          <span class="small" id="mon-rep-count">${desc.length} / 3000</span>
+        </div>
+      </div>
+      ${okBox}${errBox}
+      <div class="row" style="margin-top:10px;gap:6px">
+        <button type="button" class="btn" ${rs.busy?"disabled":""} onclick="monitorSubmitReport()">${ico("mail")} Enviar por e-mail</button>
+        <button type="button" class="btn sec" onclick="downloadMonitorLog('txt')">${ico("download")} Exportar TXT</button>
+        <button type="button" class="btn sec" onclick="downloadMonitorLog('json')">${ico("download")} Exportar JSON</button>
+        <button type="button" class="btn sec" onclick="copyText((document.getElementById('mon-rep-desc')||{}).value||'', this)">${ico("copy")} Copiar resumo</button>
+      </div>`;
+  }
+  modal.innerHTML=`
+    <h2>Reportar monitoramento por e-mail</h2>
+    ${smtpOk?"":'<div class="hint warn">SMTP não configurado neste computador. Configure em Configurações ou exporte/copie o resumo abaixo.</div>'}
+    ${body}
+    <div class="actions">
+      <button type="button" class="btn sec" onclick="closeModal()">${ico("xmark")} Fechar</button>
+    </div>`;
+}
+async function monitorRequestCode(){
+  const rs=monitorState.reportState;
+  const name=((document.getElementById("mon-rep-name")||{}).value||"").trim();
+  const email=((document.getElementById("mon-rep-email")||{}).value||"").trim();
+  rs.pendingName=name; rs.pendingEmail=email;
+  if(!name || !email){ rs.error="Informe nome e e-mail válidos."; renderMonitorReportModal(); return; }
+  rs.busy=true; rs.error=""; rs.success=""; renderMonitorReportModal();
+  try{
+    await api("POST","/api/auth/email/request",{name,email},{credentials:"include"});
+    rs.busy=false; rs.stage="otp"; rs.cooldownUntil=Date.now()+60000;
+    if(rs.timer) clearInterval(rs.timer); rs.timer=setInterval(monitorReportTick, 500);
+    renderMonitorReportModal();
+    toast("Código enviado. Verifique sua caixa de entrada.","ok");
+  }catch(e){ rs.busy=false; rs.error=(e&&e.message)||"Falha ao solicitar o código."; renderMonitorReportModal(); }
+}
+async function monitorResendCode(){
+  const rs=monitorState.reportState;
+  if(Date.now()<rs.cooldownUntil) return;
+  rs.busy=true; rs.error=""; renderMonitorReportModal();
+  try{
+    await api("POST","/api/auth/email/resend",{email:rs.pendingEmail},{credentials:"include"});
+    rs.busy=false; rs.cooldownUntil=Date.now()+60000; renderMonitorReportModal();
+    toast("Novo código enviado.","ok");
+  }catch(e){ rs.busy=false; rs.error=(e&&e.message)||"Falha ao reenviar o código."; renderMonitorReportModal(); }
+}
+async function monitorVerifyCode(){
+  const rs=monitorState.reportState;
+  const code=(((document.getElementById("mon-rep-code")||{}).value)||"").trim();
+  if(!/^\d{8}$/.test(code)){ rs.error="Digite os 8 dígitos do código de verificação."; renderMonitorReportModal(); return; }
+  rs.busy=true; rs.error=""; renderMonitorReportModal();
+  try{
+    const r=await api("POST","/api/auth/email/verify",{email:rs.pendingEmail,code},{credentials:"include"});
+    rs.busy=false; rs.stage="report"; rs.pendingName=r.name||rs.pendingName; rs.pendingEmail=r.email||rs.pendingEmail;
+    reportState.authenticated=true; reportState.name=rs.pendingName; reportState.email=rs.pendingEmail; reportState.csrf=r.csrf_token||"";
+    if(rs.timer){ clearInterval(rs.timer); rs.timer=null; }
+    if(!rs.description && monitorState.data && monitorState.data.reading) rs.description=monitorState.data.reading;
+    renderMonitorReportModal();
+  }catch(e){ rs.busy=false; rs.error=(e&&e.message)||"Código inválido ou expirado."; renderMonitorReportModal(); }
+}
+function monitorCancelOtp(){
+  const rs=monitorState.reportState;
+  rs.stage="form"; rs.error=""; rs.busy=false;
+  if(rs.timer){ clearInterval(rs.timer); rs.timer=null; }
+  renderMonitorReportModal();
+}
+async function monitorLogout(){
+  try{ await api("POST","/api/auth/logout",{},{credentials:"include"}); }catch(e){}
+  reportState.authenticated=false; reportState.csrf="";
+  const rs=monitorState.reportState; rs.stage="form"; rs.error=""; rs.success="";
+  renderMonitorReportModal();
+}
+async function monitorSubmitReport(){
+  const rs=monitorState.reportState;
+  const ta=document.getElementById("mon-rep-desc");
+  if(ta) rs.description=ta.value;
+  const desc=(rs.description||"").trim();
+  if(!desc){ rs.error="Informe o resumo antes de enviar."; rs.success=""; renderMonitorReportModal(); return; }
+  rs.busy=true; rs.error=""; rs.success=""; renderMonitorReportModal();
+  try{
+    const r=await api("POST","/api/monitor/report",{description:desc},{credentials:"include", headers:reportHeaders()});
+    rs.busy=false; rs.success=(r&&r.message)||REPORT_SUCCESS_MSG; rs.error="";
+    renderMonitorReportModal();
+  }catch(e){
+    rs.busy=false; rs.error=(e&&e.message)||"Falha ao enviar o relatório.";
+    if(e && (e.status===401 || e.code==="unauthenticated")){ rs.stage="form"; reportState.authenticated=false; reportState.csrf=""; }
+    renderMonitorReportModal();
+  }
+}
+
 // ---------------- SETTINGS
 // Diretorio de MCPs localizados/cadastrados na aba Configuracoes (padrao visual dos cards do projeto).
 const settingsMcpsState = { q:"", kind:"", data:null, error:"", timer:null, pageSize:24 };
@@ -2684,7 +3063,7 @@ function settingsMcpVendor(it){
 }
 function renderSettingsMcpsShell(){
   const s=settingsMcpsState;
-  const kindBtn=(label,kind)=>{const on=s.kind===kind;return `<button type="button" class="btn sm ${on?"":"sec"}" data-mcp-kind="${kind}" aria-pressed="${on?"true":"false"}" onclick="setSettingsMcpsKind('${kind}')">${label}</button>`;};
+  const kindBtn=(label,kind)=>{const on=s.kind===kind;return `<button type="button" class="btn sm ${on?"":"sec"}" data-mcp-kind="${kind}" aria-pressed="${on?"true":"false"}" onclick="setSettingsMcpsKind('${kind}')">${ico("plug")} ${label}</button>`;};
   return `<h2 class="sec">MCPs localizados e cadastrados</h2>
     <div class="card" id="st-mcps-shell">
       <div class="row between" style="gap:8px;align-items:flex-start">
@@ -2692,7 +3071,7 @@ function renderSettingsMcpsShell(){
           <h3 style="margin:0">Plugins</h3>
           <div class="small">MCPs encontrados no catálogo do plugin, com nome, explicação simples, tipo, fornecedor e link para a página original.</div>
         </div>
-        <button type="button" class="btn sm sec" data-tip="Abrir a aba com o catálogo completo de MCPs" onclick="showTab('mcps')">Ver catálogo completo</button>
+        <button type="button" class="btn sm sec" data-tip="Abrir a aba com o catálogo completo de MCPs" onclick="showTab('mcps')">${ico("eye")} Ver catálogo completo</button>
       </div>
       <div class="toolbar" style="margin-top:10px;margin-bottom:0">
         <input class="searchbox" id="st-mcps-q" type="search" placeholder="Procurar MCP" aria-label="Procurar MCP" value="${esc(s.q||"")}" oninput="onSettingsMcpsQuery(this.value)">
@@ -2800,7 +3179,7 @@ function renderSettings(){
       <div class="small">Padrão 50999. Aceita inteiros de 1024 a 65535, exceto portas reservadas (Ollama 11434) e a porta da UI. A porta é testada antes de salvar; em caso de falha o plugin reverte para a anterior.</div>
       <div class="row" style="margin-top:8px">
         <label class="f">Porta<input id="st-port" type="number" min="1024" max="65535" value="${esc(s.port||50999)}"></label>
-        <button class="btn ico" data-tip="Testar e aplicar nova porta de acesso do proxy" aria-label="Alterar porta de acesso" onclick="savePort()">${ico("save")}</button>
+        <button class="btn" data-tip="Testar e aplicar nova porta de acesso do proxy" aria-label="Alterar porta de acesso" onclick="savePort()">${ico("save")} Salvar</button>
         <span class="small">Serviço: ${esc((s.service||{}).status||"—")}</span>
       </div>
     </div>
@@ -2809,14 +3188,14 @@ function renderSettings(){
       <div class="row">
         <label class="check"><input id="st-startup" type="checkbox" ${s.start_with_windows?"checked":""} onchange="saveStartup(this.checked)"> Iniciar com o Windows (systray minimizado)</label>
         <label class="f">Intervalo de sincronização (min)<input id="st-sync" type="number" min="15" value="${esc(st.sync_interval||360)}"></label>
-        <button class="btn sec ico" data-tip="Salvar intervalo de sincronização automática" aria-label="Salvar intervalo de sincronização" onclick="saveSyncInterval()">${ico("save")}</button>
+        <button class="btn sec" data-tip="Salvar intervalo de sincronização automática" aria-label="Salvar intervalo de sincronização" onclick="saveSyncInterval()">${ico("save")} Salvar</button>
         <label class="f">Re-teste de indisponíveis (min)<input id="st-retest" type="number" min="5" max="1440" value="${esc(st.unavailable_retest_interval_min||60)}"></label>
-        <button class="btn sec ico" data-tip="Salvar intervalo de re-teste automático de modelos indisponíveis" aria-label="Salvar intervalo de re-teste" onclick="saveRetestInterval()">${ico("save")}</button>
+        <button class="btn sec" data-tip="Salvar intervalo de re-teste automático de modelos indisponíveis" aria-label="Salvar intervalo de re-teste" onclick="saveRetestInterval()">${ico("save")} Salvar</button>
       </div>
       <div class="row" style="margin-top:8px">
-        <button class="btn sec ico" data-tip="Iniciar serviço do proxy local" aria-label="Iniciar serviço do proxy local" onclick="svcAction('start')">${ico("play")}</button>
-        <button class="btn sec ico" data-tip="Parar serviço do proxy local" aria-label="Parar serviço do proxy local" onclick="svcAction('stop')">${ico("stop")}</button>
-        <button class="btn sec ico" data-tip="Reiniciar serviço do proxy local" aria-label="Reiniciar serviço do proxy local" onclick="svcAction('restart')">${ico("refresh")}</button>
+        <button class="btn sec" data-tip="Iniciar serviço do proxy local" aria-label="Iniciar serviço do proxy local" onclick="svcAction('start')">${ico("play")} Iniciar</button>
+        <button class="btn sec" data-tip="Parar serviço do proxy local" aria-label="Parar serviço do proxy local" onclick="svcAction('stop')">${ico("stop")} Parar</button>
+        <button class="btn sec" data-tip="Reiniciar serviço do proxy local" aria-label="Reiniciar serviço do proxy local" onclick="svcAction('restart')">${ico("refresh")} Reiniciar</button>
       </div>
     </div>
     ${renderSettingsMcpsShell()}
@@ -2862,7 +3241,8 @@ async function loadModules(){
     modulesState.error = "";
   }catch(e){
     if(e && e.status===404){
-      modulesState.error = "O servidor local em execução neste PC ainda está em uma versão anterior (sem a rota /api/modules). Clique com o botão direito no ícone da systray → Atualizar sistema agora → Reiniciar para atualizar (ou execute install\\INSTALADOR.ps1 -Repair).";
+      modulesState.error = "";
+      autoRecoverLocalServer();
     } else {
       modulesState.error = (e && e.message) || "Falha ao carregar os módulos de IA.";
     }
@@ -2899,7 +3279,7 @@ function renderModules(){
     const opts=m.options||{};
     const isNativeRouter=m.id==="freellmapi-router";
     const isReverseApi=m.id==="reverse-api-engineer";
-    const segBtn=(val,label)=>`<button type="button" class="${mode===val?"active m-"+val:""}" aria-pressed="${mode===val?"true":"false"}" onclick="setModuleMode('${esc(m.id)}','${val}')">${label}</button>`;
+    const segBtn=(val,label,iconName)=>`<button type="button" class="${mode===val?"active m-"+val:""}" aria-pressed="${mode===val?"true":"false"}" onclick="setModuleMode('${esc(m.id)}','${val}')">${ico(iconName)} ${label}</button>`;
     const extraControls = isNativeRouter ? `
       <div class="row" style="gap:12px;padding:6px 8px;background:#eef8f1;border-radius:7px;font-size:12px">
         <label class="check"><input type="checkbox" ${opts.handoff_note!==false?"checked":""} onchange="toggleModuleOption('${esc(m.id)}','handoff_note',this.checked)"> Enviar nota de transferência de contexto</label>
@@ -2923,8 +3303,8 @@ function renderModules(){
           </div>
         </div>
         <div class="mod-seg" role="group" aria-label="Estado de ${esc(m.name)}">
-          ${segBtn("on","Ativado")}
-          ${segBtn("off","Desativado")}
+          ${segBtn("on","Ativado","check")}
+          ${segBtn("off","Desativado","xmark")}
         </div>
       </div>
       <div class="small" style="color:var(--texto);line-height:1.45">${esc(m.description)}</div>
@@ -2933,7 +3313,7 @@ function renderModules(){
       ${m.license_warning?`<div class="mod-warn"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ${esc(m.license_warning)}</div>`:""}
       ${extraControls}
       <div class="small mono" style="background:#f7f9f8;padding:5px 8px;border-radius:6px;border:1px solid var(--borda)">${esc(m.install_hint||"")}</div>
-      ${(m.tokens||[]).length?`<div class="small">Tokens do módulo: ${(m.tokens||[]).map(t=>`<span class="tag">${esc(t.env_name)} = ${esc(t.mask)} <button type="button" class="btn sm sec" style="padding:0 4px" aria-label="Remover token ${esc(t.env_name)}" onclick="removeModuleToken('${esc(t.id)}')">×</button></span>`).join(" ")}</div>`:""}
+      ${(m.tokens||[]).length?`<div class="small">Tokens do módulo: ${(m.tokens||[]).map(t=>`<span class="tag">${esc(t.env_name)} = ${esc(t.mask)} <button type="button" class="btn sm sec" aria-label="Remover token ${esc(t.env_name)}" onclick="removeModuleToken('${esc(t.id)}')">${ico("trash")} Remover</button></span>`).join(" ")}</div>`:""}
       <div class="row between" style="gap:6px;margin-top:auto">
         <div class="row" style="gap:5px">
           ${m.native?'':`<button type="button" class="btn sm sec" data-tip="Cadastrar token de ambiente para este módulo" onclick="registerModuleToken('${esc(m.id)}')">${ico("key")} Token${(m.tokens||[]).length?" ("+m.tokens.length+")":""}</button>`}
@@ -2945,7 +3325,7 @@ function renderModules(){
         </div>
         <div class="row" style="gap:5px">
           <button type="button" class="btn sm sec" data-tip="Ver registros de execução deste módulo" onclick="openModuleLogs('${esc(m.id)}')">${ico("eye")} Logs (${m.log_count||0})</button>
-          ${m.repo_url?`<a class="btn sm sec ico" data-tip="Abrir repositório oficial" href="${esc(m.repo_url)}" target="_blank" rel="noopener noreferrer">${ico("link")}</a>`:""}
+          ${m.repo_url?`<a class="btn sm sec" data-tip="Abrir repositório oficial" href="${esc(m.repo_url)}" target="_blank" rel="noopener noreferrer">${ico("link")} Repositório</a>`:""}
         </div>
       </div>
     </div>`;
@@ -2960,7 +3340,7 @@ function renderModules(){
         <span class="pill">${c.installed||0} pronto(s)</span>
       </div>
     </div>
-    <div class="hint">Na instalação <strong>todos os módulos vêm ativados</strong>. Use <strong>Desativado</strong> para impedir que um módulo atue. Ações que instalam, apagam, publicam ou gastam continuam exigindo confirmação explícita. Os módulos ativados são expostos <strong>automaticamente como ferramentas MCP</strong> para seus agentes (Claude, Antigravity IDE, Cursor, Windsurf, OpenCode) e o <strong>Failover Cross-Provider + Memória local</strong> atuam direto no gateway <span class="mono">/v1</span> e <span class="mono">/v1/messages</span>.</div>
+    <div class="hint">Na instalação <strong>todos os módulos sem exigência de token vêm ativados</strong> e só existem dois estados: <strong>Ativado</strong> e <strong>Desativado</strong>. Use <strong>Desativado</strong> para impedir que um módulo atue. Ações que instalam, apagam, publicam ou gastam continuam exigindo confirmação explícita. Os módulos ativados são expostos <strong>automaticamente como ferramentas MCP</strong> para seus agentes (Claude, Antigravity IDE, Cursor, Windsurf, OpenCode) e o <strong>Failover Cross-Provider + Memória local</strong> atuam direto no gateway <span class="mono">/v1</span> e <span class="mono">/v1/messages</span>.</div>
     <div class="card" style="margin-bottom:12px">
       <div class="row between" style="gap:10px;align-items:center">
         <div>
@@ -2978,7 +3358,7 @@ function renderModules(){
       <input class="searchbox" placeholder="Filtrar módulos por nome, categoria, licença ou gatilho..." value="${esc(modulesState.q)}" oninput="modulesState.q=this.value; renderModules()">
       <select onchange="modulesState.category=this.value; renderModules()">${cats.map(cat=>`<option value="${esc(cat)}" ${cat===modulesState.category?"selected":""}>${esc(cat||"Todas as categorias")}</option>`).join("")}</select>
       <select onchange="modulesState.modeFilter=this.value; renderModules()">
-        <option value="" ${modulesState.modeFilter===""?"selected":""}>Todos os estados</option>
+        <option value="" ${modulesState.modeFilter===""?"selected":""}>Todos</option>
         <option value="on" ${modulesState.modeFilter==="on"?"selected":""}>Ativado</option>
         <option value="off" ${modulesState.modeFilter==="off"?"selected":""}>Desativado</option>
       </select>
@@ -3089,7 +3469,7 @@ async function openModuleLogs(id){
         ${r.running?`<button type="button" class="btn danger" onclick="stopModuleAction('${esc(id)}');closeModal()">${ico("stop")} Parar</button>`:""}
         <button type="button" class="btn sec" onclick="clearModuleLogs('${esc(id)}')">${ico("trash")} Limpar logs</button>
         <button type="button" class="btn sec" onclick="openModuleLogs('${esc(id)}')">${ico("refresh")} Atualizar</button>
-        <button type="button" class="btn" onclick="closeModal()">Fechar</button>
+        <button type="button" class="btn" onclick="closeModal()">${ico("xmark")} Fechar</button>
       </div>`;
     document.getElementById("modal-bg").classList.add("open");
   }catch(e){}
@@ -3235,7 +3615,7 @@ function renderHelp(){
 }
 
 // ---------------- TABS
-const VALID_TABS = ["overview", "providers", "models", "antigravity", "agents", "mcps", "skill", "modules", "editors", "notifications", "settings", "help"];
+const VALID_TABS = ["overview", "providers", "models", "antigravity", "agents", "mcps", "skill", "modules", "monitor", "editors", "notifications", "settings", "help"];
 function resolveInitialTab(){
   try{
     const qtab=(new URLSearchParams(location.search).get("tab")||"").toLowerCase();
@@ -3268,6 +3648,7 @@ function showTab(name, updateHash){
   else if(name==="mcps") refreshAll(loadMcps);
   else if(name==="skill") refreshAll(loadSkill);
   else if(name==="modules") refreshAll(loadModules);
+  else if(name==="monitor") refreshAll(loadMonitor);
   else if(name==="editors") refreshAll(loadEditors);
   else if(name==="notifications") refreshAll(loadNotifications);
   else if(name==="settings") refreshAll(loadSettings);
@@ -3438,7 +3819,7 @@ function showOnboarding(autoRetry){
       <li><strong>Abra o PowerShell:</strong> pressione <code>Win + X</code> e escolha <em>Terminal</em> ou <em>Windows PowerShell</em>. Não precisa abrir como administrador.</li>
       <li><strong>Baixe e execute o instalador</strong> (copie e cole o bloco abaixo; uma linha por vez ou as duas juntas):
         <pre>${esc(cmd1)}</pre>
-        <button class="btn sm" onclick="copyText(${JSON.stringify(cmd1).replace(/"/g,'&quot;')}, this)">Copiar comandos</button>
+        <button class="btn sm" onclick="copyText(${JSON.stringify(cmd1).replace(/"/g,'&quot;')}, this)">${ico("copy")} Copiar comandos</button>
         <div class="small">O comando baixa o <strong>INSTALADOR.ps1</strong> do site oficial e o executa. Ele prepara Node.js/Git/Python, o complemento do proxy, o ajuste do IDE, copia o plugin para <code>%LOCALAPPDATA%\\Programs\\antigravity-plugin-canalqb</code>, cria o atalho no Menu Iniciar, o ícone na systray e o início com o Windows.</div>
       </li>
       <li><strong>Aguarde terminar.</strong> No fim aparece a mensagem <em>"Antigravity plugin canalqb v1.2.1 instalado com sucesso"</em> e o ícone <strong>Antigravity plugin canalqb</strong> surge na área de notificação (bandeja), ao lado do relógio. Se estiver oculto, clique na seta <code>^</code> e arraste o ícone para a barra.</li>
@@ -3452,7 +3833,7 @@ function showOnboarding(autoRetry){
       <a href="${raw}" target="_blank" rel="noopener noreferrer">Baixar INSTALADOR.ps1</a>
     </div>
     <div class="row" style="margin-top:16px">
-      <button class="btn" onclick="retryConnect()">Já instalei — conectar agora</button>
+      <button class="btn" onclick="retryConnect()">${ico("plug")} Já instalei — conectar agora</button>
       <span class="small" id="ob-status">${esc(statusText)}</span>
     </div>
     <div class="small" style="margin-top:10px">A página tenta conectar em <span class="mono">${esc(API_BASE||"http://127.0.0.1:50998")}</span> (API local do plugin). Se você usa outra porta para a interface na systray, passe <code>?api_port=PORTA</code> na URL ou defina em <code>localStorage.apc_api_base</code>.</div>
@@ -3533,7 +3914,7 @@ async function openFooterPage(name){
     const doc=new DOMParser().parseFromString(html,"text/html");
     const art=doc.querySelector("article") || doc.body;
     art.querySelectorAll("footer").forEach(f=>f.remove());
-    document.getElementById("modal").innerHTML=`<div class="page-modal"><div class="row between" style="margin-bottom:10px"><h2 class="sec" style="margin:0">${esc(FOOTER_PAGE_TITLES[name])}</h2><button class="btn sm sec" onclick="closeModal()">Fechar</button></div><div class="page-content">${art.innerHTML}</div></div>`;
+    document.getElementById("modal").innerHTML=`<div class="page-modal"><div class="row between" style="margin-bottom:10px"><h2 class="sec" style="margin:0">${esc(FOOTER_PAGE_TITLES[name])}</h2><button class="btn sm sec" onclick="closeModal()">${ico("xmark")} Fechar</button></div><div class="page-content">${art.innerHTML}</div></div>`;
     document.getElementById("modal-bg").classList.add("open");
     const mb=document.getElementById("modal-bg"); mb.scrollTop=0;
   }catch(e){ toast("Não foi possível carregar a página "+name,"err"); }
@@ -3586,7 +3967,8 @@ async function initApp(){
     showTab(initialTab);
     if(typeof loadGlobalStars==="function") loadGlobalStars();
   }catch(e){}
-  setInterval(async()=>{try{state.status=await api("GET","/api/status"); renderHeader(); syncNotifDock();}catch(e){}}, 15000);
+  setInterval(async()=>{try{state.status=await api("GET","/api/status",undefined,{timeoutMs:8000}); renderHeader(); syncNotifDock();}catch(e){}}, 15000);
+  setInterval(()=>{ const sec=document.getElementById("tab-monitor"); if(sec && sec.classList.contains("active") && monitorState.autoRefresh && !monitorState.loading){ loadMonitor(true); } }, 10000);
 }
 initApp();
 </script>

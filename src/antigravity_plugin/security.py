@@ -78,14 +78,23 @@ def _master_key_path() -> Path:
     return paths.data_dir() / "secret.key"
 
 
+_KEY_CACHE: dict[str, bytes] = {}
+
+
 def _load_master_key(create: bool = True) -> bytes:
-    """Le a chave mestra local; cria com permissao 0600 se ainda nao existir."""
+    """Le a chave mestra local; cria atomicamente com permissao 0600 se ausente."""
     p = _master_key_path()
+    cache_key = str(p)
+    cached = _KEY_CACHE.get(cache_key)
+    if cached and p.exists():
+        return cached
     try:
         if p.exists():
             raw = p.read_bytes()
             if len(raw) >= _MASTER_KEY_BYTES:
-                return raw[:_MASTER_KEY_BYTES]
+                key = raw[:_MASTER_KEY_BYTES]
+                _KEY_CACHE[cache_key] = key
+                return key
     except OSError as exc:
         raise SecretProtectionError("nao foi possivel ler a chave local: %s" % exc) from exc
     if not create:
@@ -93,17 +102,20 @@ def _load_master_key(create: bool = True) -> bytes:
     key = secrets.token_bytes(_MASTER_KEY_BYTES)
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(str(p), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        tmp = p.with_name(p.name + ".tmp")
+        fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         try:
             os.write(fd, key)
         finally:
             os.close(fd)
         try:
-            os.chmod(p, 0o600)
+            os.chmod(tmp, 0o600)
         except OSError:
             pass
+        os.replace(str(tmp), str(p))
     except OSError as exc:
         raise SecretProtectionError("nao foi possivel criar a chave local: %s" % exc) from exc
+    _KEY_CACHE[cache_key] = key
     return key
 
 

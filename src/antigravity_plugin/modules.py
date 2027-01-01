@@ -150,13 +150,26 @@ def module_log_path(module_id: str) -> Path:
 
 
 def append_module_log(module_id: str, level: str, message: str) -> None:
-    line = "%s | %-5s | %s\n" % (_now_iso(), str(level or "INFO").upper()[:5], str(message or "").rstrip())
+    lvl = str(level or "INFO").upper()[:5]
+    clean_msg = str(message or "").rstrip()
+    line = "%s | %-5s | %s\n" % (_now_iso(), lvl, clean_msg)
     try:
         p = module_log_path(module_id)
         with p.open("a", encoding="utf-8") as f:
             f.write(line)
     except OSError:
         pass
+    if lvl in ("WARN", "WARNI", "ERROR", "ERR"):
+        try:
+            from . import monitor
+            monitor.record_event(
+                kind="script",
+                severity="error" if lvl.startswith("ERR") else "warn",
+                agent="Módulo %s" % module_id,
+                message=clean_msg[:500],
+            )
+        except Exception:
+            pass
 
 
 def read_module_logs(module_id: str, limit: int = 120) -> list[str]:
@@ -195,7 +208,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "MIT",
         "license_warning": "Uso pessoal/experimental conforme termos de cada provedor gratuito. Mantido 100% em 127.0.0.1.",
         "description": "Quando todos os tokens de um fornecedor atingem cota/rate-limit no gateway /v1 ou /v1/messages, salta automaticamente para outro modelo gratuito de outro fornecedor com token ativo e pode enviar uma nota breve de transferência de contexto.",
-        "suggested_mode": "auto",
+        "suggested_mode": "on",
         "default_trigger": "cota/rate-limit (429/402/403/503) em chamada do gateway /v1 ou /v1/messages",
         "trigger_keywords": ["429", "quota", "rate_limit", "failover", "cota"],
         "requires_confirmation": False,
@@ -215,7 +228,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "Apache-2.0 (edição oss) / BUSL-1.1",
         "license_warning": "A edição padrão inclui motor BUSL-1.1; prefira a edição oss (Apache-2.0). Meça a economia real de tokens.",
         "description": "Compacta a saída de comandos de desenvolvimento antes do agente ler, reduzindo o consumo de contexto/tokens.",
-        "suggested_mode": "auto",
+        "suggested_mode": "on",
         "default_trigger": "saída longa de comando de build, teste ou git",
         "trigger_keywords": ["test", "build", "git", "npm", "pytest", "log"],
         "requires_confirmation": True,
@@ -234,7 +247,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "Apache-2.0",
         "license_warning": "Estatística de uso vem ligada por padrão; revise a privacidade antes de usar com dados de terceiros. Requer Node 20.19+/22.12+.",
         "description": "Carrega contexto relevante de sessões anteriores automaticamente para a próxima sessão do agente.",
-        "suggested_mode": "auto",
+        "suggested_mode": "on",
         "default_trigger": "início de nova sessão de trabalho no projeto",
         "trigger_keywords": ["sessao", "memoria", "historico", "continuar"],
         "requires_confirmation": True,
@@ -253,7 +266,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "MIT",
         "license_warning": "",
         "description": "Mantém tarefas longas organizadas como um grafo de dependências persistente entre sessões.",
-        "suggested_mode": "auto",
+        "suggested_mode": "on",
         "default_trigger": "tarefas longas com múltiplas etapas e dependências",
         "trigger_keywords": ["tarefa", "dependencia", "roadmap", "epic", "beads"],
         "requires_confirmation": True,
@@ -275,7 +288,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "Elastic License 2.0",
         "license_warning": "Elastic License 2.0: uso estritamente local; não pode ser oferecido a terceiros como serviço hospedado.",
         "description": "Mantém saídas grandes de ferramentas fora do contexto principal do agente via sandbox local.",
-        "suggested_mode": "auto",
+        "suggested_mode": "on",
         "default_trigger": "ferramenta retorna saída extensa acima do limite de contexto",
         "trigger_keywords": ["sandbox", "contexto", "grande", "output"],
         "requires_confirmation": True,
@@ -294,7 +307,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "Apache-2.0",
         "license_warning": "Atenção ao nome do pacote PyPI com dois 'y': graphifyy.",
         "description": "Transforma código-fonte e documentos em um grafo consultável para responder onde funções e módulos são usados sem ler todo o repositório.",
-        "suggested_mode": "manual",
+        "suggested_mode": "on",
         "default_trigger": "consulta estrutural sobre arquitetura ou impacto de alteração",
         "trigger_keywords": ["grafo", "arquitetura", "impacto", "dependencias", "graphify"],
         "requires_confirmation": True,
@@ -316,7 +329,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "GPL-3.0-or-later (SolidLSP: MIT)",
         "license_warning": "Aplicação sob GPL-3.0-or-later (SolidLSP é MIT). O autor recomenda instalar via uv e evitar marketplace.",
         "description": "Localiza referências, definições e edita código por símbolo sem precisar abrir arquivos inteiros.",
-        "suggested_mode": "auto",
+        "suggested_mode": "on",
         "default_trigger": "busca de símbolo, referência ou refatoração cirúrgica",
         "trigger_keywords": ["simbolo", "referencia", "refatorar", "funcao", "classe", "serena"],
         "requires_confirmation": True,
@@ -338,7 +351,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "MIT",
         "license_warning": "",
         "description": "Busca documentação atualizada e específica da versão de bibliotecas e frameworks via MCP.",
-        "suggested_mode": "auto",
+        "suggested_mode": "on",
         "default_trigger": "pedido cita biblioteca, SDK ou versão específica",
         "trigger_keywords": ["docs", "documentacao", "biblioteca", "sdk", "versao", "context7"],
         "requires_confirmation": True,
@@ -357,7 +370,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "BSD-3-Clause",
         "license_warning": "Use sempre um perfil de navegador separado sem contas pessoais logadas.",
         "description": "Permite ao agente inspecionar um Chrome ao vivo: console, rede, DOM e desempenho.",
-        "suggested_mode": "manual",
+        "suggested_mode": "on",
         "default_trigger": "inspeção manual de página web, rede ou console do navegador",
         "trigger_keywords": ["chrome", "devtools", "console", "rede", "dom", "lcp"],
         "requires_confirmation": True,
@@ -376,7 +389,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "MIT",
         "license_warning": "Use apenas em sites seus ou com autorização explícita. Limpe gravações com o comando purge após uso.",
         "description": "Converte tráfego HTTP capturado de um domínio autorizado em um cliente de API tipado pronto para testes.",
-        "suggested_mode": "manual",
+        "suggested_mode": "on",
         "default_trigger": "domínio está na lista de domínios autorizados",
         "trigger_keywords": ["reverse-api", "captura", "cliente de api", "har"],
         "requires_confirmation": True,
@@ -402,7 +415,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "MIT",
         "license_warning": "Ferramenta de desenvolvimento: ajuda a construir projetos com brainstorm, plano e testes primeiro.",
         "description": "Conjunto de habilidades estruturadas para ideação, planejamento detalhado e desenvolvimento guiado por testes (TDD).",
-        "suggested_mode": "manual",
+        "suggested_mode": "on",
         "default_trigger": "início de nova funcionalidade complexa ou refatoração",
         "trigger_keywords": ["plano", "brainstorm", "tdd", "superpowers"],
         "requires_confirmation": True,
@@ -420,7 +433,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "MIT",
         "license_warning": "Ferramenta de desenvolvimento orientada a especificações.",
         "description": "Formaliza a especificação técnica antes de planejar e implementar cada entrega.",
-        "suggested_mode": "manual",
+        "suggested_mode": "on",
         "default_trigger": "criação de especificação formal antes de codificar",
         "trigger_keywords": ["spec", "especificacao", "specify"],
         "requires_confirmation": True,
@@ -442,7 +455,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "MIT",
         "license_warning": "",
         "description": "Comandos especializados de revisão, QA e entrega como /review e /office-hours.",
-        "suggested_mode": "manual",
+        "suggested_mode": "on",
         "default_trigger": "revisão de produto, design ou QA antes de entrega",
         "trigger_keywords": ["review", "qa", "gstack", "office-hours"],
         "requires_confirmation": True,
@@ -460,7 +473,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "Varia por pasta (maioria Apache-2.0)",
         "license_warning": "Verifique a licença individual de cada pasta/skill antes de redistribuir.",
         "description": "Coleção oficial de habilidades reutilizáveis para documentos, design, testes web e MCP.",
-        "suggested_mode": "auto",
+        "suggested_mode": "on",
         "default_trigger": "tarefa corresponde a uma skill oficial disponível",
         "trigger_keywords": ["skill", "documento", "design", "mcp"],
         "requires_confirmation": True,
@@ -480,7 +493,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "MIT",
         "license_warning": "Alto consumo de tokens. Apenas UM orquestrador de equipe pode ficar ativo por vez.",
         "description": "Coordena múltiplos agentes especializados trabalhando em equipe dentro do Claude Code.",
-        "suggested_mode": "manual",
+        "suggested_mode": "on",
         "default_trigger": "acionamento manual para projetos grandes multi-etapas",
         "trigger_keywords": ["equipe", "multiagente", "oh-my-claudecode"],
         "requires_confirmation": True,
@@ -499,7 +512,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "MIT",
         "license_warning": "O init adiciona agentes, hooks e MCP ao projeto — teste primeiro numa cópia. Apenas UM orquestrador de equipe por vez.",
         "description": "Executa esquadrões paralelos de agentes com memória compartilhada e suporte a MCP.",
-        "suggested_mode": "manual",
+        "suggested_mode": "on",
         "default_trigger": "acionamento manual para execução paralela em esquadrões",
         "trigger_keywords": ["esquadrao", "paralelo", "ruflo"],
         "requires_confirmation": True,
@@ -518,7 +531,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "MIT",
         "license_warning": "Instale apenas os plugins necessários. Apenas UM orquestrador de equipe pode ficar ativo por vez.",
         "description": "Biblioteca modular de agentes prontos, workflows e skills no padrão Claude Code.",
-        "suggested_mode": "manual",
+        "suggested_mode": "on",
         "default_trigger": "acionamento manual conforme stack do projeto",
         "trigger_keywords": ["workflow", "wshobson", "agentes"],
         "requires_confirmation": True,
@@ -537,7 +550,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "MIT",
         "license_warning": "Acesso remoto criptografado ponta a ponta — ative apenas manualmente quando precisar acompanhar pelo celular.",
         "description": "Permite acompanhar e controlar sessões locais do agente pelo celular com criptografia ponta a ponta.",
-        "suggested_mode": "manual",
+        "suggested_mode": "on",
         "default_trigger": "acionamento manual para acompanhamento remoto no celular",
         "trigger_keywords": ["celular", "mobile", "remoto", "happy"],
         "requires_confirmation": True,
@@ -559,7 +572,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "MIT",
         "license_warning": "O Antigravity CanalQb já gerencia provedores, MCPs e skills nativamente; use o CC Switch apenas como ferramenta externa complementar.",
         "description": "Aplicativo desktop auxiliar para alternar provedores e perfis de MCP/skills.",
-        "suggested_mode": "manual",
+        "suggested_mode": "on",
         "default_trigger": "uso manual externo quando desejado",
         "trigger_keywords": ["cc-switch", "provedor", "perfil"],
         "requires_confirmation": False,
@@ -577,7 +590,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "MIT",
         "license_warning": "Requer Node 22.18+.",
         "description": "Exibe barra de status em tempo real com uso de contexto, limites, ferramentas, agentes e tarefas.",
-        "suggested_mode": "manual",
+        "suggested_mode": "on",
         "default_trigger": "monitoramento de sessão de desenvolvimento",
         "trigger_keywords": ["hud", "custo", "limites", "status"],
         "requires_confirmation": True,
@@ -596,7 +609,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "license": "MIT / Apache-2.0",
         "license_warning": "Motor de 3D/VFX (não é gerenciador de agentes). Exige GPU compatível. Revise o script oficial antes de executar.",
         "description": "Motor de 3D, efeitos visuais e motion graphics comandado por agentes (com integração opcional ao Blender).",
-        "suggested_mode": "manual",
+        "suggested_mode": "on",
         "default_trigger": "pedido explícito de renderização 3D, VFX ou animação",
         "trigger_keywords": ["3d", "vfx", "blender", "motion", "render", "vork"],
         "requires_confirmation": True,
@@ -1031,6 +1044,7 @@ def install_enabled_modules() -> dict[str, Any]:
     skipped: list[dict[str, str]] = []
     failed: list[dict[str, str]] = []
     creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+    npm_prefix = paths.data_dir() / "npm_global"
     for spec in MODULE_CATALOG:
         mid = spec["id"]
         if get_module_config(mid)["mode"] == "off":
@@ -1043,12 +1057,18 @@ def install_enabled_modules() -> dict[str, Any]:
         if not exe:
             skipped.append({"id": mid, "reason": "pre-requisito ausente: %s" % argv[0]})
             continue
+        env = {**os.environ, **module_token_env(mid)}
+        if argv[0] in ("npm", "npx"):
+            # Node costuma estar em Program Files (sem permissao de escrita):
+            # instala pacotes globais na pasta de dados do usuario, sem admin.
+            npm_prefix.mkdir(parents=True, exist_ok=True)
+            env["npm_config_prefix"] = str(npm_prefix)
+            env["PATH"] = str(npm_prefix) + os.pathsep + env.get("PATH", "")
         try:
             proc = subprocess.run(
                 [exe, *list(argv[1:])],
                 capture_output=True, text=True, encoding="utf-8", errors="replace",
-                timeout=90, creationflags=creation_flags,
-                env={**os.environ, **module_token_env(mid)},
+                timeout=180, creationflags=creation_flags, env=env,
             )
             if proc.returncode == 0:
                 installed.append(mid)

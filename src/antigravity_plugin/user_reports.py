@@ -25,6 +25,7 @@ REPORT_TABS = [
     "Modelos no Antigravity",
     "Agentes de IA",
     "Notificações",
+    "Monitoramento",
     "Configurações",
 ]
 MAX_DESCRIPTION = 3000

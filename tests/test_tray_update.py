@@ -6,6 +6,7 @@ e ignorada em vez de falhar.
 """
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 import tempfile
@@ -57,13 +58,19 @@ class TrayUpdateTests(unittest.TestCase):
         for path in (TRAY, HELPERS, RESTART):
             self.assertTrue(path.read_bytes().startswith(b"\xef\xbb\xbf"), "BOM UTF-8 ausente em %s" % path.name)
 
-    def test_tray_has_no_modal_and_no_auto_restart(self):
+    def test_tray_update_prompt_and_snooze_contract(self):
         text = TRAY.read_text(encoding="utf-8-sig", errors="replace")
-        self.assertNotIn("Show-UpdateModal", text)
-        self.assertNotIn("Invoke-UpdateFlow", text)
-        self.assertNotIn("AddHours(6)", text)
+        self.assertIn("Show-UpdatePrompt", text)
+        self.assertIn("Set-UpdateSnooze", text)
+        self.assertIn("Get-UpdateSnoozeHours", text)
+        self.assertIn("Test-UpdateNotificationDue", text)
+        self.assertIn("Clear-UpdateSnooze", text)
         self.assertIn("update_helpers.ps1", text)
         self.assertIn(". $UpdateHelpersPath", text)
+        self.assertNotIn("AddSeconds(20)", text)
+        self.assertNotIn("AddHours(6)", text)
+        self.assertNotIn("Show-UpdateModal", text)
+        self.assertNotIn("Invoke-UpdateFlow", text)
 
     def test_tray_menu_and_background_flow_contract(self):
         text = TRAY.read_text(encoding="utf-8-sig", errors="replace")
@@ -72,9 +79,8 @@ class TrayUpdateTests(unittest.TestCase):
         self.assertIn("Start-BackgroundUpdate", text)
         self.assertIn("Complete-BackgroundUpdate", text)
         self.assertIn("update", text)
-        self.assertIn("'--mark-notified'", text)
-        self.assertIn("Atualizacao pronta. Clique para reiniciar ou use o menu do icone.", text)
         self.assertIn("restart_for_update.ps1", text)
+        self.assertIn("Restart-WebServer", text)
         self.assertIn("Test-UpdatePending", text)
         self.assertNotIn("Invoke-WebRequest", text)
 
@@ -161,10 +167,10 @@ class TrayUpdateTests(unittest.TestCase):
         cp = _run_ps(ps)
         self.assertEqual(cp.returncode, 0, cp.stdout + cp.stderr)
         lines = dict(line.split("=", 1) for line in cp.stdout.splitlines() if "=" in line)
-        self.assertEqual(lines.get("DEFAULT"), "30")
+        self.assertEqual(lines.get("DEFAULT"), "720")
         self.assertEqual(lines.get("MIN"), "5")
         self.assertEqual(lines.get("CUSTOM"), "45")
-        self.assertEqual(lines.get("INVALID"), "30")
+        self.assertEqual(lines.get("INVALID"), "720")
 
     def test_process_and_restart_argument_builders(self):
         ps = "\n".join([
@@ -199,6 +205,53 @@ class TrayUpdateTests(unittest.TestCase):
         cp = _run_ps(ps)
         self.assertEqual(cp.returncode, 0, cp.stdout + cp.stderr)
         self.assertIn("NULL=True", cp.stdout)
+
+    def test_snooze_helpers_and_notification_due(self):
+        with tempfile.TemporaryDirectory() as td:
+            state_path = Path(td) / "update_state.json"
+            initial = {
+                "commit": "aaaa1111bbbb2222",
+                "pending_restart": True,
+                "notified_commit": "aaaa1111bbbb2222",
+            }
+            state_path.write_text(json.dumps(initial), encoding="utf-8")
+            ps = "\n".join([
+                ". %s" % _ps_quote(str(HELPERS)),
+                "$p = %s" % _ps_quote(str(state_path)),
+                "$iso = Set-UpdateSnooze -Path $p -Hours 2",
+                "$s1 = Read-UpdateState -Path $p",
+                "Write-Output ('SNOOZE_SET=' + [bool]$iso)",
+                "Write-Output ('SNOOZE_ACTIVE=' + (Test-UpdateSnoozeActive -State $s1))",
+                "Write-Output ('DUE_DURING_SNOOZE=' + (Test-UpdateNotificationDue -State $s1 -Commit 'aaaa1111bbbb2222'))",
+                "Write-Output ('COMMIT_PRESERVED=' + [string]$s1.commit)",
+                "Write-Output ('PENDING_PRESERVED=' + (Test-UpdatePending -State $s1))",
+                "[void](Set-UpdateSnooze -Path $p -Until ([DateTimeOffset]::Now.AddMinutes(-1)))",
+                "$s2 = Read-UpdateState -Path $p",
+                "Write-Output ('SNOOZE_EXPIRED_ACTIVE=' + (Test-UpdateSnoozeActive -State $s2))",
+                "Write-Output ('DUE_AFTER_EXPIRE=' + (Test-UpdateNotificationDue -State $s2 -Commit 'aaaa1111bbbb2222'))",
+                "$cleared = Clear-UpdateSnooze -Path $p",
+                "$s3 = Read-UpdateState -Path $p",
+                "Write-Output ('CLEARED=' + [bool]$cleared)",
+                "Write-Output ('HAS_SNOOZE_AFTER_CLEAR=' + [bool]($s3.PSObject.Properties['snooze_until']))",
+                "Write-Output ('DUE_AFTER_CLEAR=' + (Test-UpdateNotificationDue -State $s3 -Commit 'aaaa1111bbbb2222'))",
+                "Write-Output ('DUE_NEW_COMMIT=' + (Test-UpdateNotificationDue -State $s3 -Commit 'cccc3333dddd4444'))",
+                "Write-Output ('CLEAR_MISSING=' + (Clear-UpdateSnooze -Path (Join-Path %s 'nao_existe.json')))" % _ps_quote(td),
+            ])
+            cp = _run_ps(ps)
+            self.assertEqual(cp.returncode, 0, cp.stdout + cp.stderr)
+            lines = dict(line.split("=", 1) for line in cp.stdout.splitlines() if "=" in line)
+            self.assertEqual(lines.get("SNOOZE_SET"), "True")
+            self.assertEqual(lines.get("SNOOZE_ACTIVE"), "True")
+            self.assertEqual(lines.get("DUE_DURING_SNOOZE"), "False")
+            self.assertEqual(lines.get("COMMIT_PRESERVED"), "aaaa1111bbbb2222")
+            self.assertEqual(lines.get("PENDING_PRESERVED"), "True")
+            self.assertEqual(lines.get("SNOOZE_EXPIRED_ACTIVE"), "False")
+            self.assertEqual(lines.get("DUE_AFTER_EXPIRE"), "True")
+            self.assertEqual(lines.get("CLEARED"), "True")
+            self.assertEqual(lines.get("HAS_SNOOZE_AFTER_CLEAR"), "False")
+            self.assertEqual(lines.get("DUE_AFTER_CLEAR"), "False")
+            self.assertEqual(lines.get("DUE_NEW_COMMIT"), "True")
+            self.assertEqual(lines.get("CLEAR_MISSING"), "False")
 
 
 if __name__ == "__main__":

@@ -263,7 +263,7 @@ class SubmitReportTests(ReportsBase):
     def test_all_report_tabs_accepted(self):
         self.assertEqual(self.ur.REPORT_TABS, [
             "Geral", "Fornecedores", "Modelos", "Modelos no Antigravity",
-            "Agentes de IA", "Notificações", "Configurações",
+            "Agentes de IA", "Notificações", "Monitoramento", "Configurações",
         ])
         auth = self._auth()
         for tab in self.ur.REPORT_TABS:

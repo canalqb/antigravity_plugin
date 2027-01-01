@@ -1,0 +1,353 @@
+# Pedidos do usuário — registro para revisão futura
+
+Arquivo gerado automaticamente a partir do histórico da conversa. Tokens e segredos colados pelo usuário foram redigidos.
+
+## 1. <nav class="tabs" id="tabs"> fixe aqui quando rolar a barra de rolagem deve ficar visivel
+
+```text
+<nav class="tabs" id="tabs"> fixe aqui quando rolar a barra de rolagem deve ficar visivel
+mova para o primeiro na lista de fornecedores prov-list, o mais recente alterado, editado, adicionado.
+testei 3 tokens diferentes dentro de tokenrouter no model deepseek/deepseek-v4.1-flash-1214-free e retorna:
+falhou: quota_reached — Cota/credito insuficiente (HTTP 403): Insufficient balance. (request id: 20261222034615750285140jvrBxMz)
+
+informo que o token é valido, então é algo com a rota ou estrutura do sistema, preciso que melhore a logica do sistema e procure erros para corrigir.
+
+https://antigravity.canalqb.com.br/
+```
+
+## 2. 3 token
+
+```text
+3 token
+[TOKEN REDIGIDO]
+[TOKEN REDIGIDO]
+[TOKEN REDIGIDO]
+```
+
+## 3. mais um token novo acabei de criar 100% virgem [TOKEN REDIGIDO]
+
+mais um token novo acabei de criar 100% virgem [TOKEN REDIGIDO]
+
+## 4. em notificações, quero um botão para limpar notificações acima de 24 horas já lidas
+
+em notificações, quero um botão para limpar notificações acima de 24 horas já lidas
+
+## 5. se eu tiver mais que um token no fornecedor, e o modelo apontar cota, o modelo precisa usar o segundo token. prioridade 
+
+se eu tiver mais que um token no fornecedor, e o modelo apontar cota, o modelo precisa usar o segundo token. prioridade de token deve ser cadastrada automaticamente conforme eu insiro o token
+
+## 6. se eu inserir token repetido no fornecedor, apenas aceite e delete a duplicidade, faça essa checagem sempre que o sistem
+
+se eu inserir token repetido no fornecedor, apenas aceite e delete a duplicidade, faça essa checagem sempre que o sistema for reiniciado.
+
+## 7. quando apertar f5 ou ctrl + f5 mantenha na mesma aba, se eu estiver em notificação, continue em notificação,
+
+quando apertar f5 ou ctrl + f5 mantenha na mesma aba, se eu estiver em notificação, continue em notificação,
+
+## 8. crie uma aba para os modelos que eu quero que apareça no antigravity, neste momento ele está padronizando os que eu quer
+
+crie uma aba para os modelos que eu quero que apareça no antigravity, neste momento ele está padronizando os que eu quero que apareça, pode liberar nessa aba os modelos free, permissão para eu adicionar, e remover quais eu quero que participem da listagem, em nota solicite ao usuario para fazer essas alterações com o antigravity fechado, para evitar erros.
+
+## 9. eu notei que alguns modelos passando pelo nosso sistema ficaram lentos, tem como otimizar a velocidade sem consumir memo
+
+eu notei que alguns modelos passando pelo nosso sistema ficaram lentos, tem como otimizar a velocidade sem consumir memoria excessiva?
+
+## 10. procure mensagens no elemento html alert, e corrija para modal toast, e mensagens com input, corrija para modal mais del
+
+procure mensagens no elemento html alert, e corrija para modal toast, e mensagens com input, corrija para modal mais delicado para melhorar a qualidade.
+
+## 11. quando o se tornar indisponivel, solicite um teste automatico do sistema a cada 1 hora.
+
+quando o se tornar indisponivel, solicite um teste automatico do sistema a cada 1 hora.
+
+## 12. nao achei o botão dos modelos antigravity, deveria estar aqui
+
+```text
+nao achei o botão dos modelos antigravity, deveria estar aqui
+<nav class="tabs" id="tabs">
+  <button data-tab="overview" class="">Visão geral</button>
+  <button data-tab="providers">Fornecedores</button>
+  <button data-tab="models" class="">Modelos</button>
+  <button data-tab="preferred" class="">Meu modelo preferido</button>
+  <button data-tab="notifications" class="">Notificações</button>
+  <button data-tab="settings" class="active">Configurações</button>
+</nav>
+
+falta o botão para excluir/limpar as notificações, <div class="row between" style="margin-bottom:10px">
+```
+
+## 13. sincronizou tudo no repositorio?
+
+sincronizou tudo no repositorio?
+
+## 14. em http://127.0.0.1:50998/#tab-overview aparece o menu modelos no antigravity.
+
+```text
+em http://127.0.0.1:50998/#tab-overview aparece o menu modelos no antigravity.
+mas eles precisam aparecer aqui https://antigravity.canalqb.com.br/
+
+pode fazer tudo, alias normalmente o usuario não tem acesso ao acesso local, é sempre o systray trabalhando diretamente com o https://antigravity.canalqb.com.br/ 
+
+para cada notificação ative um botao individual para explicar, 
+
+depois pode sincronizar tudo, já estou de acordo.
+```
+
+## 15. eu ja tenho modelos dentro do antigravity que não apareceram na aba modelos no antigravity
+
+```text
+eu ja tenho modelos dentro do antigravity que não apareceram na aba modelos no antigravity
+corrija isso ela tem de estar sincronizada com o antigravity.
+```
+
+## 16. depois atualize o repositorio
+
+depois atualize o repositorio
+
+## 17. os botões em https://antigravity.canalqb.com.br/ não foram aplicados, se foi mostre por que não aparece.
+
+```text
+os botões em https://antigravity.canalqb.com.br/ não foram aplicados, se foi mostre por que não aparece.
+outro problema
+a informação
+Proxy local do Antigravity IDE (obrigatório neste computador)
+Estado: running · PID 23968 · Endpoint http://127.0.0.1:50999
+O Antigravity IDE instalado neste PC conecta em http://127.0.0.1:50999; os tokens ficam protegidos localmente (DPAPI) e nunca vão para a internet. A página e as atualizações do plugin vêm de https://antigravity.canalqb.com.br/ (GitHub + Cloudflare Pages); esta interface lê os dados da API local 127.0.0.1:50998.
+Última sincronização: 22/12/2026, 00:52:09
+
+não está configurada com o acesso http://127.0.0.1:50998/#tab-notifications corrija a informação em https://antigravity.canalqb.com.br/ precisa estar de acordo com a porta configurada no systray
+```
+
+## 18. insira um campo de 4 linhas e barra de rolagem para informar ao usuario quais tokens estão com problema para ele corrigi
+
+insira um campo de 4 linhas e barra de rolagem para informar ao usuario quais tokens estão com problema para ele corrigir, logo abaixo de {<div class="hint">Todos os fornecedores conhecidos já estão cadastrados. Clique em <strong>Adicionar token</strong> para liberar os modelos de cada um; para endpoints que dependem de configuração (ex.: Cloudflare com ACCOUNT_ID, Portkey, LiteLLM), use <strong>Editar fornecedor</strong>. As listas exibem até 5 itens por vez e rolam; use a pesquisa para filtrar qualquer palavra de qualquer coluna.</div>}
+
+## 19. "Token criado com sucesso
+
+```text
+"Token criado com sucesso
+Seu token de API
+
+[TOKEN REDIGIDO]
+Certifique-se de copiar seu token agora — você não poderá vê-lo novamente.
+
+ID da conta
+
+70ece5ea6b85b2dc83d78f12a279aa66
+Use these S3-compatible credentials with the R2 API or any S3 client.
+
+Access Key ID
+
+abd044a5e37d99c2328dd72f794be7cd
+Secret Access Key
+
+49536d913fea51c2cfd89c86510c1dcdd56b199a077316555bb7fded1dcdc5aa
+
+S3 API endpoint
+
+https://70ece5ea6b85b2dc83d78f12a279aa66.r2.cloudflarestorage.com
+Exemplo de uso
+
+curl -X GET ""https://api.cloudflare.com/client/v4/accounts/70ece5ea6b85b2dc83d78f12a279aa66/tokens/verify"" \
+  -H ""Authorization: Bearer [TOKEN REDIGIDO]"""
+
+
+acredito que o problema esteja no github pois toda alteração no cloudflare se torna instantanea, assim como algumas correções no fornecedor que voce criou, então se puder validar no github por gentileza
+```
+
+## 20. todos os modelos com fornecedor sem token já são indisponiveis, correto?
+
+todos os modelos com fornecedor sem token já são indisponiveis, correto?
+
+## 21. Tokens com problema para corrigir (6)
+
+```text
+Tokens com problema para corrigir (6)
+exibe 4 linhas por vez · role para ver todos
+TokenRouter · Token 3 ...4QUK invalid_token Token invalido ou expirado (HTTP 401): Unauthorized. (request id: 20261222051702538543759dgMkgRCS)
+Validar
+Trocar token
+Ver
+NVIDIA NIM · Ambiente NVIDIA_API_KEY_2 ...WAHC unknown_error Erro desconhecido (HTTP 410): The model 'mistralai/mistral-large-4-1t-a52b' has reached its end of life on 2026-12-15T09:00:00Z and is no longer available.
+Validar
+Trocar token
+Ver
+NVIDIA NIM · Ambiente NVIDIA_API_KEY_3 ...rI1M unknown_error Erro desconhecido (HTTP 410): The model 'mistralai/mistral-large-4-1t-a52b' has reached its end of life on 2026-12-15T09:00:00Z and is no longer available.
+Validar
+Trocar token
+Ver
+
+adicione o botão excluir
+
+tente sempre aplicar ao editar, alterar, criar, excluir, etc... icones e quando o usuario passa o mouse mostra a legenda
+```
+
+## 22. ajuste a regra para que todos os modelos de fornecedores sem token ativo
+
+```text
+ajuste a regra para que todos os modelos de fornecedores sem token ativo
+adicione também o botão para checar novamente o token
+Tokens com problema para corrigir (6)
+exibe 4 linhas por vez · role para ver todos
+TokenRouter · Token 3 ...4QUK invalid_token Token invalido ou expirado (HTTP 401): Unauthorized. (request id: 20261222051702538543759dgMkgRCS)
+Validar
+Trocar token
+Ver
+```
+
+## 23. modelos  sem token, depois da primeira checagem quando ligam são automaticamente indisponíveis, por que modelos que func
+
+modelos  sem token, depois da primeira checagem quando ligam são automaticamente indisponíveis, por que modelos que funcionam sem token podem existir e serem ativos
+
+## 24. pegue os dados do cloudflare aqui C:\Users\Qb\Desktop\abc\nao_enviar_para_github\cloudflare.txt
+
+pegue os dados do cloudflare aqui C:\Users\Qb\Desktop\abc\nao_enviar_para_github\cloudflare.txt
+
+## 25. após atualizar o cloudflare, comite
+
+após atualizar o cloudflare, comite
+
+## 26. estou pendando em criar icone do lado direito colapsado circular com icone fas de notificação, e que mostre a contagem d
+
+estou pendando em criar icone do lado direito colapsado circular com icone fas de notificação, e que mostre a contagem de notificações, quando o usuario clicar ele expande do lado direito, sem afetar a visualização da pagina para o usuario poder ler as notificações e ir corrigindo no sistema, cada notificação já dá o clique em que direciona o usuario para o local onde deve ser corrigido, é possivel? quando expandido, só colapsar se o usuario clicar no head do expandido no icone de seta pra baixo, e se não tiver notificações de problemas o icone fica invisivel
+
+## 27. sim
+
+sim
+
+## 28. revise o ps1 veja se dá pra melhorar a instalação, os processos mais bonitos, e mais automatizados
+
+revise o ps1 veja se dá pra melhorar a instalação, os processos mais bonitos, e mais automatizados
+
+## 29. em <section class="ag-pane ag-dropzone" id="ag-drop-left" aria-label="Modelos disponíveis" ondragenter="event.preventDef
+
+em <section class="ag-pane ag-dropzone" id="ag-drop-left" aria-label="Modelos disponíveis" ondragenter="event.preventDefault()" ondragover="agDragOver(event)" ondragleave="agDragLeave(event)" ondrop="agDropLeft(event)"> não preciso ver os modelos sem token ou com problemas, percebi uma lista de modelos sem token mas isso não é necessário
+
+## 30. no aplicativo do systray, onde está escrito (Github) pode remover, crie um botão para desinstalação completa do sistema 
+
+no aplicativo do systray, onde está escrito (Github) pode remover, crie um botão para desinstalação completa do sistema no aplicativo.
+
+## 31. quando o usuario abrir a primeira vez o link
+
+```text
+quando o usuario abrir a primeira vez o link
+ele também pode ver o <button data-tab="agents" class="active">Agentes de IA</button> coloque uma legenda abaixo dizendo escolha seu cerebro para usar com nosso sistema na instalação.
+os forms abertos pelo systray, quando o usuario aperta ESC ele pode fechar
+se eu der 2 cliques no icone do aplicativo, então ele deve abrir https://antigravity.canalqb.com.br/ e não http://127.0.0.1:50998/ se já estiver carregado no navegador do usuario, ele deve levar até a aba onde está o link https://antigravity.canalqb.com.br/ e não abrir uma nova.
+
+deixe o texto mais humanizado 
+"Proxy local do Antigravity IDE (obrigatório neste computador)
+Estado: running · PID 23812 · Proxy IDE: http://127.0.0.1:50999 · API local: http://127.0.0.1:50998
+O Antigravity IDE instalado neste PC conecta na porta configurada na systray (http://127.0.0.1:50999); os tokens ficam protegidos localmente (DPAPI) e nunca vão para a internet. A interface web vem de https://antigravity.canalqb.com.br/ e conversa com a API local em http://127.0.0.1:50998.
+Última sincronização: 01/01/2027, 09:21:36"
+
+
+coloque icones compativeis aos cards e nas abas
+<div class="grid">
+    <div class="card"><div class="lbl">Fornecedores</div><div class="num">53</div></div>
+    <div class="card"><div class="lbl">Credenciais</div><div class="num">16</div></div>
+    <div class="card"><div class="lbl">Modelos disponíveis</div><div class="num">667</div><div class="small">4857 cadastrados · 4857 ativos</div></div>
+    <div class="card"><div class="lbl">Modelos locais</div><div class="num">1</div><div class="small">Ollama / offline</div></div>
+    <div class="card"><div class="lbl">Total de usuários ativos no momento</div><div class="num" id="ov-active-users">3</div><div class="small" id="ov-active-users-note">Contagem anônima em tempo real</div></div>
+    <div class="card"><div class="lbl">MCPs conectados</div><div class="num" id="ov-mcps">10.000</div><div class="small">Lista de MCPs</div></div>
+    <div class="card"><div class="lbl">SKILL / Habilidades</div><div class="num" id="ov-skills">4.575</div><div class="small">Recursos do plugin</div></div>
+    <div class="card"><div class="lbl">Porta de acesso (systray)</div><div class="num">50999</div><div class="small">127.0.0.1 · API local em 50998</div></div>
+  </div>
+
+
+cards de fornecedores sem icones ficam com um tom de borda em vermelho
+
+crie um menu de ajuda, para ensinar os usuarios a usar o recurso deste site, e como usar o ollama e seus modelos no proprio pc.
+
+o icone do logo, obrigatoriamente deve ficar na mesma linha do nome do mcp
+<div class="card" style="display:flex;gap:10px;align-items:flex-start;height:auto;min-height:0">
+      <div class="agent-logo-box" style="width:40px;height:40px;border-radius:9px" aria-hidden="true"><img class="agent-logo" src="https://github.com/shanejonas.png?size=64" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="agent-logo-fallback" style="display:none">OM</span></div>
+      <div class="agent-body">
+        <div class="agent-title"><span class="agent-rating" data-tip="Nota 5 de 5 — excelente" aria-label="Nota 5 de 5, excelente"><span class="rating-num">5</span><span class="rating-star" style="--fill:100%" aria-hidden="true"><i class="fas fa-star rating-star-base"></i><i class="fas fa-star rating-star-fill"></i><span class="seg s1"></span><span class="seg s2"></span><span class="seg s3"></span><span class="seg s4"></span></span></span><strong style="font-size:14px">openrpc mcp server</strong><span class="tag ">Servidor</span></div>
+        <div class="small agent-desc" style="color:var(--texto)">Um servidor Model Context Protocol (MCP) que fornece funcionalidade JSON-RPC por meio de OpenRPC.</div>
+        <div><span class="tag">Glama</span></div>
+        <div><a class="small" href="https://glama.ai/mcp/servers/shanejonas/openrpc-mcp-server" target="_blank" rel="noopener noreferrer" aria-label="Abrir página original de openrpc mcp server">Abrir página do MCP</a></div>
+      </div>
+    </div>
+
+
+para fornecedores, modelos, mcp, skill, o usuario pode clicar em uma estrela, essa estrela é um contador de o contador sempre deve existir, mas enquanto o usuario não clica ela fica em cinza, e quando clicado ela fica em amarelo, esse contador serve para contar quantos usuarios pelo mundo estão usando nosso aplicativo, e favoritando determinados itens.
+é para medir exemplo, se o favorito de fornecedores for nvidia então ela sobre no rank de favoritos, pois muitas pessoas na internet estão escolhendo elas.
+
+cada grid de cards ou lista, tenha um botão para organizar por melhores indicações, isso irá organizar de acordo com o total de estrela que cada item possui
+```
+
+## 32. @[c:\Users\Qb\Desktop\abc\nao_enviar_para_github\le.txt]
+
+@[c:\Users\Qb\Desktop\abc\nao_enviar_para_github\le.txt]
+
+## 33. a ideia é automatizar nosso sistema permitindo que os agentes aproveitem das tecnologias inclusas no@[c:\Users\Qb\Deskto
+
+a ideia é automatizar nosso sistema permitindo que os agentes aproveitem das tecnologias inclusas no@[c:\Users\Qb\Desktop\abc\nao_enviar_para_github\le.txt]
+
+## 34. erro
+
+```text
+erro
+Módulos IA (Automático / Manual)
+Rota nao encontrada
+127.0.0.1:50998/api/modules:1  Failed to load resource: the server responded with a status of 404 (Not Found)
+```
+
+## 35. todos os agentes disponiveis como o antigravity, o claude, o opencode e outros, tem arquivos de configurações customizad
+
+todos os agentes disponiveis como o antigravity, o claude, o opencode e outros, tem arquivos de configurações customizadas de mcps e skill também, a ideia é automatizar nosso sistema permitindo que os agentes aproveitem das tecnologias inclusas no@[c:\Users\Qb\Desktop\abc\nao_enviar_para_github\le.txt] , se for viavel, providencie a automação
+
+## 36. continue
+
+continue
+
+## 37. continue
+
+continue
+
+## 38. crie uma aba de monitoramento dos agentes e os modelos que eles estão usando, que contenha erros de carregamentos, scrip
+
+crie uma aba de monitoramento dos agentes e os modelos que eles estão usando, que contenha erros de carregamentos, scripts, etc..., a ideia é uma leitura de prompt, que apresente apara o usuario o que está acontecendo para que ele possa reportar por email, e que permita ele exportar e limpar o log
+
+## 39. troquei o modelo
+
+troquei o modelo
+
+## 40. fica travado em "Working"
+
+fica travado em "Working"
+
+## 41. a atualização não está acontecendo de forma automatica, sempre que o aplicativo no systray for carregado ele deve fazer 
+
+a atualização não está acontecendo de forma automatica, sempre que o aplicativo no systray for carregado ele deve fazer uma checagem na inicialização, e a cada 12 horas ter um pedido caso encontre atualização pedindo para atualizar e depois reiniciar para o usuario, caso o usuario informe não retorne em 2 horas, até que o usuario ou reinicie a aplicação ou o computador
+
+## 42. continue
+
+continue
+
+## 43. salve todos meus pedidos no arquivo ler.txt para futura revisão
+
+salve todos meus pedidos no arquivo ler.txt para futura revisão
+
+## 44. deve ser automatico e não mostrar isso "O servidor local em execução neste PC ainda está em uma versão anterior (sem a rota /api/modules). Clique com o botão direito no ícone da systray → Atualizar sistema agora → Reiniciar para atualizar (ou execute install\INSTALADOR.ps1 -Repair).'
+
+deve ser automatico e não mostrar isso "O servidor local em execução neste PC ainda está em uma versão anterior (sem a rota /api/modules). Clique com o botão direito no ícone da systray → Atualizar sistema agora → Reiniciar para atualizar (ou execute install\INSTALADOR.ps1 -Repair).'
+
+## 45. continue
+
+continue
+
+## 46. todas as confirmações, devem ser atividades automaticas, e deve registrar quem ele fechou para poder reabrir quando concluido.
+
+```text
+todas as confirmações, devem ser atividades automaticas, e deve registrar quem ele fechou para poder reabrir quando concluido.
+
+[Saída do INSTALADOR.ps1 v1.2.1 mostrando dois prompts interativos:
+ - "O Antigravity IDE está aberto; ele precisa ser fechado para aplicar o ajuste do proxy. Fechar o Antigravity IDE automaticamente agora? [S/n]: s"
+ - "Integrar automaticamente Claude e OpenCode ao gateway local? [S/n]: s"]
+```
+
+## 47. todos os modulos IA que não precisam de tokens devem ficar em ativado, alias só deve existir ativado e desativado, crie os botões sempre com icones fas e legenda de texto
+
+todos os modulos IA que não precisam de tokens devem ficar em ativado, alias só deve existir ativado e desativado, crie os botões sempre com icones fas e legenda de texto

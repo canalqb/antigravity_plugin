@@ -1933,6 +1933,7 @@ class OnboardingGuardTests(PluginTestBase):
             "function api(){return Promise.resolve({});}",
             "function renderHeader(){}",
             "let API_PORT_FROM_URL=false; const LOCAL_HOST=false;",
+            "function ico(n){return '<i>'+n+'</i>';}",
             "function cleanLocationBar(){try{history.replaceState(null,'','/');}catch(e){}}",
             extract("resolveApiBase"),
             "let API_BASE=resolveApiBase();",
@@ -2032,6 +2033,7 @@ class SettingsMcpsDirectoryTests(PluginTestBase):
         text = self._ui_text()
         parts = [
             "function esc(s){return String(s==null?'':s).replace(/[&<>\"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));}",
+            "function ico(n){return '<i class=\"fas fa-'+(n||'info')+'\" aria-hidden=\"true\"></i>';}",
             prelude,
         ]
         for fn in functions:

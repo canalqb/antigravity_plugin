@@ -64,9 +64,12 @@ class ModuleTokenVaultTests(unittest.TestCase):
         self.assertTrue(res["ok"])
         self.assertGreater(res["installed_count"], 0)
         self.assertGreaterEqual(res["agents"]["connected_count"], 1)
-        for argv, _env in calls:
+        for argv, env in calls:
             self.assertIsInstance(argv, list)
             self.assertFalse(any("&&" in str(a) or "|" in str(a) for a in argv))
+            if argv[0] in ("npm", "npx"):
+                self.assertEqual(env.get("npm_config_prefix"), str(self.tmp / "npm_global"))
+                self.assertIn(str(self.tmp / "npm_global"), env.get("PATH", ""))
 
     def test_cli_commands_are_wired(self):
         from antigravity_plugin import cli

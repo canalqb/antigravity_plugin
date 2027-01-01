@@ -152,3 +152,109 @@ function Sync-PluginDirectories {
         if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
+
+# ---------------------------------------------------------------------------
+# Registro de aplicativos fechados pelo instalador para reabrir ao concluir.
+# ---------------------------------------------------------------------------
+function Get-ClosedAppRecords {
+    param([Parameter(Mandatory = $true)][string]$StatePath)
+    if (-not (Test-Path -LiteralPath $StatePath)) { return @() }
+    try {
+        $raw = Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 -ErrorAction Stop
+        if (-not $raw -or -not $raw.Trim()) { return @() }
+        $data = $raw | ConvertFrom-Json -ErrorAction Stop
+        if ($null -eq $data) { return @() }
+        $apps = @()
+        if ($data -is [System.Array]) {
+            $apps = @($data)
+        } elseif ($data.PSObject.Properties.Name -contains 'apps') {
+            $apps = @($data.apps)
+        }
+        $out = @()
+        foreach ($a in $apps) {
+            if ($null -eq $a) { continue }
+            $name = ''
+            $path = ''
+            if ($a.PSObject.Properties.Name -contains 'name') { $name = [string]$a.name }
+            if ($a.PSObject.Properties.Name -contains 'path') { $path = [string]$a.path }
+            if ([string]::IsNullOrWhiteSpace($name) -and [string]::IsNullOrWhiteSpace($path)) { continue }
+            $out += [pscustomobject]@{ name = $name; path = $path }
+        }
+        return @($out)
+    } catch {
+        return @()
+    }
+}
+
+function Save-ClosedAppRecord {
+    param(
+        [Parameter(Mandatory = $true)][string]$StatePath,
+        [string]$Name = '',
+        [string]$Path = ''
+    )
+    if ([string]::IsNullOrWhiteSpace($Name) -and [string]::IsNullOrWhiteSpace($Path)) { return $false }
+    try {
+        $dir = Split-Path -Parent $StatePath
+        if ($dir -and -not (Test-Path -LiteralPath $dir)) {
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        }
+        $records = @(Get-ClosedAppRecords -StatePath $StatePath)
+        $exists = $false
+        foreach ($r in $records) {
+            if ($Path -and $r.path -and ($r.path.ToLowerInvariant() -eq $Path.ToLowerInvariant())) {
+                $exists = $true
+                break
+            }
+            if ((-not $Path) -and $Name -and $r.name -and ($r.name.ToLowerInvariant() -eq $Name.ToLowerInvariant())) {
+                $exists = $true
+                break
+            }
+        }
+        if (-not $exists) {
+            $records += [pscustomobject]@{ name = $Name; path = $Path }
+        }
+        $payload = [pscustomobject]@{ apps = @($records) } | ConvertTo-Json -Depth 4
+        $tmp = $StatePath + '.tmp'
+        Set-Content -LiteralPath $tmp -Value $payload -Encoding UTF8 -Force
+        Move-Item -LiteralPath $tmp -Destination $StatePath -Force
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+function Restore-ClosedApps {
+    param([Parameter(Mandatory = $true)][string]$StatePath)
+    $restored = @()
+    $records = @(Get-ClosedAppRecords -StatePath $StatePath)
+    foreach ($r in $records) {
+        $procName = ''
+        if ($r.path) {
+            try { $procName = [System.IO.Path]::GetFileNameWithoutExtension($r.path) } catch { $procName = '' }
+        }
+        if (-not $procName -and $r.name) { $procName = $r.name }
+        if ($procName) {
+            $running = @(Get-Process -Name $procName -ErrorAction SilentlyContinue)
+            if ($running.Count -gt 0) { continue }
+        }
+        $started = $false
+        try {
+            if ($r.path -and (Test-Path -LiteralPath $r.path)) {
+                Start-Process -FilePath $r.path | Out-Null
+                $started = $true
+            } elseif ($r.name) {
+                Start-Process -FilePath $r.name | Out-Null
+                $started = $true
+            }
+        } catch {
+            $started = $false
+        }
+        if ($started) {
+            $restored += $(if ($r.name) { $r.name } else { $r.path })
+        }
+    }
+    if (Test-Path -LiteralPath $StatePath) {
+        try { Remove-Item -LiteralPath $StatePath -Force -ErrorAction SilentlyContinue } catch { }
+    }
+    return @($restored)
+}

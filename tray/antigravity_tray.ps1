@@ -191,6 +191,8 @@ $script:UpdateCommit = ''
 $script:UpdateProcess = $null
 $script:UpdateProcessManual = $false
 $script:UpdateNextCheck = (Get-Date)
+$script:PendingStartupPrompt = $false
+$script:UpdatePromptOpen = $false
 $script:LastTrayHandle = [IntPtr]::Zero
 $script:LastOpenUiAt = [datetime]::MinValue
 $script:IconPath = Join-Path $AppRoot 'assets\tray.ico'
@@ -478,6 +480,38 @@ function Invoke-RestartForUpdate {
     [Environment]::Exit(0)
 }
 
+function Show-UpdatePrompt {
+    param([string]$Commit)
+    if ($script:UpdatePromptOpen) { return }
+    $script:UpdatePromptOpen = $true
+    try {
+        $short = Get-ShortCommit -Commit $Commit
+        $label = $short
+        if (-not $label) { $label = 'mais recente' }
+        $msg = "Uma nova atualizacao foi baixada (commit $label).`n`nDeseja atualizar e reiniciar o aplicativo agora?`n`nClique em Sim para atualizar e reiniciar.`nClique em Nao para lembrar novamente em 2 horas."
+        $res = [System.Windows.Forms.MessageBox]::Show(
+            $msg,
+            "$ProductName - atualizacao",
+            [System.Windows.Forms.MessageBoxButtons]::YesNo,
+            [System.Windows.Forms.MessageBoxIcon]::Question,
+            [System.Windows.Forms.MessageBoxDefaultButton]::Button1
+        )
+        if ($res -eq [System.Windows.Forms.DialogResult]::Yes) {
+            Write-TrayLog ("Usuario confirmou atualizar e reiniciar (commit " + $Commit + ").")
+            Invoke-RestartForUpdate
+        } else {
+            $snoozeHours = 2
+            try { $snoozeHours = [double](Get-UpdateSnoozeHours) } catch { }
+            Set-UpdateSnooze -Path $script:UpdateStatePath -Hours $snoozeHours | Out-Null
+            Write-TrayLog ("Usuario adiou atualizacao por " + $snoozeHours + " horas (commit " + $Commit + ").")
+        }
+    } catch {
+        Write-TrayLog ("Erro no prompt de atualizacao: " + $_.Exception.Message)
+    } finally {
+        $script:UpdatePromptOpen = $false
+    }
+}
+
 function Start-BackgroundUpdate {
     param([switch]$Manual)
     if ($script:UpdateProcess) {
@@ -514,11 +548,18 @@ function Complete-BackgroundUpdate {
         $commit = [string]$res.commit
         Write-TrayLog ("Atualizacao aplicada em segundo plano: " + $commit)
         Update-RestartMenuItem
+        try {
+            Write-TrayLog 'Reiniciando servidor local para carregar a atualizacao...'
+            Restart-WebServer
+        } catch {
+            Write-TrayLog ("Falha ao reiniciar servidor local: " + $_.Exception.Message)
+        }
         $state = Read-UpdateState -Path $script:UpdateStatePath
         if (-not $state) { $state = [pscustomobject]@{ pending_restart = $true; commit = $commit; notified_commit = '' } }
         if (Test-UpdateNotificationDue -State $state -Commit $commit) {
-            Show-Balloon -Title "$ProductName - atualizacao pronta" -Message 'Atualizacao pronta. Clique para reiniciar ou use o menu do icone.' -PreferBalloon
-            [void](Invoke-Cli -CliArgs @('update', '--mark-notified', $commit, '--json') -TimeoutMs 30000)
+            Show-UpdatePrompt -Commit $commit
+        } elseif ($manual) {
+            Show-Balloon -Title "$ProductName - atualizacao" -Message 'Atualizacao pronta. Use o menu do icone para reiniciar.'
         }
     } elseif ($res -and $res.ok -and -not $res.updated) {
         Write-TrayLog 'Sistema ja esta na versao mais recente.'
@@ -774,7 +815,13 @@ try {
     })
     $script:NotifyIcon.Add_BalloonTipClicked({
         try {
-            if (Test-UpdatePending -State (Read-UpdateState -Path $script:UpdateStatePath)) { Invoke-RestartForUpdate; return }
+            $st = Read-UpdateState -Path $script:UpdateStatePath
+            if (Test-UpdatePending -State $st) {
+                $c = [string]$script:UpdateCommit
+                try { if ($st.commit) { $c = [string]$st.commit } } catch { }
+                Show-UpdatePrompt -Commit $c
+                return
+            }
         } catch { }
         Open-Ui -Page 'notifications'
     })
@@ -784,6 +831,14 @@ try {
     $st = Invoke-CliJson -CliArgs @('service', 'start', '--json')
     Update-TrayState
     Update-RestartMenuItem
+    # Reinicio da aplicacao ou do computador limpa o adiamento (snooze) da atualizacao.
+    Clear-UpdateSnooze -Path $script:UpdateStatePath | Out-Null
+    $startupState = Read-UpdateState -Path $script:UpdateStatePath
+    if (Test-UpdatePending -State $startupState) {
+        $startupCommit = ''
+        try { if ($startupState.commit) { $startupCommit = [string]$startupState.commit } } catch { }
+        if (Test-UpdateNotificationDue -State $startupState -Commit $startupCommit) { $script:PendingStartupPrompt = $true }
+    }
     $script:LastTrayHandle = [CanalQbTrayNative]::FindWindow('Shell_TrayWnd', $null)
     $script:NotifyIcon.Visible = $true
     Write-TrayLog "Systray iniciado (Startup=$Startup)"
@@ -803,16 +858,26 @@ try {
     })
     $timer.Start()
 
-    # Atualizacao automatica em segundo plano: primeira checagem ~20s apos iniciar,
-    # depois a cada UpdateIntervalMinutes (padrao 30). O timer de 1s apenas verifica
-    # se o processo Python oculto terminou; nenhuma janela e aberta.
-    $script:UpdateNextCheck = (Get-Date).AddSeconds(20)
+    # Atualizacao automatica em segundo plano: primeira checagem imediata na inicializacao,
+    # depois a cada UpdateIntervalMinutes (padrao 720 = 12 horas). O timer de 1s verifica se o
+    # processo Python oculto terminou e exibe o prompt para atualizar e reiniciar.
+    $script:UpdateNextCheck = (Get-Date)
     $updTimer = New-Object System.Windows.Forms.Timer
     $updTimer.Interval = 1000
     $updTimer.Add_Tick({
         try {
             if ($script:UpdateProcess) {
                 if ($script:UpdateProcess.HasExited) { Complete-BackgroundUpdate }
+                return
+            }
+            if ($script:PendingStartupPrompt) {
+                $script:PendingStartupPrompt = $false
+                $stPrompt = Read-UpdateState -Path $script:UpdateStatePath
+                if (Test-UpdatePending -State $stPrompt) {
+                    $cPrompt = ''
+                    try { if ($stPrompt.commit) { $cPrompt = [string]$stPrompt.commit } } catch { }
+                    if (Test-UpdateNotificationDue -State $stPrompt -Commit $cPrompt) { Show-UpdatePrompt -Commit $cPrompt }
+                }
                 return
             }
             if ((Get-Date) -lt $script:UpdateNextCheck) { return }

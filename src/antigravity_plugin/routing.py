@@ -11,6 +11,7 @@ from . import db, http_pool, notifications, providers, security
 TASK_TYPES = ["general", "programming", "research", "analysis", "image", "video", "writing", "reasoning"]
 MAX_TOKEN_ATTEMPTS = 20
 MAX_FALLBACK_DEPTH = 2
+GATEWAY_TIMEOUT_SECONDS = 180.0
 CREDENTIAL_FAILOVER_STATES = {
     providers.STATE_INVALID_TOKEN,
     providers.STATE_EXPIRED,
@@ -747,6 +748,14 @@ def relay_upstream_open(
     last_headers: dict[str, str] = {"Content-Type": "application/json"}
     last_body = b'{"error":{"message":"Falha ao conectar ao fornecedor"}}'
     failed_labels: list[tuple[str, str]] = []
+    model_hint_name = ""
+    try:
+        if raw_body:
+            _parsed_body = json.loads(raw_body.decode("utf-8"))
+            if isinstance(_parsed_body, dict):
+                model_hint_name = str(_parsed_body.get("model") or "")
+    except Exception:
+        model_hint_name = ""
 
     transient_statuses = {408, 425, 429, 500, 502, 503, 504}
     for cred in creds[:MAX_TOKEN_ATTEMPTS]:
@@ -760,19 +769,21 @@ def relay_upstream_open(
         headers.setdefault("User-Agent", providers.USER_AGENT)
         resp = None
         err_bytes = b""
+        net_exc: Exception | None = None
         for attempt in range(3):
             try:
                 resp = http_pool.open_pooled_request(
                     method.upper(), target_url, headers=headers, body=raw_body, timeout=timeout
                 )
             except (TimeoutError, ConnectionError, OSError) as exc:
+                net_exc = exc
                 last_status = 504 if "timed out" in str(exc).lower() else 502
                 last_body = json.dumps({"error": {"message": str(exc)}}).encode("utf-8")
                 resp = None
                 if attempt < 2:
                     time.sleep(0.5 * (2 ** attempt))
                     continue
-                return last_status, last_headers, None, last_body
+                break
 
             if 200 <= resp.status < 300:
                 # Evita escrita redundante no SQLite quando o token ja esta marcado como valid
@@ -801,7 +812,21 @@ def relay_upstream_open(
             break
 
         if resp is None:
-            return last_status, last_headers, None, last_body
+            if net_exc is not None:
+                try:
+                    from . import monitor
+                    monitor.record_event(
+                        kind="gateway", severity="error", agent="Gateway",
+                        model_name=model_hint_name, provider_id=provider_id,
+                        provider_name=str(provider.get("name") or provider_id),
+                        status_code=last_status,
+                        message="Falha de rede/timeout ao chamar %s (%s): %s" % (
+                            provider.get("name") or provider_id, model_hint_name or "modelo", type(net_exc).__name__),
+                        detail=str(net_exc),
+                    )
+                except Exception:
+                    pass
+            continue
         err_text = err_bytes.decode("utf-8", errors="replace")
         try:
             err_payload = json.loads(err_text) if err_text else None
@@ -938,22 +963,31 @@ def relay_gateway_chat_open(
     primary_model: dict[str, Any],
     raw_body: bytes | None,
     incoming_headers: dict[str, str],
-    timeout: float = 600.0,
+    timeout: float = GATEWAY_TIMEOUT_SECONDS,
 ) -> tuple[int, dict[str, str], Any, bytes | None, dict[str, Any]]:
     """Executa relay de chat do gateway com memoria automatica (claude-mem) e failover cross-provider (freellmapi-router)."""
-    from . import agent_tools, modules
+    from . import agent_tools, modules, monitor
 
+    t0 = time.time()
     raw_body = _inject_auto_memory_into_body(raw_body)
     headers = dict(incoming_headers or {})
     headers["X-CQb-Model-Id"] = str(primary_model.get("id") or "")
+    primary_pid = str(primary_model.get("provider_id") or "")
+    primary_mid = str(primary_model.get("id") or "")
+    primary_name = str(primary_model.get("external_model_id") or primary_model.get("display_name") or primary_mid)
     status, resp_hdrs, stream_resp, err_body = relay_upstream_open(
-        str(primary_model.get("provider_id") or ""),
+        primary_pid,
         "chat/completions",
         "POST",
         raw_body,
         headers,
         timeout=timeout,
     )
+    latency_ms = max(0, int((time.time() - t0) * 1000))
+    try:
+        _record_usage(primary_pid, None, primary_mid, int(status), None if int(status) < 400 else "http_%s" % status, latency_ms, 0)
+    except Exception:
+        pass
     if 200 <= int(status) < 300 and stream_resp is not None:
         return status, resp_hdrs, stream_resp, err_body, primary_model
 
@@ -1011,6 +1045,7 @@ def relay_gateway_chat_open(
             pass
         fb_headers = dict(headers)
         fb_headers["X-CQb-Model-Id"] = str(cand.get("id") or "")
+        fb_t0 = time.time()
         fb_status, fb_hdrs, fb_stream, fb_err = relay_upstream_open(
             str(cand.get("provider_id") or ""),
             "chat/completions",
@@ -1019,6 +1054,14 @@ def relay_gateway_chat_open(
             fb_headers,
             timeout=timeout,
         )
+        fb_latency = max(0, int((time.time() - fb_t0) * 1000))
+        try:
+            _record_usage(
+                str(cand.get("provider_id") or ""), None, str(cand.get("id") or ""),
+                int(fb_status), None if int(fb_status) < 400 else "http_%s" % fb_status, fb_latency, 1,
+            )
+        except Exception:
+            pass
         if 200 <= int(fb_status) < 300 and fb_stream is not None:
             agent_tools.record_hud_metric("cross_failovers", 1)
             out_hdrs = dict(fb_hdrs or {})
@@ -1033,6 +1076,20 @@ def relay_gateway_chat_open(
                     " [com nota de contexto]" if handoff else "",
                 ),
             )
+            try:
+                monitor.record_event(
+                    kind="gateway", severity="warn", agent="Gateway",
+                    model_id=str(cand.get("id") or ""), model_name=cand_ext,
+                    provider_id=str(cand.get("provider_id") or ""),
+                    provider_name=str(cand.get("provider_name") or cand.get("provider_id") or ""),
+                    status_code=int(fb_status), latency_ms=fb_latency,
+                    message="Failover cross-provider: %s (%s, HTTP %s) -> %s (%s)" % (
+                        from_model_label, from_prov_label, status,
+                        cand_ext, cand.get("provider_name") or cand.get("provider_id"),
+                    ),
+                )
+            except Exception:
+                pass
             notifications.notify(
                 title="Failover automático entre fornecedores",
                 message_safe="%s (%s) atingiu HTTP %s; sessão transferida automaticamente para %s (%s)." % (

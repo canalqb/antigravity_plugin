@@ -66,6 +66,29 @@ class ModulesOrchestratorTests(unittest.TestCase):
         router = next(m for m in data["items"] if m["id"] == "freellmapi-router")
         self.assertTrue(router["native"])
         self.assertTrue(router["health"]["ready"])
+        for spec in modules.MODULE_CATALOG:
+            self.assertEqual(spec.get("suggested_mode"), "on", spec["id"])
+
+    def test_only_on_off_modes_and_legacy_aliases_normalize_to_on(self):
+        self.assertEqual(modules.VALID_MODES, ("off", "on"))
+        self.assertEqual(modules.set_module_mode("context7", "auto")["mode"], "on")
+        self.assertEqual(modules.set_module_mode("context7", "manual")["mode"], "on")
+        self.assertEqual(modules.set_module_mode("context7", "off")["mode"], "off")
+        self.assertEqual(modules.set_module_mode("context7", "on")["mode"], "on")
+        with self.assertRaises(ValueError):
+            modules.set_module_mode("context7", "invalido")
+
+    def test_ui_buttons_have_fa_icons_and_text_labels(self):
+        import re
+        text = (ROOT / "src" / "antigravity_plugin" / "ui.html").read_text(encoding="utf-8", errors="replace")
+        buttons = re.findall(r"<button[\s\S]*?</button>", text)
+        self.assertGreater(len(buttons), 50)
+        for btn in buttons:
+            self.assertTrue("ico(" in btn or 'class="fas' in btn, "botao sem icone FA: " + btn[:160])
+        self.assertIsNone(
+            re.search(r'<button[^>]*class="[^"]*\bico\b[^"]*"', text),
+            "nao deve restar botao somente-icone (classe ico)",
+        )
 
     def test_mode_persists_in_modules_json_and_enforces_single_team_orchestrator(self):
         res = modules.set_module_mode("context7", "off")
@@ -251,11 +274,11 @@ class ModulesOrchestratorTests(unittest.TestCase):
             "function ico(n){return '<i>'+n+'</i>';}",
             "const els={'tab-modules':{innerHTML:''}};",
             "const document={getElementById:(id)=>els[id]||null};",
-            "const modulesState={q:'',category:'',modeFilter:'',error:'',data:{config_path:'modules.json',counts:{total:2,on:1,off:1,installed:1},categories:['Roteamento e mídia','Automação de APIs'],items:[{id:'freellmapi-router',name:'Failover Cross-Provider',category:'Roteamento e mídia',phase:7,scope:'product',native:true,mode:'on',trigger:'429',license:'MIT',license_warning:'Uso pessoal',description:'Salta entre provedores',install_hint:'Nativo',options:{handoff_note:true,only_free:true},health:{status:'native_ready',installed:true,ready:true,summary:'Pronto'},running:false,log_count:2,can_install:false,can_check:true,supports_purge:false,repo_url:''},{id:'reverse-api-engineer',name:'reverse-api-engineer',category:'Automação de APIs',phase:4,scope:'product',native:false,mode:'off',trigger:'dominio',license:'MIT',license_warning:'Autorizado',description:'Captura API',install_hint:'uv tool install reverse-api-engineer',options:{allowed_domains:['meusite.com']},health:{status:'missing',installed:false,ready:false,summary:'Ausente'},running:true,log_count:0,can_install:true,can_check:true,supports_purge:true,repo_url:''}]}};",
+            "const modulesState={q:'',category:'',modeFilter:'',error:'',data:{config_path:'modules.json',counts:{total:2,on:1,off:1,installed:1},categories:['Roteamento e mídia','Automação de APIs'],items:[{id:'freellmapi-router',name:'Failover Cross-Provider',category:'Roteamento e mídia',phase:7,scope:'product',native:true,mode:'on',trigger:'429',license:'MIT',license_warning:'Uso pessoal',description:'Salta entre provedores',install_hint:'Nativo',options:{handoff_note:true,only_free:true},health:{status:'native_ready',installed:true,ready:true,summary:'Pronto'},running:false,log_count:2,can_install:false,can_check:true,supports_purge:false,repo_url:''},{id:'reverse-api-engineer',name:'reverse-api-engineer',category:'Automação de APIs',phase:4,scope:'product',native:false,mode:'off',trigger:'dominio',license:'MIT',license_warning:'Autorizado',description:'Captura API',install_hint:'uv tool install reverse-api-engineer',options:{allowed_domains:['meusite.com']},health:{status:'missing',installed:false,ready:false,summary:'Ausente'},running:true,log_count:0,can_install:true,can_check:true,supports_purge:true,repo_url:'https://github.com/kalil0321/reverse-api-engineer',tokens:[{id:'mtk_1',env_name:'API_KEY',mask:'sk-***'}]}]}};",
             fn,
             "renderModules();",
             "const html=els['tab-modules'].innerHTML;",
-            "for(const needle of ['Ativado','Desativado','Enviar nota de transferência de contexto','Domínios autorizados','Purge','Parar','Healthcheck']){",
+            "for(const needle of ['Ativado','Desativado','Enviar nota de transferência de contexto','Domínios autorizados','Purge','Parar','Healthcheck','<i>check</i> Ativado','<i>xmark</i> Desativado','Repositório','Remover']){",
             "  if(!html.includes(needle)) throw new Error('ausente na aba Modulos IA: '+needle);",
             "}",
             "process.stdout.write('OK');",

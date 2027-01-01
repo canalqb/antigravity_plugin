@@ -7,13 +7,13 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 
 | Situação | Quantidade |
 |---|---:|
-| Concluídos | 65 |
+| Concluídos | 70 |
 | Pendentes | 0 |
-| **Total** | **65** |
+| **Total** | **70** |
 
 ---
 
-## Concluídos (65)
+## Concluídos (70)
 
 | # | Item | Evidência |
 |---|---|---|
@@ -81,6 +81,12 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 | 62 | **Instalação dos módulos ativados pelo instalador** | `install/INSTALADOR.ps1` com `-SkipModules` e etapa `install-modules` (comandos estáticos e pinados do catálogo, sem scripts remotos via shell), comandos `install-modules`, `sync-agents` e `set-module-token` em `cli.py`, `modules.install_enabled_modules()` com injeção de tokens do cofre e sincronização de MCP/skills em Antigravity IDE, OpenCode, Claude Desktop/CLI e demais agentes; `tests/test_module_tokens.py` |
 | 63 | **Cofre de tokens por módulo e botão na interface** | Tabela `module_tokens` protegida por DPAPI/chave local, rotas `GET/POST /api/modules/tokens` e `DELETE /api/modules/tokens/<id>`, botão **Token** na aba Módulos IA para cadastrar/remover variáveis de ambiente por módulo e injeção automática no ambiente ao executar cada módulo; nenhum segredo é exibido nem gravado em texto puro |
 | 64 | **Sincronização de agentes sem caminhos locais e isolamento de testes** | `sync_mcp_to_agents()` devolve apenas nomes e contagens; `tests/test_mcp_bridge.py` e `tests/test_linux_portability.py` isolam a pasta de dados, impedindo alterações na configuração real do usuário e falha intermitente de chave local; suíte completa com 290 testes OK (3 pulados) |
+| 65 | **Instalação de pacotes globais sem administrador e chave local estável** | `npm_config_prefix` na pasta de dados do usuário ao instalar módulos via npm/npx (corrige `EPERM` em `Program Files`), tempo limite de 180 s por ferramenta e criação atômica com cache da chave mestra em `security.py`; instalação real concluída com 5 módulos instalados, 11 guiados e 8 agentes conectados por MCP + 9 conjuntos de instruções/skills; suíte completa com 291 testes OK (3 pulados) |
+| 66 | **Aba Monitoramento de agentes e modelos com leitura de prompt, exportação, limpeza e envio por e-mail** | `src/antigravity_plugin/monitor.py`, rotas `/api/monitor*` em `server.py`, registro em `routing.py` e `modules.py`, aba Monitoramento em `ui.html`/`site/index.html`, suporte a relatório por e-mail OTP/SMTP em `user_reports.py`; `tests/test_monitor.py` (15 OK) |
+| 67 | **Correção do travamento em "Working" no gateway** | Timeouts de 180 s em `routing.py`, fechamento de `stream_resp`, SSE Anthropic com `event: error` + `message_stop`, retry de credencial em timeout/rede e registro de uso/eventos no monitor |
+| 68 | **Atualização automática na systray (inicialização + 12 h, soneca 2 h) e auto-atualização do servidor local** | `tray/antigravity_tray.ps1`, `tray/update_helpers.ps1` (checagem na inicialização e a cada 12 h, prompt Sim/Não, soneca 2 h limpa ao reiniciar), `/api/server/update`, `/api/server/restart` e `_server_auto_update_loop` em `server.py`, recuperação automática em `ui.html` sem mensagem manual; `tests/test_tray_update.py` (11 OK) |
+| 69 | **Instalador 100% automático com registro e reabertura dos aplicativos fechados** | `install/INSTALADOR.ps1` sem `Read-Host`/`Read-AgentChoice`/`[S/n]`, fechamento automático do Antigravity IDE com registro em `install-reopen.json` (`Save-ClosedAppRecord`/`Get-ClosedAppRecords`/`Restore-ClosedApps` em `install/install_helpers.ps1`), integração automática de Claude/OpenCode e reabertura ao concluir (e em `Fail`); `tests/test_installer.py` (7 OK) |
+| 70 | **Módulos IA somente Ativado/Desativado (todos sem token ativados) e todos os botões da UI com ícone `fas` + legenda** | `suggested_mode` normalizado para `on` em `modules.py`, apenas `on`/`off`, todos os 161 botões de `ui.html` com ícone Font Awesome e legenda de texto visível (zero botões somente-icone); `ler.txt` atualizado com todos os pedidos; `tests/test_modules_and_failover.py` (9 OK) |
 
 ---
 

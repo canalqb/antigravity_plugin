@@ -4,14 +4,17 @@ from __future__ import annotations
 import json
 import mimetypes
 import os
+import socket
+import sys
 import threading
+import time
 import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from . import agent_tools, anthropic_bridge, db, modules, notifications, paths, presence, probe_support, providers, proxy_manager, routing, startup, user_reports
+from . import agent_tools, anthropic_bridge, db, modules, monitor, notifications, paths, presence, probe_support, providers, proxy_manager, routing, startup, user_reports
 
 UI_FILE = Path(__file__).resolve().parent / "ui.html"
 MCPS_FILE = Path(__file__).resolve().parent / "mcps_catalog.json"
@@ -63,6 +66,15 @@ def _load_skills_catalog() -> dict[str, Any]:
         _SKILLS_CACHE["mtime"] = mtime
         _SKILLS_CACHE["data"] = data
         return data
+
+
+def _elapsed_ms(t0: float | None) -> int | None:
+    if t0 is None:
+        return None
+    try:
+        return max(0, int((time.time() - t0) * 1000))
+    except Exception:
+        return None
 
 
 def _safe_external_url(value: Any) -> str:
@@ -129,6 +141,7 @@ class Handler(BaseHTTPRequestHandler):
                 "Access-Control-Allow-Headers": "Content-Type, X-CSRF-Token",
                 "Access-Control-Allow-Credentials": "true",
                 "Access-Control-Allow-Private-Network": "true",
+                "Access-Control-Expose-Headers": "Content-Disposition",
                 "Access-Control-Max-Age": "600",
                 "Vary": "Origin",
             }
@@ -143,20 +156,28 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send(self, status: int, body: bytes, content_type: str,
               headers: dict[str, str] | None = None) -> None:
-        self.send_response(status)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Referrer-Policy", "no-referrer")
-        for k, v in self._cors_headers().items():
-            self.send_header(k, v)
-        if headers:
-            for k, v in headers.items():
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
+            for k, v in self._cors_headers().items():
                 self.send_header(k, v)
-        self.end_headers()
-        self.wfile.write(body)
+            if headers:
+                for k, v in headers.items():
+                    self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(body)
+            try:
+                self.wfile.flush()
+            except Exception:
+                pass
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            # Cliente fechou a conexao antes de ler a resposta (ex.: timeout do navegador/agente).
+            return
 
     def _json(self, data: Any, status: int = 200, headers: dict[str, str] | None = None) -> None:
         raw = json.dumps(data, ensure_ascii=False, default=str).encode("utf-8")
@@ -225,8 +246,10 @@ class Handler(BaseHTTPRequestHandler):
 
     # ------------------------------------------------------------------ RELAY (multi-token failover)
     def _send_stream_reply(self, status: int, resp_hdrs: dict[str, str],
-                           stream_resp: Any, err_body: bytes | None) -> None:
+                           stream_resp: Any, err_body: bytes | None,
+                           monitor_ctx: dict[str, Any] | None = None) -> None:
         skip_resp = {"transfer-encoding", "connection", "keep-alive", "content-encoding"}
+        ctx = monitor_ctx or {}
         if stream_resp is not None:
             try:
                 self.send_response(status)
@@ -248,8 +271,35 @@ class Handler(BaseHTTPRequestHandler):
                         break
                     self.wfile.write(chunk)
                     self.wfile.flush()
-            except (BrokenPipeError, ConnectionResetError, OSError):
-                pass
+            except (socket.timeout, TimeoutError):
+                monitor.record_event(
+                    kind="gateway", severity="error",
+                    agent=ctx.get("agent") or "Gateway",
+                    model_id=ctx.get("model_id") or "", model_name=ctx.get("model_name") or "",
+                    provider_id=ctx.get("provider_id") or "", provider_name=ctx.get("provider_name") or "",
+                    status_code=status, latency_ms=_elapsed_ms(ctx.get("t0")),
+                    message="Tempo esgotado durante o streaming da resposta (o agente pode ficar preso em Working).",
+                    prompt_summary=ctx.get("prompt_summary") or "",
+                )
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                monitor.record_event(
+                    kind="gateway", severity="warn",
+                    agent=ctx.get("agent") or "Gateway",
+                    model_name=ctx.get("model_name") or "", provider_name=ctx.get("provider_name") or "",
+                    status_code=status, latency_ms=_elapsed_ms(ctx.get("t0")),
+                    message="Cliente desconectou durante o streaming (resposta interrompida).",
+                    prompt_summary=ctx.get("prompt_summary") or "",
+                )
+            except OSError as exc:
+                monitor.record_event(
+                    kind="gateway", severity="error",
+                    agent=ctx.get("agent") or "Gateway",
+                    model_name=ctx.get("model_name") or "", provider_name=ctx.get("provider_name") or "",
+                    status_code=status, latency_ms=_elapsed_ms(ctx.get("t0")),
+                    message="Erro de rede durante o streaming: %s" % type(exc).__name__,
+                    detail=str(exc),
+                    prompt_summary=ctx.get("prompt_summary") or "",
+                )
             finally:
                 try:
                     stream_resp.close()
@@ -267,13 +317,40 @@ class Handler(BaseHTTPRequestHandler):
     def _relay_reply(self, provider_id: str, subpath: str, method: str,
                      raw_body: bytes | None, timeout: float = 180.0,
                      extra_headers: dict[str, str] | None = None) -> None:
+        t0 = time.time()
         incoming = {k: v for k, v in self.headers.items()}
         if extra_headers:
             incoming.update(extra_headers)
-        status, resp_hdrs, stream_resp, err_body = routing.relay_upstream_open(
-            provider_id, subpath, method, raw_body, incoming, timeout=timeout
-        )
-        self._send_stream_reply(status, resp_hdrs, stream_resp, err_body)
+        agent = monitor.infer_agent_from_headers(self.headers, "/relay/")
+        try:
+            status, resp_hdrs, stream_resp, err_body = routing.relay_upstream_open(
+                provider_id, subpath, method, raw_body, incoming, timeout=timeout
+            )
+        except Exception as exc:
+            monitor.record_event(
+                kind="gateway", severity="error", agent=agent, provider_id=provider_id,
+                status_code=502, latency_ms=_elapsed_ms(t0),
+                message="Falha no relay para %s: %s" % (provider_id, type(exc).__name__),
+                detail=str(exc),
+            )
+            self._json({"error": "Falha no relay (%s)" % type(exc).__name__}, 502)
+            return
+        if int(status) >= 300 or stream_resp is None:
+            monitor.record_event(
+                kind="error", severity="error", agent=agent, provider_id=provider_id,
+                status_code=int(status), latency_ms=_elapsed_ms(t0),
+                message="Relay %s retornou HTTP %s" % (provider_id, status),
+                detail=(err_body or b"").decode("utf-8", "replace")[:400] if err_body else "",
+            )
+        else:
+            monitor.record_event(
+                kind="request", severity="info", agent=agent, provider_id=provider_id,
+                status_code=int(status), latency_ms=_elapsed_ms(t0),
+                message="%s usou relay /%s via %s (HTTP %s)" % (agent, provider_id, method, status),
+            )
+        self._send_stream_reply(status, resp_hdrs, stream_resp, err_body, monitor_ctx={
+            "agent": agent, "provider_id": provider_id, "t0": t0,
+        })
 
     def _handle_relay(self, method: str) -> None:
         parsed = urllib.parse.urlparse(self.path)
@@ -324,6 +401,8 @@ class Handler(BaseHTTPRequestHandler):
         self._json({"object": "list", "data": data})
 
     def _handle_v1_chat(self) -> None:
+        t0 = time.time()
+        agent = monitor.infer_agent_from_headers(self.headers, "/v1/chat/completions")
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
@@ -335,14 +414,30 @@ class Handler(BaseHTTPRequestHandler):
         try:
             body = json.loads(raw_body.decode("utf-8"))
         except Exception:
+            monitor.record_event(
+                kind="error", severity="error", agent=agent, status_code=400,
+                latency_ms=_elapsed_ms(t0), message="Requisicao /v1/chat/completions com JSON invalido.",
+            )
             self._json({"error": {"message": "JSON invalido", "type": "invalid_request_error"}}, 400)
             return
         ref = body.get("model") if isinstance(body, dict) else None
+        prompt_summary = monitor.extract_prompt_summary(body)
         if not isinstance(ref, str) or not ref.strip():
+            monitor.record_event(
+                kind="error", severity="warn", agent=agent, status_code=400,
+                latency_ms=_elapsed_ms(t0), message="Requisicao sem campo model.",
+                prompt_summary=prompt_summary,
+            )
             self._json({"error": {"message": "Campo model obrigatorio", "type": "invalid_request_error"}}, 400)
             return
         m = providers.resolve_gateway_model(ref)
         if not m:
+            monitor.record_event(
+                kind="model", severity="error", agent=agent, model_name=ref, status_code=404,
+                latency_ms=_elapsed_ms(t0),
+                message="Modelo nao encontrado ou indisponivel: %s" % ref,
+                prompt_summary=prompt_summary,
+            )
             self._json({"error": {"message": "Modelo nao encontrado ou indisponivel: %s" % ref,
                                   "type": "invalid_request_error", "code": "model_not_found"}}, 404)
             return
@@ -351,16 +446,67 @@ class Handler(BaseHTTPRequestHandler):
             merged.update(providers.THINKING_DISABLE_PAYLOAD)
             raw_body = json.dumps(merged, ensure_ascii=False).encode("utf-8")
         incoming = {k: v for k, v in self.headers.items()}
-        status, resp_hdrs, stream_resp, err_body, _used = routing.relay_gateway_chat_open(
-            m, raw_body, incoming, timeout=600.0
-        )
-        self._send_stream_reply(status, resp_hdrs, stream_resp, err_body)
+        model_name = str(m.get("external_model_id") or m.get("display_name") or ref)
+        provider_name = str(m.get("provider_name") or m.get("provider_id") or "")
+        try:
+            status, resp_hdrs, stream_resp, err_body, used = routing.relay_gateway_chat_open(
+                m, raw_body, incoming, timeout=routing.GATEWAY_TIMEOUT_SECONDS
+            )
+        except Exception as exc:
+            monitor.record_event(
+                kind="gateway", severity="error", agent=agent,
+                model_id=str(m.get("id") or ""), model_name=model_name,
+                provider_id=str(m.get("provider_id") or ""), provider_name=provider_name,
+                status_code=502, latency_ms=_elapsed_ms(t0),
+                message="Falha ao chamar o provedor: %s" % type(exc).__name__,
+                detail=str(exc), prompt_summary=prompt_summary,
+            )
+            self._json({"error": {"message": "Falha ao chamar o provedor (%s)" % type(exc).__name__,
+                                  "type": "api_error"}}, 502)
+            return
+        used = used or m
+        used_model_name = str(used.get("external_model_id") or used.get("display_name") or model_name)
+        used_provider_name = str(used.get("provider_name") or used.get("provider_id") or provider_name)
+        latency = _elapsed_ms(t0)
+        failover_from = ""
+        for hk, hv in (resp_hdrs or {}).items():
+            if hk.lower() == "x-cqb-failover-from":
+                failover_from = str(hv)
+                break
+        if int(status) >= 300 or stream_resp is None:
+            err_text = (err_body or b"").decode("utf-8", "replace")[:400] if err_body else ""
+            monitor.record_event(
+                kind="error", severity="error", agent=agent,
+                model_id=str(used.get("id") or m.get("id") or ""), model_name=used_model_name,
+                provider_id=str(used.get("provider_id") or ""), provider_name=used_provider_name,
+                status_code=int(status), latency_ms=latency,
+                message="Gateway retornou HTTP %s para %s" % (status, used_model_name),
+                detail=err_text, prompt_summary=prompt_summary,
+            )
+        else:
+            msg = "%s usou %s via %s (HTTP %s)" % (agent, used_model_name, used_provider_name or "provedor", status)
+            if failover_from:
+                msg += " [failover de %s]" % failover_from
+            monitor.record_event(
+                kind="request", severity="info", agent=agent,
+                model_id=str(used.get("id") or m.get("id") or ""), model_name=used_model_name,
+                provider_id=str(used.get("provider_id") or ""), provider_name=used_provider_name,
+                status_code=int(status), latency_ms=latency, message=msg,
+                prompt_summary=prompt_summary,
+            )
+        self._send_stream_reply(status, resp_hdrs, stream_resp, err_body, monitor_ctx={
+            "agent": agent, "model_id": str(used.get("id") or ""), "model_name": used_model_name,
+            "provider_id": str(used.get("provider_id") or ""), "provider_name": used_provider_name,
+            "prompt_summary": prompt_summary, "t0": t0,
+        })
 
     def _anthropic_error(self, status: int, message: str, err_type: str = "invalid_request_error") -> None:
         self._json({"type": "error", "error": {"type": err_type, "message": message}}, status)
 
     def _handle_v1_messages(self) -> None:
         """Endpoint Anthropic Messages: o Claude usa o mesmo catalogo e roteamento do gateway."""
+        t0 = time.time()
+        agent = monitor.infer_agent_from_headers(self.headers, "/v1/messages")
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
@@ -372,14 +518,30 @@ class Handler(BaseHTTPRequestHandler):
         try:
             body = json.loads(raw_body.decode("utf-8"))
         except Exception:
+            monitor.record_event(
+                kind="error", severity="error", agent=agent, status_code=400,
+                latency_ms=_elapsed_ms(t0), message="Requisicao /v1/messages com JSON invalido.",
+            )
             self._anthropic_error(400, "JSON invalido")
             return
         ref = body.get("model") if isinstance(body, dict) else None
+        prompt_summary = monitor.extract_prompt_summary(body)
         if not isinstance(ref, str) or not ref.strip():
+            monitor.record_event(
+                kind="error", severity="warn", agent=agent, status_code=400,
+                latency_ms=_elapsed_ms(t0), message="Requisicao /v1/messages sem campo model.",
+                prompt_summary=prompt_summary,
+            )
             self._anthropic_error(400, "Campo model obrigatorio")
             return
         m = providers.resolve_gateway_model(ref)
         if not m:
+            monitor.record_event(
+                kind="model", severity="error", agent=agent, model_name=ref, status_code=404,
+                latency_ms=_elapsed_ms(t0),
+                message="Modelo nao encontrado ou indisponivel: %s" % ref,
+                prompt_summary=prompt_summary,
+            )
             self._anthropic_error(404, "Modelo nao encontrado ou indisponivel: %s" % ref)
             return
         openai_body = anthropic_bridge.to_openai(body, m.get("external_model_id") or ref)
@@ -387,17 +549,48 @@ class Handler(BaseHTTPRequestHandler):
         incoming = {k: v for k, v in self.headers.items()}
         incoming["X-CQb-Model-Id"] = m["id"]
         incoming.pop("Content-Length", None)
-        status, resp_hdrs, stream_resp, err_body, used_model = routing.relay_gateway_chat_open(
-            m, converted, incoming, timeout=600.0
-        )
+        model_name = str(m.get("external_model_id") or m.get("display_name") or ref)
+        provider_name = str(m.get("provider_name") or m.get("provider_id") or "")
+        try:
+            status, resp_hdrs, stream_resp, err_body, used_model = routing.relay_gateway_chat_open(
+                m, converted, incoming, timeout=routing.GATEWAY_TIMEOUT_SECONDS
+            )
+        except Exception as exc:
+            monitor.record_event(
+                kind="gateway", severity="error", agent=agent,
+                model_id=str(m.get("id") or ""), model_name=model_name,
+                provider_id=str(m.get("provider_id") or ""), provider_name=provider_name,
+                status_code=502, latency_ms=_elapsed_ms(t0),
+                message="Falha ao chamar o provedor: %s" % type(exc).__name__,
+                detail=str(exc), prompt_summary=prompt_summary,
+            )
+            self._anthropic_error(502, "Falha ao chamar o provedor (%s)" % type(exc).__name__, "api_error")
+            return
         m = used_model or m
+        used_model_name = str(m.get("external_model_id") or m.get("display_name") or model_name)
+        used_provider_name = str(m.get("provider_name") or m.get("provider_id") or provider_name)
+        latency = _elapsed_ms(t0)
         ctype = ""
-        for k, v in resp_hdrs.items():
+        for k, v in (resp_hdrs or {}).items():
             if k.lower() == "content-type":
                 ctype = str(v).lower()
                 break
         if status >= 300 or stream_resp is None:
             raw_err = err_body if err_body is not None else (stream_resp.read() if stream_resp else b"")
+            if stream_resp is not None:
+                try:
+                    stream_resp.close()
+                except Exception:
+                    pass
+            monitor.record_event(
+                kind="error", severity="error", agent=agent,
+                model_id=str(m.get("id") or ""), model_name=used_model_name,
+                provider_id=str(m.get("provider_id") or ""), provider_name=used_provider_name,
+                status_code=int(status), latency_ms=latency,
+                message="Gateway retornou HTTP %s para %s" % (status, used_model_name),
+                detail=(raw_err or b"").decode("utf-8", "replace")[:400],
+                prompt_summary=prompt_summary,
+            )
             try:
                 parsed = json.loads(raw_err.decode("utf-8", "replace"))
                 err = parsed.get("error") or parsed
@@ -409,6 +602,14 @@ class Handler(BaseHTTPRequestHandler):
             self._anthropic_error(status, str(message or "Falha no provedor"), err_type or "api_error")
             return
         if "text/event-stream" in ctype:
+            monitor.record_event(
+                kind="request", severity="info", agent=agent,
+                model_id=str(m.get("id") or ""), model_name=used_model_name,
+                provider_id=str(m.get("provider_id") or ""), provider_name=used_provider_name,
+                status_code=200, latency_ms=latency,
+                message="%s usou %s via %s (streaming SSE)" % (agent, used_model_name, used_provider_name or "provedor"),
+                prompt_summary=prompt_summary,
+            )
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
             self.send_header("Cache-Control", "no-cache")
@@ -427,8 +628,43 @@ class Handler(BaseHTTPRequestHandler):
                 for event in anthropic_bridge.iter_anthropic_sse(_chunks(), m.get("external_model_id") or ref):
                     self.wfile.write(event)
                     self.wfile.flush()
-            except (BrokenPipeError, ConnectionResetError, OSError):
-                pass
+            except (socket.timeout, TimeoutError):
+                monitor.record_event(
+                    kind="gateway", severity="error", agent=agent,
+                    model_id=str(m.get("id") or ""), model_name=used_model_name,
+                    provider_id=str(m.get("provider_id") or ""), provider_name=used_provider_name,
+                    status_code=200, latency_ms=_elapsed_ms(t0),
+                    message="Tempo esgotado durante o streaming SSE do Claude (o agente pode ficar preso em Working).",
+                    prompt_summary=prompt_summary,
+                )
+                try:
+                    self.wfile.write(anthropic_bridge.sse_event("error", {"type": "error", "error": {"type": "api_error", "message": "Tempo esgotado no streaming do provedor"}}))
+                    self.wfile.write(anthropic_bridge.sse_event("message_stop", {"type": "message_stop"}))
+                    self.wfile.flush()
+                except Exception:
+                    pass
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                monitor.record_event(
+                    kind="gateway", severity="warn", agent=agent,
+                    model_name=used_model_name, provider_name=used_provider_name,
+                    status_code=200, latency_ms=_elapsed_ms(t0),
+                    message="Cliente desconectou durante o streaming SSE.",
+                    prompt_summary=prompt_summary,
+                )
+            except OSError as exc:
+                monitor.record_event(
+                    kind="gateway", severity="error", agent=agent,
+                    model_name=used_model_name, provider_name=used_provider_name,
+                    status_code=200, latency_ms=_elapsed_ms(t0),
+                    message="Erro de rede no streaming SSE: %s" % type(exc).__name__,
+                    detail=str(exc), prompt_summary=prompt_summary,
+                )
+                try:
+                    self.wfile.write(anthropic_bridge.sse_event("error", {"type": "error", "error": {"type": "api_error", "message": "Falha de rede no streaming"}}))
+                    self.wfile.write(anthropic_bridge.sse_event("message_stop", {"type": "message_stop"}))
+                    self.wfile.flush()
+                except Exception:
+                    pass
             finally:
                 try:
                     stream_resp.close()
@@ -444,14 +680,29 @@ class Handler(BaseHTTPRequestHandler):
                 pass
         try:
             converted_resp = anthropic_bridge.from_openai(json.loads(raw.decode("utf-8", "replace")))
+            monitor.record_event(
+                kind="request", severity="info", agent=agent,
+                model_id=str(m.get("id") or ""), model_name=used_model_name,
+                provider_id=str(m.get("provider_id") or ""), provider_name=used_provider_name,
+                status_code=int(status), latency_ms=_elapsed_ms(t0),
+                message="%s usou %s via %s (HTTP %s)" % (agent, used_model_name, used_provider_name or "provedor", status),
+                prompt_summary=prompt_summary,
+            )
             self._json(converted_resp)
         except Exception:
+            monitor.record_event(
+                kind="error", severity="error", agent=agent,
+                model_name=used_model_name, provider_name=used_provider_name,
+                status_code=502, latency_ms=_elapsed_ms(t0),
+                message="Resposta invalida do provedor para %s" % used_model_name,
+                prompt_summary=prompt_summary,
+            )
             self._anthropic_error(502, "Resposta invalida do provedor", "api_error")
 
     # ------------------------------------------------------------------ GET
     def do_GET(self) -> None:  # noqa: N802
+        parsed = urllib.parse.urlparse(self.path)
         try:
-            parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
             if path.startswith("/relay/"):
                 self._handle_relay("GET")
@@ -696,6 +947,28 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/settings":
                 self._json(db.get_all_settings())
                 return
+            if path == "/api/monitor":
+                self._json(monitor.dashboard(
+                    severity=(qs.get("severity") or [""])[0],
+                    agent=(qs.get("agent") or [""])[0],
+                    kind=(qs.get("kind") or [""])[0],
+                    q=(qs.get("q") or [""])[0],
+                    limit=(qs.get("limit") or [monitor.DEFAULT_LIMIT])[0],
+                ))
+                return
+            if path == "/api/monitor/export":
+                raw, filename, content_type = monitor.export_log(
+                    fmt=(qs.get("format") or ["json"])[0],
+                    severity=(qs.get("severity") or [""])[0],
+                    agent=(qs.get("agent") or [""])[0],
+                    kind=(qs.get("kind") or [""])[0],
+                    q=(qs.get("q") or [""])[0],
+                    limit=(qs.get("limit") or [monitor.MAX_EVENTS_RETURNED])[0],
+                )
+                self._send(200, raw, content_type, headers={
+                    "Content-Disposition": 'attachment; filename="%s"' % filename,
+                })
+                return
             if path == "/api/about":
                 self._json({
                     "product": paths.PRODUCT_NAME, "version": paths.version(), "publisher": paths.PUBLISHER,
@@ -731,8 +1004,23 @@ class Handler(BaseHTTPRequestHandler):
                 return
             raise ApiError(404, "Rota nao encontrada")
         except ApiError as exc:
+            if exc.status >= 500:
+                monitor.record_event(
+                    kind="error", severity="error", agent="UI (navegador)", status_code=exc.status,
+                    message="Erro %s em GET %s: %s" % (exc.status, parsed.path, exc.message),
+                )
+            elif exc.status == 404 and parsed.path.startswith("/api/"):
+                monitor.record_event(
+                    kind="loading", severity="warn", agent="UI (navegador)", status_code=404,
+                    message="Rota nao encontrada: GET %s" % parsed.path,
+                )
             self._json({"error": exc.message}, exc.status)
         except Exception as exc:  # nunca vaza stack para o cliente
+            monitor.record_event(
+                kind="script", severity="error", agent="Servidor local", status_code=500,
+                message="Erro interno em GET %s: %s" % (parsed.path, type(exc).__name__),
+                detail=traceback.format_exc()[-1500:],
+            )
             self._json({"error": "Erro interno (%s)" % type(exc).__name__}, 500)
 
     # ------------------------------------------------------------------ POST/PATCH/PUT/DELETE
@@ -780,7 +1068,8 @@ class Handler(BaseHTTPRequestHandler):
         if origin:
             host_port = str(self.headers.get("Host") or "").split(":")[-1] or "50998"
             loopback = ("http://127.0.0.1:%s" % host_port, "http://localhost:%s" % host_port)
-            if origin not in loopback and not origin.startswith(("http://127.0.0.1:", "http://localhost:")):
+            allowed = origin in loopback or origin in self.ALLOWED_ORIGINS or origin.startswith(("http://127.0.0.1:", "http://localhost:"))
+            if not allowed:
                 raise ApiError(403, "Origem nao autorizada para alteracao local")
         ct = str(self.headers.get("Content-Type") or "").lower()
         if ct and not ct.startswith("application/json"):
@@ -789,8 +1078,8 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(400, "Confirmacao explicita obrigatoria (confirm=true)")
 
     def _handle_write(self, method: str) -> None:
+        parsed = urllib.parse.urlparse(self.path)
         try:
-            parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
             if path.startswith("/relay/"):
                 self._handle_relay(method)
@@ -860,6 +1149,60 @@ class Handler(BaseHTTPRequestHandler):
                 err = res.get("error") or ""
                 hdrs = self._report_cookie_header("", 0) if err == "unauthenticated" else None
                 self._json(_report_public_result(res), _report_error_status(err), headers=hdrs)
+                return
+            if path == "/api/monitor/event" and method == "POST":
+                data = self._read_json()
+                origin = str(self.headers.get("Origin") or "").strip().lower()
+                if origin and origin not in self.ALLOWED_ORIGINS and not origin.startswith(("http://127.0.0.1:", "http://localhost:")):
+                    raise ApiError(403, "Origem nao autorizada")
+                eid = monitor.record_event(
+                    kind=str(data.get("kind") or "script"),
+                    severity=str(data.get("severity") or "error"),
+                    agent=str(data.get("agent") or "UI (navegador)"),
+                    model_name=str(data.get("model_name") or ""),
+                    provider_name=str(data.get("provider_name") or ""),
+                    status_code=data.get("status_code"),
+                    latency_ms=data.get("latency_ms"),
+                    message=str(data.get("message") or ""),
+                    detail=str(data.get("detail") or "")[:2000],
+                    prompt_summary=str(data.get("prompt_summary") or ""),
+                )
+                self._json({"ok": True, "id": eid})
+                return
+            if path == "/api/monitor/clear" and method == "POST":
+                data = self._read_json()
+                self._require_local_admin(data, require_confirm=False)
+                deleted = monitor.clear_logs()
+                self._json({"ok": True, "deleted": deleted})
+                return
+            if path == "/api/monitor/report" and method == "POST":
+                data = self._read_json()
+                token = self._session_token()
+                csrf = (self.headers.get("X-CSRF-Token") or data.get("csrf_token") or "").strip()
+                desc = data.get("description")
+                if not isinstance(desc, str) or not desc.strip():
+                    desc = monitor.report_text_for_email()
+                res = user_reports.submit_report(token, csrf, "Monitoramento", desc, ip=self._client_ip())
+                if res.get("ok"):
+                    self._json({"ok": True, "message": res.get("message") or user_reports.SUCCESS_REPORT_MSG})
+                    return
+                err = res.get("error") or ""
+                hdrs = self._report_cookie_header("", 0) if err == "unauthenticated" else None
+                self._json(_report_public_result(res), _report_error_status(err), headers=hdrs)
+                return
+            if path in ("/api/server/restart", "/api/server/update") and method == "POST":
+                data = self._read_json()
+                self._require_local_admin(data, require_confirm=False)
+                if path.endswith("/restart"):
+                    ev = getattr(self.server, "restart_requested", None)
+                    if ev is not None:
+                        ev.set()
+                    self._json({"ok": True, "restarting": True})
+                else:
+                    ev = getattr(self.server, "update_requested", None)
+                    if ev is not None:
+                        ev.set()
+                    self._json({"ok": True, "started": True})
                 return
             data = self._read_json() if method in ("POST", "PATCH", "PUT") else {}
             seg = [urllib.parse.unquote(p) for p in path.split("/") if p]
@@ -1275,12 +1618,27 @@ class Handler(BaseHTTPRequestHandler):
                 return
             raise ApiError(404, "Rota nao encontrada")
         except ApiError as exc:
+            if exc.status >= 500:
+                monitor.record_event(
+                    kind="error", severity="error", agent="UI (navegador)", status_code=exc.status,
+                    message="Erro %s em %s %s: %s" % (exc.status, method, parsed.path, exc.message),
+                )
+            elif exc.status == 404 and parsed.path.startswith("/api/"):
+                monitor.record_event(
+                    kind="loading", severity="warn", agent="UI (navegador)", status_code=404,
+                    message="Rota nao encontrada: %s %s" % (method, parsed.path),
+                )
             self._json({"error": exc.message}, exc.status)
         except KeyError as exc:
             self._json({"error": str(exc).strip("'") or "Nao encontrado"}, 404)
         except ValueError as exc:
             self._json({"error": str(exc)}, 400)
         except Exception as exc:
+            monitor.record_event(
+                kind="script", severity="error", agent="Servidor local", status_code=500,
+                message="Erro interno em %s %s: %s" % (method, parsed.path, type(exc).__name__),
+                detail=traceback.format_exc()[-1500:],
+            )
             self._json({"error": "Erro interno (%s)" % type(exc).__name__}, 500)
 
 
@@ -1308,6 +1666,8 @@ def make_server(host: str = "127.0.0.1", port: int | None = None) -> ThreadingHT
     port = int(port or proxy_manager.get_web_port())
     httpd = ThreadingHTTPServer((host, port), Handler)
     httpd.daemon_threads = True
+    httpd.restart_requested = threading.Event()
+    httpd.update_requested = threading.Event()
     proxy_manager.prewarm_service_status()
     return httpd
 
@@ -1351,8 +1711,109 @@ def _unavailable_retest_loop(stop_event: threading.Event, poll_seconds: float = 
             break
 
 
+def _update_interval_minutes() -> int:
+    raw = os.environ.get("ANTIGRAVITY_UPDATE_INTERVAL_MINUTES", "")
+    mins = 720
+    if raw:
+        try:
+            mins = int(str(raw).strip())
+        except ValueError:
+            mins = 720
+    if mins < 5:
+        mins = 5
+    if mins > 10080:
+        mins = 10080
+    return mins
+
+
+def _server_can_self_update() -> bool:
+    """So atualiza automaticamente quando rodando da pasta instalada (nunca sobrescreve o repositorio de desenvolvimento)."""
+    if os.environ.get("ANTIGRAVITY_DISABLE_SELF_UPDATE", "").strip().lower() in ("1", "true", "yes"):
+        return False
+    try:
+        return paths.app_root().resolve() == paths.default_install_dir().resolve()
+    except Exception:
+        return False
+
+
+def _spawn_server_restart(port: int | None) -> None:
+    """Relanca o servidor da UI em segundo plano para carregar o codigo atualizado."""
+    try:
+        import subprocess
+        exe = sys.executable
+        try:
+            pw = Path(exe).with_name("pythonw.exe")
+            if pw.exists():
+                exe = str(pw)
+        except OSError:
+            pass
+        env = os.environ.copy()
+        src = str(paths.app_root() / "src")
+        env["PYTHONPATH"] = src + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+        creation = 0
+        if os.name == "nt":
+            creation = 0x08000000 | 0x00000200  # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
+        log = paths.logs_dir() / "ui-server.log"
+        with open(log, "a", encoding="utf-8") as fh:
+            subprocess.Popen(
+                [exe, "-m", "antigravity_plugin", "serve", "--port", str(port or proxy_manager.get_web_port())],
+                cwd=str(paths.app_root()), env=env, stdout=fh, stderr=fh,
+                creationflags=creation, close_fds=True,
+            )
+    except Exception:
+        pass
+
+
+def _server_auto_update_loop(stop_event: threading.Event, httpd: Any, port: int | None) -> None:
+    """Atualiza o servidor local automaticamente (na inicializacao e periodicamente) e
+    reinicia o processo para carregar o codigo novo sem intervencao manual do usuario."""
+    if not _server_can_self_update():
+        return
+    restart_ev = getattr(httpd, "restart_requested", None)
+    update_ev = getattr(httpd, "update_requested", None)
+    interval = _update_interval_minutes() * 60.0
+    next_check = time.time() + 5.0
+    while not stop_event.is_set():
+        try:
+            if restart_ev is not None and restart_ev.is_set():
+                try:
+                    httpd.shutdown()
+                except Exception:
+                    pass
+                return
+            do_update = False
+            if update_ev is not None and update_ev.is_set():
+                update_ev.clear()
+                do_update = True
+            elif time.time() >= next_check:
+                next_check = time.time() + interval
+                do_update = True
+            if do_update:
+                try:
+                    from . import updater
+                    res = updater.apply_update()
+                    if res and res.get("ok") and res.get("updated"):
+                        if restart_ev is not None:
+                            restart_ev.set()
+                        try:
+                            httpd.shutdown()
+                        except Exception:
+                            pass
+                        return
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        if stop_event.wait(2.0):
+            break
+
+
 def serve_forever(port: int | None = None) -> None:
     httpd = make_server("127.0.0.1", port)
+    try:
+        bound_port = int(getattr(httpd, "server_address", (None, port))[1] or port or proxy_manager.get_web_port())
+    except Exception:
+        bound_port = port
     stop_event = threading.Event()
     worker = threading.Thread(
         target=_unavailable_retest_loop,
@@ -1376,11 +1837,29 @@ def serve_forever(port: int | None = None) -> None:
         daemon=True,
     )
     sync_worker.start()
+    update_worker = threading.Thread(
+        target=_server_auto_update_loop,
+        args=(stop_event, httpd, bound_port),
+        name="server-auto-update-worker",
+        daemon=True,
+    )
+    update_worker.start()
+    restart = False
     try:
-        httpd.serve_forever()
+        httpd.serve_forever(poll_interval=0.5)
     finally:
         stop_event.set()
-        httpd.server_close()
+        try:
+            httpd.server_close()
+        except Exception:
+            pass
+        try:
+            ev = getattr(httpd, "restart_requested", None)
+            restart = bool(ev and ev.is_set())
+        except Exception:
+            restart = False
+    if restart:
+        _spawn_server_restart(bound_port)
 
 
 def is_serving(port: int | None = None) -> bool:
