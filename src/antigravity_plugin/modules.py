@@ -1,7 +1,7 @@
-"""Orquestrador local de modulos de IA (DESLIGADO | MANUAL | AUTOMATICO).
+"""Orquestrador local de modulos de IA (DESATIVADO | ATIVADO).
 
 Implementa a Fase 1 do plano de expansao:
-- Registro persistente em <data_dir>/modules.json (padrao inicial: 'off').
+- Registro persistente em <data_dir>/modules.json (padrao inicial da instalacao: todos 'on').
 - Catalogo dos 21 modulos organizados em 7 categorias com licenca e avisos de seguranca.
 - Healthcheck nao-bloqueante para verificar dependencias/CLIs instalados no computador.
 - Regra de orquestrador unico de equipe (apenas 1 ativo entre oh-my-claudecode, ruflo, wshobson-agents).
@@ -22,8 +22,21 @@ from typing import Any
 
 from . import db, paths
 
-VALID_MODES = ("off", "manual", "auto")
+VALID_MODES = ("off", "on")
+DEFAULT_MODE = "on"
+_ON_ALIASES = {"on", "manual", "auto", "ativado", "1", "true", "yes", "sim"}
+_OFF_ALIASES = {"off", "desativado", "0", "false", "no", "nao"}
 TEAM_ORCHESTRATOR_GROUP = "team_orchestrator"
+
+
+def _normalize_mode(raw: Any) -> str:
+    """Aceita estados antigos (manual/auto) como ATIVADO e mantem apenas on|off."""
+    s = str(raw if raw is not None else DEFAULT_MODE).strip().lower()
+    if s in _OFF_ALIASES:
+        return "off"
+    if s in _ON_ALIASES or not s:
+        return "on"
+    raise ValueError("Modo invalido: use on (ativado) ou off (desativado)")
 
 _STATE_LOCK = threading.RLock()
 _RUNNING_LOCK = threading.RLock()
@@ -100,7 +113,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "trigger_keywords": ["429", "quota", "rate_limit", "failover", "cota"],
         "requires_confirmation": False,
         "repo_url": "https://github.com/tashfeenahmed/freellmapi",
-        "install_hint": "Integrado nativamente ao gateway local do Antigravity CanalQb — basta ligar em Manual ou Automático.",
+        "install_hint": "Integrado nativamente ao gateway local do Antigravity CanalQb — basta manter o módulo ativado.",
         "check_commands": [],
         "default_options": {"handoff_note": True, "max_fallbacks": 3, "only_free": True},
     },
@@ -532,9 +545,7 @@ def _save_config(cfg: dict[str, dict[str, Any]]) -> None:
 def _merged_entry(module_id: str, saved: dict[str, dict[str, Any]]) -> dict[str, Any]:
     spec = _CATALOG_BY_ID[module_id]
     cur = saved.get(module_id) if isinstance(saved.get(module_id), dict) else {}
-    mode = str(cur.get("mode") or "off").strip().lower()
-    if mode not in VALID_MODES:
-        mode = "off"
+    mode = _normalize_mode(cur.get("mode") or DEFAULT_MODE)
     opts = dict(spec.get("default_options") or {})
     if isinstance(cur.get("options"), dict):
         opts.update(cur["options"])
@@ -560,16 +571,14 @@ def set_module_mode(
     trigger: str | None = None,
     options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Atualiza o modo (off|manual|auto) e opcoes de um modulo com persistencia em modules.json.
+    """Atualiza o estado (on=ativado | off=desativado) e opcoes de um modulo em modules.json.
 
     Aplica a regra de orquestrador unico de equipe: ativar um modulo em exclusive_group
     desliga automaticamente os demais do mesmo grupo.
     """
     if module_id not in _CATALOG_BY_ID:
         raise KeyError("Modulo desconhecido: %s" % module_id)
-    clean_mode = str(mode or "").strip().lower()
-    if clean_mode not in VALID_MODES:
-        raise ValueError("Modo invalido: use off, manual ou auto")
+    clean_mode = _normalize_mode(mode if mode is not None else DEFAULT_MODE)
     spec = _CATALOG_BY_ID[module_id]
     auto_disabled: list[str] = []
     with _STATE_LOCK:
@@ -618,7 +627,7 @@ def set_module_mode(
                     append_module_log(
                         oid,
                         "INFO",
-                        "Desligado automaticamente: apenas um orquestrador de equipe pode ficar ativo (%s foi ativado)." % module_id,
+                        "Desativado automaticamente: apenas um orquestrador de equipe pode ficar ativo (%s foi ativado)." % module_id,
                     )
 
         _save_config(saved)
@@ -702,7 +711,7 @@ def is_module_running(module_id: str) -> bool:
 
 
 def should_trigger(module_id: str, context_text: str = "", domain: str = "") -> dict[str, Any]:
-    """Avalia as regras do orquestrador: off nunca roda; manual so sob clique; auto exige gatilho."""
+    """Avalia as regras do orquestrador: desativado nunca roda; ativado respeita gatilho e confirmacoes."""
     if module_id not in _CATALOG_BY_ID:
         return {"allowed": False, "reason": "unknown_module"}
     spec = _CATALOG_BY_ID[module_id]
@@ -710,8 +719,6 @@ def should_trigger(module_id: str, context_text: str = "", domain: str = "") -> 
     mode = cfg["mode"]
     if mode == "off":
         return {"allowed": False, "reason": "module_off", "mode": mode}
-    if mode == "manual":
-        return {"allowed": False, "reason": "manual_only", "mode": mode}
     health = check_module_health(module_id)
     if not health.get("ready"):
         append_module_log(module_id, "WARN", "Gatilho ignorado: modulo nao instalado (%s)." % health.get("summary"))
@@ -740,7 +747,7 @@ def run_module_action(module_id: str, action: str = "check", confirmed: bool = F
         return {"ok": False, "error": "invalid_action", "message": "Acao nao suportada: %s" % clean_action}
 
     if clean_action != "install" and cfg["mode"] == "off":
-        return {"ok": False, "error": "module_off", "message": "Modulo desligado. Mude para Manual ou Automático antes de executar."}
+        return {"ok": False, "error": "module_off", "message": "Módulo desativado. Ative o módulo antes de executar."}
 
     # Acoes que instalam ou apagam sempre exigem confirmacao explicita
     needs_confirm = clean_action in ("install", "purge")
@@ -768,6 +775,10 @@ def run_module_action(module_id: str, action: str = "check", confirmed: bool = F
 
     exe = shutil.which(argv[0])
     if not exe:
+        if module_id == "reverse-api-engineer" and clean_action == "purge":
+            from . import agent_tools
+            res = agent_tools.reverse_api_purge()
+            return {"ok": True, "action": "purge", "removed": res["removed"], "message": "Purge local concluído (%d arquivo(s) removido(s))." % res["removed"]}
         msg = "Executável '%s' não encontrado no PATH. Instale o pré-requisito e tente novamente." % argv[0]
         append_module_log(module_id, "WARN", msg)
         return {"ok": False, "error": "binary_not_found", "message": msg}
@@ -884,7 +895,7 @@ def get_module(module_id: str) -> dict[str, Any]:
         "license": spec.get("license") or "",
         "license_warning": spec.get("license_warning") or "",
         "description": spec.get("description") or "",
-        "suggested_mode": spec.get("suggested_mode") or "manual",
+        "suggested_mode": _normalize_mode(spec.get("suggested_mode") or DEFAULT_MODE),
         "requires_confirmation": bool(spec.get("requires_confirmation", True)),
         "supports_purge": bool(spec.get("supports_purge", False)),
         "can_install": "install" in run_cmds,
@@ -903,7 +914,7 @@ def get_module(module_id: str) -> dict[str, Any]:
 
 def list_modules() -> dict[str, Any]:
     items = [get_module(spec["id"]) for spec in MODULE_CATALOG]
-    counts = {"total": len(items), "off": 0, "manual": 0, "auto": 0, "installed": 0, "running": 0}
+    counts = {"total": len(items), "on": 0, "off": 0, "installed": 0, "running": 0}
     categories: list[str] = []
     for it in items:
         counts[it["mode"]] = counts.get(it["mode"], 0) + 1

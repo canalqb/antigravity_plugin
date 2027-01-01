@@ -909,15 +909,41 @@ def _select_cross_provider_candidates(
     return picked
 
 
+def _inject_auto_memory_into_body(raw_body: bytes | None) -> bytes | None:
+    """Se claude-mem estiver em modo 'auto', injeta memorias locais relevantes no payload do gateway."""
+    try:
+        from . import agent_tools
+        body = json.loads((raw_body or b"{}").decode("utf-8"))
+        if not isinstance(body, dict) or not isinstance(body.get("messages"), list):
+            return raw_body
+        msgs = list(body["messages"])
+        if any(isinstance(m, dict) and "[Memória local de sessões anteriores" in str(m.get("content") or "") for m in msgs):
+            return raw_body
+        user_text = " ".join(
+            str(m.get("content") or "") for m in msgs[-3:] if isinstance(m, dict) and m.get("role") == "user"
+        ).strip()
+        if not user_text:
+            return raw_body
+        mem_block = agent_tools.auto_memory_context_for_prompt(user_text)
+        if not mem_block:
+            return raw_body
+        msgs.insert(0, {"role": "system", "content": mem_block})
+        body["messages"] = msgs
+        return json.dumps(body, ensure_ascii=False).encode("utf-8")
+    except Exception:
+        return raw_body
+
+
 def relay_gateway_chat_open(
     primary_model: dict[str, Any],
     raw_body: bytes | None,
     incoming_headers: dict[str, str],
     timeout: float = 600.0,
 ) -> tuple[int, dict[str, str], Any, bytes | None, dict[str, Any]]:
-    """Executa relay de chat do gateway com failover cross-provider opcional (modulo freellmapi-router)."""
-    from . import modules
+    """Executa relay de chat do gateway com memoria automatica (claude-mem) e failover cross-provider (freellmapi-router)."""
+    from . import agent_tools, modules
 
+    raw_body = _inject_auto_memory_into_body(raw_body)
     headers = dict(incoming_headers or {})
     headers["X-CQb-Model-Id"] = str(primary_model.get("id") or "")
     status, resp_hdrs, stream_resp, err_body = relay_upstream_open(
@@ -941,7 +967,7 @@ def relay_gateway_chat_open(
         if hk.lower() == "x-cqb-cross-failover":
             manual_hdr = str(hv or "").strip().lower()
             break
-    allow_cross = (mode == "auto") or (mode == "manual" and manual_hdr in ("1", "true", "yes"))
+    allow_cross = (mode == "on")
     if not allow_cross:
         return status, resp_hdrs, stream_resp, err_body, primary_model
 
@@ -972,6 +998,17 @@ def relay_gateway_chat_open(
             from_provider_label=from_prov_label,
             include_handoff_note=handoff,
         )
+        # Nunca repassa memoria local a outro fornecedor no failover cross-provider
+        try:
+            fb_obj = json.loads(fb_body.decode("utf-8"))
+            if isinstance(fb_obj, dict) and isinstance(fb_obj.get("messages"), list):
+                fb_obj["messages"] = [
+                    m for m in fb_obj["messages"]
+                    if "[Dados locais de sessões anteriores" not in str(m.get("content") or "")
+                ]
+                fb_body = json.dumps(fb_obj, ensure_ascii=False).encode("utf-8")
+        except Exception:
+            pass
         fb_headers = dict(headers)
         fb_headers["X-CQb-Model-Id"] = str(cand.get("id") or "")
         fb_status, fb_hdrs, fb_stream, fb_err = relay_upstream_open(
@@ -983,6 +1020,7 @@ def relay_gateway_chat_open(
             timeout=timeout,
         )
         if 200 <= int(fb_status) < 300 and fb_stream is not None:
+            agent_tools.record_hud_metric("cross_failovers", 1)
             out_hdrs = dict(fb_hdrs or {})
             out_hdrs["X-CQb-Failover-From"] = from_model_label
             out_hdrs["X-CQb-Failover-Model"] = cand_ext

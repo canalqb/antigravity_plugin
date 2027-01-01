@@ -190,6 +190,11 @@ def chat_incompatibility_reason(model: dict) -> str:
     if any(h in ext for h in NON_CHAT_MODEL_HINTS):
         return ("Este modelo e um detector de video da NVIDIA (API gRPC/NVCF, entrada MP4), "
                 "nao um modelo de chat; nao funciona via chat/completions neste proxy.")
+    if any(h in ext for h in (
+        "gliner", "pii", "embedding", "embed-", "rerank", "classifier", "moderation",
+    )):
+        return ("Este modelo e de classificacao, embeddings ou extracao de entidades, "
+                "nao um modelo de chat; nao funciona via chat/completions neste gateway.")
     pricing = model.get("pricing_metadata") or {}
     if isinstance(pricing, str):
         pricing = db.json_load(pricing, {})
@@ -833,41 +838,55 @@ def _chat_probe(provider: dict, secret: str | None) -> tuple[int, str] | None:
     """
     conn = db.connect()
     try:
-        row = conn.execute(
-            """SELECT external_model_id FROM models
+        rows = conn.execute(
+            """SELECT * FROM models
                WHERE provider_id=? AND enabled=1 AND COALESCE(availability_status,'available')!='unavailable'
                ORDER BY CASE WHEN test_status='ok' THEN 0 ELSE 1 END, show_in_antigravity DESC, last_verified_at DESC
-               LIMIT 1""",
+               LIMIT 25""",
             (provider["id"],),
-        ).fetchone()
+        ).fetchall()
     finally:
         conn.close()
-    if not row or not row[0]:
+    # Modelos nao compativeis com chat (ex.: classificador PII, embedding) ou
+    # descontinuados podem travar/retornar 404 e gerar falso 'timeout' ou
+    # 'invalido' para uma credencial que funciona em outros modelos.
+    candidates: list[str] = []
+    for r in rows:
+        m = db.row_to_dict(r)
+        if chat_incompatibility_reason(m):
+            continue
+        model_id = str(m.get("external_model_id") or "").strip()
+        if model_id and model_id not in candidates:
+            candidates.append(model_id)
+        if len(candidates) >= 6:
+            break
+    if not candidates:
         return None
-    model_id = str(row[0]).strip()
     base = (provider.get("base_url") or "").strip().rstrip("/")
     if not base.startswith(("http://", "https://")):
         return None
-    api_format = (provider.get("api_format") or "openai").lower()
-    if api_format == "anthropic":
-        url = base + "/messages"
-        body = {
-            "model": model_id,
-            "max_tokens": 1,
-            "messages": [{"role": "user", "content": "ok"}],
-        }
-    else:
-        url = base + "/chat/completions"
-        body = {
-            "model": model_id,
-            "max_tokens": 1,
-            "messages": [{"role": "user", "content": "ok"}],
-        }
+    suffix = "/messages" if (provider.get("api_format") or "openai").lower() == "anthropic" else "/chat/completions"
+    url = base + suffix
     headers = _provider_headers(provider, secret, extra={"Content-Type": "application/json"})
-    status, payload, _ = http_request("POST", url, headers=headers, body=json.dumps(body).encode("utf-8"), timeout=25)
-    if 200 <= int(status) < 300:
-        return 200, ""
-    return int(status), json.dumps(payload)[:1000] if payload else ""
+    last_problem = (504, "Nenhum modelo de chat respondeu na sondagem.")
+    for model_id in candidates:
+        body = {"model": model_id, "max_tokens": 1, "messages": [{"role": "user", "content": "ok"}]}
+        try:
+            status, payload, _ = http_request("POST", url, headers=headers, body=json.dumps(body).encode("utf-8"), timeout=12)
+            if 200 <= int(status) < 300:
+                return 200, ""
+            text = json.dumps(payload)[:1000] if payload else ""
+            # Erros de autenticacao ou cota valem para a credencial inteira.
+            if int(status) in (401, 402, 403, 429):
+                return int(status), text
+            last_problem = (int(status), text)
+        except HttpError as exc:
+            if exc.status in (401, 402, 403, 429):
+                return exc.status, exc.body[:1000]
+            last_problem = (exc.status, exc.body[:1000])
+        except (TimeoutError, ConnectionError, OSError) as exc:
+            last_problem = (504 if isinstance(exc, TimeoutError) else 502, str(exc))
+    return last_problem
 
 
 def validate_credential(credential_id: str, notify_problem: bool = True, chat_probe: bool = True) -> dict:

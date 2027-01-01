@@ -3,6 +3,30 @@
 Todas as mudanças relevantes do projeto são registradas aqui.
 Formato baseado em Keep a Changelog; versão em `VERSION` (fonte única).
 
+## [Não lançado] - 02/01/2027
+
+### Alterado
+- **Módulos de IA com apenas dois estados — Ativado e Desativado**: os estados antigos Manual e Automático foram unificados em **Ativado** (`on`), e todos os 21 módulos vêm **ativados por padrão na instalação** (configuração legada é migrada automaticamente; permanece a regra de apenas um orquestrador de equipe ativo por vez e a confirmação explícita para instalar, apagar ou Sincronizar). `modules.py`, `agent_tools.py`, `routing.py`, `mcp_bridge.py`, `ui.html`, `site/index.html` e testes atualizados.
+
+### Corrigido
+- **Teste de token e distribuição de modelos**: `providers.validate_credential()` passou a sondar chat real em até 6 modelos compativeis (ignorando classificadores, embeddings e modelos travados/indisponíveis), classificando corretamente HTTP 403 «Insufficient balance» como cota esgotada em vez de «válido»; `pick_credential()` não devolve mais credenciais esgotadas por padrão, impedindo a distribuição de modelos sem token utilizável; `tests/test_token_distribution.py`.
+- **Endurecimento de segurança da automação de agentes**: validação estrita de método/caminho/nome no gerador de cliente de API (bloqueio de injeção de código), raízes de diretório autorizadas para busca de símbolos e grafo (bloqueio de leitura arbitrária), proteção de origem local e `confirm=true` nas rotas administrativas de módulos, memória local marcada como dado não confiável e removida no failover entre fornecedores, exigência de módulo ativo para limpar memória e ler sandbox, redação de segredos e expiração em 24 h na sandbox, e tratamento de argumentos malformados no servidor MCP sem encerrar o processo; `tests/test_agent_security.py`.
+
+## [Não lançado] - 01/01/2027
+
+### Adicionado
+- **Fase 1 do plano de módulos de IA** (`src/antigravity_plugin/modules.py`, `tests/test_modules_and_failover.py`): catálogo dos 21 módulos organizados em 7 categorias, com registro persistente em `<dados>/modules.json` (padrão DESLIGADO), estados **DESLIGADO | MANUAL | AUTOMÁTICO**, healthcheck não bloqueante, regra de um único orquestrador de equipe ativo, confirmação obrigatória para instalar ou apagar, botão Parar e logs isolados por módulo; failover cross-provider nativo no gateway `/v1` e `/v1/messages` (módulo `freellmapi-router`) com nota opcional de transferência de contexto, apenas em `127.0.0.1`; aba de módulos na interface com filtros, troca de estado, execução, parada e leitura de logs.
+- **Automação real de agentes** (`src/antigravity_plugin/agent_tools.py`, `tests/test_agent_automation.py`): memória automática de sessões locais injetada no payload do gateway quando `claude-mem` está em modo automático, métricas do painel de status, sincronização do catálogo de conectores para agentes, limpeza local de gravações (`purge`), preset recomendado de automação e rotas `/api/modules/hud`, `/api/modules/preset`, `/api/modules/sync-agents` e `/api/modules/memory/clear`.
+- **Aba Ajuda/Ollama, estrelas globais, catálogo de agentes e ícone circular flutuante de notificações de problemas** na interface, com ajustes no layout dos cards de conectores e no trabalhador de presença.
+- **Instalação e desinstalação completas**: `install/INSTALADOR.ps1` com visual moderno, spinner e validações; remoção do repositório da systray e item de desinstalação completa.
+
+### Corrigido
+- **Conexão automática ao abrir o site oficial**: sondagem da API local, persistência da porta base e verificação da permissão de rede local antes de acionar `retryConnect(true)`.
+- **Lista de modelos enviada ao Antigravity**: exibe apenas modelos saudáveis e com token ativo na seção correspondente.
+
+### Validado
+- Suíte completa com 275 testes OK (3 pulados), incluindo os novos testes de módulos, failover e automação de agentes.
+
 ## [Não lançado] - 30/12/2026
 
 ### Corrigido

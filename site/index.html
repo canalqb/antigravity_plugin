@@ -96,15 +96,13 @@ section.tab.active{display:block}
 .help-code{background:#18201b;color:#f4f7f5;padding:10px 12px;border-radius:8px;font-family:Consolas,"Roboto Mono",monospace;font-size:12px;overflow:auto;border-left:4px solid var(--verde);margin:6px 0;white-space:pre-wrap;word-break:break-word}
 .mod-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;margin-top:10px}
 .mod-card{display:flex;flex-direction:column;gap:8px;border-left:4px solid #cfd6d2}
-.mod-card.mode-manual{border-left-color:var(--info)}
-.mod-card.mode-auto{border-left-color:var(--verde)}
+.mod-card.mode-on{border-left-color:var(--verde)}
 .mod-card.native{background:#f9fdfa}
 .mod-seg{display:inline-flex;border:1px solid var(--borda);border-radius:8px;overflow:hidden;background:#f4f7f5}
 .mod-seg button{border:none;background:transparent;padding:5px 10px;font-size:12px;font-weight:600;color:var(--texto2);cursor:pointer;transition:background .12s,color .12s}
 .mod-seg button:hover{background:#e9efeb}
 .mod-seg button.active.m-off{background:#5c6660;color:#fff}
-.mod-seg button.active.m-manual{background:var(--info);color:#fff}
-.mod-seg button.active.m-auto{background:var(--verde);color:#fff}
+.mod-seg button.active.m-on{background:var(--verde);color:#fff}
 .mod-warn{font-size:11.5px;color:#6b5200;background:#fff8e1;border:1px solid #f0d58c;border-radius:7px;padding:6px 8px;line-height:1.4}
 .mod-log-box{background:#141b17;color:#e8f3ec;border-radius:8px;padding:10px 12px;font-family:Consolas,"Roboto Mono",monospace;font-size:11.5px;max-height:360px;overflow:auto;white-space:pre-wrap;word-break:break-word;line-height:1.45}
 .grid .card .num{line-height:1.15}
@@ -2861,14 +2859,19 @@ async function saveRetestInterval(){
   try{await api("POST","/api/settings",{key:"unavailable_retest_interval_min", value:document.getElementById("st-retest").value}); toast("Intervalo de re-teste automático salvo","ok");}catch(e){}
 }
 
-// ---------------- MODULOS IA (ORQUESTRADOR DESLIGADO | MANUAL | AUTOMATICO)
+// ---------------- MODULOS IA (ATIVADO | DESATIVADO)
 const modulesState = { data:null, q:"", category:"", modeFilter:"", error:"" };
 async function loadModules(){
   try{
     modulesState.data = await api("GET","/api/modules");
     modulesState.error = "";
   }catch(e){
-    modulesState.error = (e && e.message) || "Falha ao carregar os módulos de IA.";
+    if(e && e.status===404){
+      modulesState.error = "O servidor local em execução neste PC ainda está em uma versão anterior (sem a rota /api/modules). Clique com o botão direito no ícone da systray → Atualizar sistema agora → Reiniciar para atualizar (ou execute install\\INSTALADOR.ps1 -Repair).";
+    } else {
+      modulesState.error = (e && e.message) || "Falha ao carregar os módulos de IA.";
+    }
+    modulesState.data = null;
   }
   renderModules();
 }
@@ -2877,7 +2880,7 @@ function renderModules(){
   if(!el) return;
   const d=modulesState.data;
   if(!d){
-    el.innerHTML=`<h2 class="sec">Módulos IA (Automático / Manual)</h2><div class="card"><div class="small">${esc(modulesState.error||"Carregando módulos...")}</div></div>`;
+    el.innerHTML=`<h2 class="sec">Módulos IA (Ativado / Desativado)</h2><div class="card"><div class="small">${esc(modulesState.error||"Carregando módulos...")}</div></div>`;
     return;
   }
   const c=d.counts||{};
@@ -2897,7 +2900,7 @@ function renderModules(){
     return '<span class="tag">não instalado</span>';
   };
   const cards=filtered.map(m=>{
-    const mode=m.mode||"off";
+    const mode=m.mode==="off"?"off":"on";
     const opts=m.options||{};
     const isNativeRouter=m.id==="freellmapi-router";
     const isReverseApi=m.id==="reverse-api-engineer";
@@ -2924,10 +2927,9 @@ function renderModules(){
             ${m.running?'<span class="tag v">em execução</span>':''}
           </div>
         </div>
-        <div class="mod-seg" role="group" aria-label="Modo de ${esc(m.name)}">
-          ${segBtn("off","Desligado")}
-          ${segBtn("manual","Manual")}
-          ${segBtn("auto","Automático")}
+        <div class="mod-seg" role="group" aria-label="Estado de ${esc(m.name)}">
+          ${segBtn("on","Ativado")}
+          ${segBtn("off","Desativado")}
         </div>
       </div>
       <div class="small" style="color:var(--texto);line-height:1.45">${esc(m.description)}</div>
@@ -2953,23 +2955,35 @@ function renderModules(){
   }).join("");
   el.innerHTML=`
     <div class="row between" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
-      <h2 class="sec" style="margin:0">Módulos IA — Controle Automático / Manual</h2>
+      <h2 class="sec" style="margin:0">Módulos IA — Ativado / Desativado</h2>
       <div class="row" style="gap:6px">
         <span class="pill">${c.total||all.length} módulos</span>
-        <span class="pill ok">${c.auto||0} automático(s)</span>
-        <span class="pill">${c.manual||0} manual(is)</span>
+        <span class="pill ok">${c.on||0} ativado(s)</span>
+        <span class="pill">${c.off||0} desativado(s)</span>
         <span class="pill">${c.installed||0} pronto(s)</span>
       </div>
     </div>
-    <div class="hint">Cada módulo começa <strong>Desligado</strong> por segurança. Escolha <strong>Manual</strong> (só roda quando você clicar) ou <strong>Automático</strong> (dispara conforme o gatilho, com log e botão Parar). O roteador <strong>Failover Cross-Provider Gratuito (FreeLLMAPI)</strong> já funciona <strong>nativamente</strong> no gateway <span class="mono">/v1</span> e <span class="mono">/v1/messages</span>. Ações de instalação ou exclusão sempre pedem confirmação e apenas <strong>um</strong> orquestrador de equipe fica ativo por vez.</div>
+    <div class="hint">Na instalação <strong>todos os módulos vêm ativados</strong>. Use <strong>Desativado</strong> para impedir que um módulo atue. Ações que instalam, apagam, publicam ou gastam continuam exigindo confirmação explícita. Os módulos ativados são expostos <strong>automaticamente como ferramentas MCP</strong> para seus agentes (Claude, Antigravity IDE, Cursor, Windsurf, OpenCode) e o <strong>Failover Cross-Provider + Memória local</strong> atuam direto no gateway <span class="mono">/v1</span> e <span class="mono">/v1/messages</span>.</div>
+    <div class="card" style="margin-bottom:12px">
+      <div class="row between" style="gap:10px;align-items:center">
+        <div>
+          <h3 style="margin:0"><i class="fas fa-bolt" style="color:var(--verde-esc);margin-right:6px" aria-hidden="true"></i>Automação para Agentes &amp; HUD (Claude HUD)</h3>
+          <div class="small" style="margin-top:4px">Tokens economizados: <strong>${Number((d.hud&&d.hud.tokens_saved_est)||0).toLocaleString("pt-BR")}</strong> · Memórias salvas: <strong>${Number((d.hud&&d.hud.memory_entries)||0)}</strong> · Tarefas prontas: <strong>${Number((d.hud&&d.hud.tasks_ready)||0)}</strong> · Buscas de símbolo: <strong>${Number((d.hud&&d.hud.symbol_queries)||0)}</strong> · Failovers: <strong>${Number((d.hud&&d.hud.cross_failovers)||0)}</strong></div>
+        </div>
+        <div class="row" style="gap:6px">
+          <button type="button" class="btn sm" data-tip="Ativa automaticamente o pacote seguro (Failover Cross-Provider, rtk, context-mode, claude-mem, beads, serena, graphify, context7, claude-hud) e conecta o MCP aos agentes" onclick="activateRecommendedModules()">${ico("spark")} Ativar automação para agentes</button>
+          <button type="button" class="btn sm sec" data-tip="Registrar o servidor MCP antigravity-canalqb com os módulos ativos nos agentes detectados neste PC" onclick="syncModulesToAgents()">${ico("plug")} Conectar MCP aos agentes</button>
+          ${(d.hud&&d.hud.memory_entries>0)?`<button type="button" class="btn sm sec" data-tip="Apagar memória local salva entre sessões (claude-mem)" onclick="clearAgentMemory()">${ico("broom")} Limpar memória</button>`:""}
+        </div>
+      </div>
+    </div>
     <div class="toolbar">
       <input class="searchbox" placeholder="Filtrar módulos por nome, categoria, licença ou gatilho..." value="${esc(modulesState.q)}" oninput="modulesState.q=this.value; renderModules()">
       <select onchange="modulesState.category=this.value; renderModules()">${cats.map(cat=>`<option value="${esc(cat)}" ${cat===modulesState.category?"selected":""}>${esc(cat||"Todas as categorias")}</option>`).join("")}</select>
       <select onchange="modulesState.modeFilter=this.value; renderModules()">
-        <option value="" ${modulesState.modeFilter===""?"selected":""}>Todos os modos</option>
-        <option value="auto" ${modulesState.modeFilter==="auto"?"selected":""}>Automático</option>
-        <option value="manual" ${modulesState.modeFilter==="manual"?"selected":""}>Manual</option>
-        <option value="off" ${modulesState.modeFilter==="off"?"selected":""}>Desligado</option>
+        <option value="" ${modulesState.modeFilter===""?"selected":""}>Todos os estados</option>
+        <option value="on" ${modulesState.modeFilter==="on"?"selected":""}>Ativado</option>
+        <option value="off" ${modulesState.modeFilter==="off"?"selected":""}>Desativado</option>
       </select>
       <button type="button" class="btn sm sec" onclick="loadModules()">${ico("refresh")} Atualizar</button>
     </div>
@@ -2980,7 +2994,7 @@ async function setModuleMode(id, mode){
   try{
     const r=await api("POST","/api/modules/"+encodeURIComponent(id)+"/mode",{mode});
     const extra=(r.auto_disabled&&r.auto_disabled.length)?(" · desligado automaticamente: "+r.auto_disabled.join(", ")):"";
-    toast("Módulo "+id+" definido como "+mode.toUpperCase()+extra, "ok");
+    toast("Módulo "+id+" "+(mode==="off"?"desativado":"ativado")+extra, "ok");
     await loadModules();
   }catch(e){}
 }
@@ -3061,6 +3075,51 @@ async function clearModuleLogs(id){
     await api("POST","/api/modules/"+encodeURIComponent(id)+"/logs/clear",{});
     toast("Logs limpos","ok");
     await openModuleLogs(id);
+    await loadModules();
+  }catch(e){}
+}
+async function activateRecommendedModules(){
+  const ok=await uiConfirm({
+    title:"Ativar automação recomendada para agentes",
+    message:"Isso ativará os módulos seguros (Failover Cross-Provider, rtk, context-mode, claude-mem, beads, serena, graphify, context7 e claude-hud) e conectará o servidor MCP + instruções/skills locais aos agentes detectados neste computador.",
+    confirmText:"Ativar agora",
+  });
+  if(!ok) return;
+  try{
+    const r=await api("POST","/api/modules/preset",{confirm:true});
+    const sync=r.agents_sync||{};
+    const mcpList=(sync.connected||[]).join(", ");
+    const skillList=(sync.skills_connected||[]).join(", ");
+    const parts=[];
+    if(mcpList) parts.push("MCP: "+mcpList);
+    if(skillList) parts.push("Skills/instruções: "+skillList);
+    const ag=parts.length?(" · Conectado em "+parts.join(" | ")):"";
+    toast("Pacote de automação ativado ("+((r.activated||[]).length)+" módulos)"+ag, "ok");
+    await loadModules();
+  }catch(e){}
+}
+async function syncModulesToAgents(){
+  try{
+    const r=await api("POST","/api/modules/sync-agents",{confirm:true});
+    const mcpList=(r.connected||[]).join(", ");
+    const skillList=(r.skills_connected||[]).join(", ");
+    const parts=[];
+    if(mcpList) parts.push("MCP em: "+mcpList);
+    if(skillList) parts.push("Skills/instruções em: "+skillList);
+    toast(parts.length?parts.join(" · "):"Nenhum agente detectado neste PC para sincronizar.", parts.length?"ok":"warn");
+  }catch(e){}
+}
+async function clearAgentMemory(){
+  const ok=await uiConfirm({
+    title:"Limpar memória local dos agentes",
+    message:"Deseja apagar todas as memórias salvas entre sessões pelo módulo claude-mem?",
+    confirmText:"Apagar memória",
+    danger:true,
+  });
+  if(!ok) return;
+  try{
+    const r=await api("POST","/api/modules/memory/clear",{confirm:true});
+    toast((r.deleted||0)+" memória(s) apagada(s)","ok");
     await loadModules();
   }catch(e){}
 }

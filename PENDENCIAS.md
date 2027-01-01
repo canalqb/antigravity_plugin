@@ -1,19 +1,19 @@
 # Pendências e Concluídos — Antigravity CanalQb
 
-Atualizado em: 30/12/2026
+Atualizado em: 02/01/2027
 Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 
 ## Resumo
 
 | Situação | Quantidade |
 |---|---:|
-| Concluídos | 51 |
+| Concluídos | 62 |
 | Pendentes | 0 |
-| **Total** | **51** |
+| **Total** | **62** |
 
 ---
 
-## Concluídos (51)
+## Concluídos (62)
 
 | # | Item | Evidência |
 |---|---|---|
@@ -68,6 +68,16 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 | 49 | **Site atualizado publicado no Cloudflare Pages** | `site/index.html` gerado e enviado ao projeto `antigravity-plugin-canalqb` (implantação `625d2a1e.antigravity-plugin-canalqb.pages.dev`); `https://antigravity.canalqb.com.br/` agora serve 184.412 bytes com `mcpLogoHtml`, `mcpRatingHtml`, `skillsSafeUrl` e a guarda de onboarding; validação no navegador em desktop (1366×900) e celular (390×844): 50 cards de MCPs com logotipo do GitHub, reserva de iniciais, nota `Nota 5 de 5, excelente`, descrição em português e link `noopener noreferrer`, e 24 cards de habilidades com logotipo e reserva; único aviso de console é uma política de permissão do script injetado pela plataforma (`unload`), não do código do site |
 | 50 | **Systray reconhecida com abertura automática do dashboard** | Bloqueio de rede local do navegador impedia chamadas automáticas de `https://antigravity.canalqb.com.br/?api_port=50998` para `http://127.0.0.1:50998/api/status`, mantendo a tela de onboarding mesmo com plugin e systray ativos; `tray/antigravity_tray.ps1` abre `http://127.0.0.1:<porta>/` (mesma origem da API), e a página HTTPS passou a chamar `retryConnect(true)` automaticamente com tentativa no primeiro gesto e espaço para o aviso de cookies não cobrir o botão; validação no Chrome real: dashboard aberto de imediato, `systray: ativo`, 50 cards de MCPs e 24 de habilidades, zero erros de console |
 | 51 | **Endereços do GitHub ocultados do usuário** | Removidos da tela inicial a alternativa de clonagem, o link de `.zip`, "Ver INSTALADOR.ps1 no GitHub" e "LEIA-ME"; `INSTALADOR.ps1` e `antigravity_plugin.zip` passaram a ser servidos em `https://antigravity.canalqb.com.br/` por `scripts/build_site.py`, com o bootstrap do instalador usando o pacote do próprio domínio e o log sem endereço externo; `tests/test_onboarding_branding.py` (4 OK), suíte completa com 254 testes OK (3 pulados) e site publicado sem menções ao repositório |
+| 52 | **Conexão automática ao abrir o site oficial** | Sondagem da API local, persistência de `apc_api_base` e verificação da permissão de rede local antes de chamar `retryConnect(true)`; testes `OnboardingGuardTests` atualizados |
+| 53 | **Ícone circular flutuante de notificações de problemas** | Botão lateral direito na interface com contagem e detalhes, com testes em `tests/test_plugin.py` |
+| 54 | **Instalador com visual moderno e desinstalação completa** | `install/INSTALADOR.ps1` reestruturado com spinner, validações e remoção completa; referências ao repositório retiradas da systray; `tests/test_installer.py` e `tests/test_tray.py` ampliados |
+| 55 | **Lista do Antigravity com apenas modelos saudáveis e com token** | Filtro na seção de modelos do Antigravity na interface e testes correspondentes |
+| 56 | **Estrelas globais, aba Ajuda/Ollama, catálogo de agentes e ajustes de layout** | Inclusão no trabalhador de presença e na interface (`ui.html`, `site/index.html`), `site/agents-catalog.json`, `scripts/build_site.py`, `tests/test_plugin.py` e `tests/test_tray.py` |
+| 57 | **Fase 1 do motor de módulos de IA e failover cross-provider nativo** | `src/antigravity_plugin/modules.py` com catálogo dos 21 módulos, `modules.json` persistente, estados DESLIGADO/MANUAL/AUTOMÁTICO, healthcheck, orquestrador único de equipe, confirmação para instalar ou apagar, botão Parar e logs isolados; failover gratuito integrado ao gateway em `routing.py`; rotas `/api/modules*` em `server.py`; aba de módulos na interface; `tests/test_modules_and_failover.py` |
+| 58 | **Automação real de agentes** | `src/antigravity_plugin/agent_tools.py`: memória automática local injetada no gateway quando `claude-mem` está ativo, métricas de painel, sincronização de conectores para agentes, limpeza local (`purge`), preset recomendado e rotas `/api/modules/hud`, `/api/modules/preset`, `/api/modules/sync-agents` e `/api/modules/memory/clear`; integração em `mcp_bridge.py`, `routing.py`, `server.py`, `modules.py` e interface; `tests/test_agent_automation.py` |
+| 59 | **Módulos IA com Ativado/Desativado e todos ativados por padrão** | `VALID_MODES=("off","on")` com migração automática de `manual`/`auto` para `on`, padrão da instalação `on` para os 21 módulos, interface com alternância de dois estados, filtros e contagens atualizados; regra de orquestrador único de equipe e confirmações de ações de risco preservadas; `tests/test_modules_and_failover.py`, `tests/test_agent_automation.py` e `tests/test_mcp_bridge.py` |
+| 60 | **Validação real de tokens e distribuição sem modelos quebrados** | Sondagem de chat em até 6 modelos compatíveis por credencial, detecção de saldo zero/cota esgotada (HTTP 403 «Insufficient balance»), bloqueio de credenciais esgotadas em `pick_credential()` e redistribuição de apenas modelos com token utilizável; `tests/test_token_distribution.py` (6 OK) |
+| 61 | **Endurecimento de segurança da automação de agentes** | Auditoria com correções de injeção no cliente gerado, raízes de código autorizadas, proteção de origem local e confirmação no servidor, memória local como dado não confiável sem repasse no failover, exigência de módulo ativo para limpar memória e ler sandbox, redação de segredos com expiração de 24 h e resposta segura a argumentos malformados no servidor MCP; `tests/test_agent_security.py` (6 OK); suíte completa com 287 testes OK (3 pulados) |
 
 ---
 

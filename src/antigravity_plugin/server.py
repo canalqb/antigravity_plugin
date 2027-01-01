@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from . import anthropic_bridge, db, modules, notifications, paths, presence, probe_support, providers, proxy_manager, routing, startup, user_reports
+from . import agent_tools, anthropic_bridge, db, modules, notifications, paths, presence, probe_support, providers, proxy_manager, routing, startup, user_reports
 
 UI_FILE = Path(__file__).resolve().parent / "ui.html"
 MCPS_FILE = Path(__file__).resolve().parent / "mcps_catalog.json"
@@ -650,7 +650,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"task_types": routing.TASK_TYPES, "preferences": routing.list_preferences()})
                 return
             if path == "/api/modules":
-                self._json(modules.list_modules())
+                data_mods = modules.list_modules()
+                data_mods["hud"] = agent_tools.hud_summary()
+                self._json(data_mods)
+                return
+            if path == "/api/modules/hud":
+                self._json(agent_tools.hud_summary())
                 return
             if path.startswith("/api/modules/") and path.endswith("/logs"):
                 mid = self._seg(path, 2)
@@ -765,6 +770,20 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(res, dict):
                 res[key] = val
         return res
+
+    def _require_local_admin(self, data: dict, require_confirm: bool = False) -> None:
+        """Protege escritas administrativas locais contra origin externa e falta de confirmacao."""
+        origin = str(self.headers.get("Origin") or "").strip().lower()
+        if origin:
+            host_port = str(self.headers.get("Host") or "").split(":")[-1] or "50998"
+            loopback = ("http://127.0.0.1:%s" % host_port, "http://localhost:%s" % host_port)
+            if origin not in loopback and not origin.startswith(("http://127.0.0.1:", "http://localhost:")):
+                raise ApiError(403, "Origem nao autorizada para alteracao local")
+        ct = str(self.headers.get("Content-Type") or "").lower()
+        if ct and not ct.startswith("application/json"):
+            raise ApiError(415, "Content-Type deve ser application/json")
+        if require_confirm and data.get("confirm") is not True:
+            raise ApiError(400, "Confirmacao explicita obrigatoria (confirm=true)")
 
     def _handle_write(self, method: str) -> None:
         try:
@@ -1136,9 +1155,22 @@ class Handler(BaseHTTPRequestHandler):
                     raise ApiError(404, "Notificacao nao encontrada")
                 self._json({"ok": True, "id": nid})
                 return
+            if path == "/api/modules/preset" and method == "POST":
+                self._require_local_admin(data, require_confirm=True)
+                self._json(agent_tools.apply_recommended_automation_preset())
+                return
+            if path == "/api/modules/sync-agents" and method == "POST":
+                self._require_local_admin(data, require_confirm=True)
+                self._json(agent_tools.sync_mcp_to_agents())
+                return
+            if path == "/api/modules/memory/clear" and method == "POST":
+                self._require_local_admin(data, require_confirm=True)
+                self._json(agent_tools.memory_clear(str(data.get("project") or "")))
+                return
             if len(seg) == 4 and seg[:2] == ["api", "modules"] and method == "POST":
                 mid = seg[2]
                 sub = seg[3]
+                self._require_local_admin(data, require_confirm=False)
                 try:
                     if sub == "mode":
                         res = modules.set_module_mode(
