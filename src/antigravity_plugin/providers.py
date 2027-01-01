@@ -706,7 +706,7 @@ def delete_credential(credential_id: str) -> None:
         conn.close()
 
 
-def pick_credential(provider_id: str, prefer_healthy: bool = True) -> dict | None:
+def pick_credential(provider_id: str, prefer_healthy: bool = True, allow_hard_bad: bool = False) -> dict | None:
     """Escolhe credencial ativa por prioridade (menor numero primeiro).
 
     So considera credenciais com segredo decifravel e nao vazio (exceto
@@ -733,6 +733,10 @@ def pick_credential(provider_id: str, prefer_healthy: bool = True) -> dict | Non
         for r in rows:
             if r["status"] not in hard_bad:
                 return r
+        # Credenciais esgotadas/invalidas nao devem ser distribuidas nem usadas
+        # em chamadas normais; so podem ser revalidadas com allow_hard_bad=True.
+        if not allow_hard_bad:
+            return None
     return rows[0]
 
 
@@ -820,7 +824,53 @@ def _validation_url(provider: dict) -> str:
     return provider.get("models_url") or (provider.get("base_url", "").rstrip("/") + "/models")
 
 
-def validate_credential(credential_id: str, notify_problem: bool = True) -> dict:
+def _chat_probe(provider: dict, secret: str | None) -> tuple[int, str] | None:
+    """Confirma que o token realmente atende chamadas de chat, nao apenas GET /models.
+
+    Contas sem saldo respondem 200 na listagem de modelos e 403 'Insufficient
+    balance' no chat. Sem essa sondagem o painel marca a credencial como valida
+    e distribui modelos que falham em todos os agentes.
+    """
+    conn = db.connect()
+    try:
+        row = conn.execute(
+            """SELECT external_model_id FROM models
+               WHERE provider_id=? AND enabled=1 AND COALESCE(availability_status,'available')!='unavailable'
+               ORDER BY CASE WHEN test_status='ok' THEN 0 ELSE 1 END, show_in_antigravity DESC, last_verified_at DESC
+               LIMIT 1""",
+            (provider["id"],),
+        ).fetchone()
+    finally:
+        conn.close()
+    if not row or not row[0]:
+        return None
+    model_id = str(row[0]).strip()
+    base = (provider.get("base_url") or "").strip().rstrip("/")
+    if not base.startswith(("http://", "https://")):
+        return None
+    api_format = (provider.get("api_format") or "openai").lower()
+    if api_format == "anthropic":
+        url = base + "/messages"
+        body = {
+            "model": model_id,
+            "max_tokens": 1,
+            "messages": [{"role": "user", "content": "ok"}],
+        }
+    else:
+        url = base + "/chat/completions"
+        body = {
+            "model": model_id,
+            "max_tokens": 1,
+            "messages": [{"role": "user", "content": "ok"}],
+        }
+    headers = _provider_headers(provider, secret, extra={"Content-Type": "application/json"})
+    status, payload, _ = http_request("POST", url, headers=headers, body=json.dumps(body).encode("utf-8"), timeout=25)
+    if 200 <= int(status) < 300:
+        return 200, ""
+    return int(status), json.dumps(payload)[:1000] if payload else ""
+
+
+def validate_credential(credential_id: str, notify_problem: bool = True, chat_probe: bool = True) -> dict:
     """Valida a credencial com chamada leve e atualiza o estado."""
     row = get_credential_row(credential_id)
     if not row:
@@ -844,6 +894,15 @@ def validate_credential(credential_id: str, notify_problem: bool = True) -> dict
         if 200 <= int(status_code) < 300:
             state = STATE_VALID
             msg = "Credencial valida"
+            if chat_probe and provider["id"] != "ollama" and (provider.get("auth_type") or "").lower() != "none":
+                probe = _chat_probe(provider, secret)
+                if probe is not None:
+                    probe_status, probe_body = probe
+                    status_code = probe_status
+                    if 200 <= int(probe_status) < 300:
+                        msg = "Credencial valida (chat confirmado)"
+                    else:
+                        state, msg = classify_error(int(probe_status), probe_body)
         else:
             state, msg = classify_error(int(status_code), json.dumps(payload)[:1000] if payload else "")
         result["status"] = state
