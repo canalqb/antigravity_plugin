@@ -165,6 +165,45 @@ class TrayScriptTests(unittest.TestCase):
         self.assertEqual(cp.returncode, 0, "explainNotif falhou: %s%s" % (cp.stdout, cp.stderr))
         self.assertEqual(cp.stdout, "OK")
 
+    def test_tray_menu_hides_github_and_stages_full_uninstall(self):
+        import tempfile
+        text = TRAY.read_text(encoding="utf-8-sig", errors="replace")
+        self.assertNotIn("(GitHub)", text)
+        self.assertIn("Atualizar sistema agora", text)
+        self.assertIn("Desinstalar completamente...", text)
+        self.assertIn("Invoke-FullUninstall", text)
+        fn = _extract_function("Prepare-FullUninstallScript")
+        with tempfile.TemporaryDirectory(prefix="apc-tray-uninst-") as td:
+            app_dir = Path(td) / "app"
+            (app_dir / "install").mkdir(parents=True)
+            (app_dir / "install" / "INSTALADOR.ps1").write_text("# inst\n", encoding="utf-8")
+            (app_dir / "install" / "install_helpers.ps1").write_text("# helpers\n", encoding="utf-8")
+            data_dir = Path(td) / "data"
+            temp_root = Path(td) / "tmp"
+            temp_root.mkdir()
+            ps = "\n".join([
+                fn,
+                "$plan = Prepare-FullUninstallScript -AppDir %s -DataDirectory %s -WaitPid 12345 -TempRoot %s"
+                % (_ps_quote(str(app_dir)), _ps_quote(str(data_dir)), _ps_quote(str(temp_root))),
+                "$errors = $null",
+                "[void][System.Management.Automation.Language.Parser]::ParseFile($plan.WrapperPath, [ref]$null, [ref]$errors)",
+                "if ($errors -and $errors.Count -gt 0) { $errors | ForEach-Object { Write-Output $_.Message }; exit 4 }",
+                "Write-Output ('STAGE=' + $plan.StageDir)",
+                "Write-Output ('WRAPPER=' + (Test-Path -LiteralPath $plan.WrapperPath))",
+                "Write-Output ('INST=' + (Test-Path -LiteralPath $plan.InstallerPath))",
+                "Write-Output ('HELPERS=' + (Test-Path -LiteralPath (Join-Path $plan.StageDir 'install_helpers.ps1')))",
+                "$body = Get-Content -LiteralPath $plan.WrapperPath -Raw",
+                "Write-Output ('HAS_REMOVE_DATA=' + $body.Contains('-Uninstall -RemoveData'))",
+            ])
+            cp = _run_ps(ps)
+            self.assertEqual(cp.returncode, 0, cp.stdout + cp.stderr)
+            lines = dict(line.split("=", 1) for line in cp.stdout.splitlines() if "=" in line)
+            self.assertEqual(lines.get("WRAPPER"), "True")
+            self.assertEqual(lines.get("INST"), "True")
+            self.assertEqual(lines.get("HELPERS"), "True")
+            self.assertEqual(lines.get("HAS_REMOVE_DATA"), "True")
+            self.assertFalse(lines.get("STAGE", "").startswith(str(app_dir)))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

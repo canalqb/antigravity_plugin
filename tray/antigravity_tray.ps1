@@ -484,6 +484,85 @@ function Toggle-Startup {
     if ($script:ItemStartup) { $script:ItemStartup.Checked = $target }
 }
 
+function Prepare-FullUninstallScript {
+    param(
+        [Parameter(Mandatory = $true)][string]$AppDir,
+        [Parameter(Mandatory = $true)][string]$DataDirectory,
+        [int]$WaitPid = 0,
+        [string]$TempRoot = $env:TEMP
+    )
+    $srcInstaller = Join-Path $AppDir 'install\INSTALADOR.ps1'
+    $srcHelpers = Join-Path $AppDir 'install\install_helpers.ps1'
+    if (-not (Test-Path -LiteralPath $srcInstaller)) {
+        throw "Instalador nao encontrado em $srcInstaller"
+    }
+    if (-not (Test-Path -LiteralPath $srcHelpers)) {
+        throw "Auxiliar do instalador nao encontrado em $srcHelpers"
+    }
+    $stage = Join-Path $TempRoot ('antigravity-uninstall-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+    New-Item -ItemType Directory -Path $stage -Force | Out-Null
+    $dstInstaller = Join-Path $stage 'INSTALADOR.ps1'
+    $dstHelpers = Join-Path $stage 'install_helpers.ps1'
+    Copy-Item -LiteralPath $srcInstaller -Destination $dstInstaller -Force
+    Copy-Item -LiteralPath $srcHelpers -Destination $dstHelpers -Force
+    $wrapper = Join-Path $stage 'run_uninstall.ps1'
+    $qInst = $dstInstaller.Replace("'", "''")
+    $qApp = $AppDir.Replace("'", "''")
+    $qData = $DataDirectory.Replace("'", "''")
+    $qStage = $stage.Replace('"', '""')
+    $lines = @(
+        '$ErrorActionPreference = ''Continue'''
+        ("if ($WaitPid -gt 0) {")
+        ('    $deadline = (Get-Date).AddSeconds(10)')
+        ("    while ((Get-Date) -lt `$deadline -and (Get-Process -Id $WaitPid -ErrorAction SilentlyContinue)) { Start-Sleep -Milliseconds 200 }")
+        ('}')
+        ('Start-Sleep -Milliseconds 350')
+        ("& '$qInst' -Uninstall -RemoveData -InstallDir '$qApp' -DataDir '$qData'")
+        ('$code = $LASTEXITCODE')
+        ('Write-Host ''''')
+        ('if ($code -eq 0) { Write-Host ''Desinstalacao completa concluida. Esta janela fechara em instantes...'' -ForegroundColor Green }')
+        ('else { Write-Host (''Desinstalacao finalizada com avisos (codigo '' + $code + '').'') -ForegroundColor Yellow }')
+        ('Start-Sleep -Seconds 3')
+        ("Start-Process -FilePath 'cmd.exe' -ArgumentList '/c timeout /t 2 /nobreak >nul & rmdir /s /q ""$qStage""' -WindowStyle Hidden")
+    )
+    [System.IO.File]::WriteAllText($wrapper, ($lines -join "`r`n"), (New-Object System.Text.UTF8Encoding($true)))
+    return @{ StageDir = $stage; WrapperPath = $wrapper; InstallerPath = $dstInstaller }
+}
+
+function Invoke-FullUninstall {
+    $msg = "Deseja desinstalar completamente o $ProductName?`n`n" +
+           "Esta acao ira:`n" +
+           "- Encerrar o servico/proxy local e a systray;`n" +
+           "- Restaurar a configuracao do Antigravity IDE;`n" +
+           "- Remover atalhos, Iniciar com o Windows e Aplicativos instalados;`n" +
+           "- Apagar todos os arquivos do aplicativo e dados/tokens locais em:`n  $DataDir`n`n" +
+           "Esta operacao nao pode ser desfeita. Deseja continuar?"
+    $ans = [System.Windows.Forms.MessageBox]::Show(
+        $msg,
+        "$ProductName - Desinstalacao completa",
+        [System.Windows.Forms.MessageBoxButtons]::YesNo,
+        [System.Windows.Forms.MessageBoxIcon]::Warning,
+        [System.Windows.Forms.MessageBoxDefaultButton]::Button2
+    )
+    if ($ans -ne [System.Windows.Forms.DialogResult]::Yes) { return }
+    try {
+        $plan = Prepare-FullUninstallScript -AppDir $AppRoot -DataDirectory $DataDir -WaitPid $PID
+        Start-Process -FilePath 'powershell.exe' -WorkingDirectory $env:TEMP -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "' + $plan.WrapperPath + '"') | Out-Null
+        Write-TrayLog ("Desinstalacao completa iniciada (PID $PID).")
+        try { if ($script:NotifyIcon) { $script:NotifyIcon.Visible = $false; $script:NotifyIcon.Dispose() } } catch { }
+        try { if ($script:Mutex) { $script:Mutex.ReleaseMutex() } } catch { }
+        [Environment]::Exit(0)
+    } catch {
+        Write-TrayLog ("Falha ao iniciar desinstalacao completa: " + $_.Exception.Message)
+        [System.Windows.Forms.MessageBox]::Show(
+            ("Nao foi possivel iniciar a desinstalacao completa:`n" + $_.Exception.Message),
+            "$ProductName - Desinstalacao",
+            [System.Windows.Forms.MessageBoxButtons]::OK,
+            [System.Windows.Forms.MessageBoxIcon]::Error
+        ) | Out-Null
+    }
+}
+
 # ---------------------------------------------------------------------------
 # Icone e menu de contexto
 # ---------------------------------------------------------------------------
@@ -544,7 +623,7 @@ try {
     [void]$script:Menu.Items.Add($item)
 
     $item = New-Object System.Windows.Forms.ToolStripMenuItem
-    $item.Text = 'Atualizar sistema agora (GitHub)'
+    $item.Text = 'Atualizar sistema agora'
     $item.Add_Click({ Start-BackgroundUpdate -Manual })
     [void]$script:Menu.Items.Add($item)
 
@@ -595,6 +674,12 @@ try {
     [void]$script:Menu.Items.Add($item)
 
     [void]$script:Menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
+
+    $item = New-Object System.Windows.Forms.ToolStripMenuItem
+    $item.Text = 'Desinstalar completamente...'
+    $item.ForeColor = [System.Drawing.Color]::Firebrick
+    $item.Add_Click({ Invoke-FullUninstall })
+    [void]$script:Menu.Items.Add($item)
 
     $item = New-Object System.Windows.Forms.ToolStripMenuItem
     $item.Text = 'Sair'

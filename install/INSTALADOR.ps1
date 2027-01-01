@@ -91,11 +91,7 @@ $script:TotalSteps = 10
 $script:CurrentStep = 0
 
 # --- Bootstrap: permite executar este PS1 baixado sozinho pelo site oficial ---
-if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot 'src\antigravity_plugin\__main__.py'))) {
-    if ($Uninstall) {
-        Write-Host '[ERRO] Instalador completo não encontrado. Use o desinstalador em "Aplicativos instalados".' -ForegroundColor Red
-        exit 1
-    }
+if (-not $Uninstall -and -not (Test-Path -LiteralPath (Join-Path $RepoRoot 'src\antigravity_plugin\__main__.py'))) {
     Write-Host ''
     Write-Host '┌──────────────────────────────────────────────────────────────────┐' -ForegroundColor Cyan
     Write-Host '│  Antigravity plugin canalqb · Bootstrap de Instalação            │' -ForegroundColor Cyan
@@ -159,9 +155,13 @@ if (-not (Test-Path -LiteralPath $helpersFile)) {
 }
 . $helpersFile
 
-$LogsDir = Join-Path $DataDir 'logs'
-if (-not (Test-Path -LiteralPath $LogsDir)) { New-Item -ItemType Directory -Path $LogsDir -Force | Out-Null }
-$InstallLog = Join-Path $LogsDir 'install.log'
+if ($Uninstall -and $RemoveData) {
+    $InstallLog = Join-Path $env:TEMP 'antigravity-plugin-uninstall.log'
+} else {
+    $LogsDir = Join-Path $DataDir 'logs'
+    if (-not (Test-Path -LiteralPath $LogsDir)) { New-Item -ItemType Directory -Path $LogsDir -Force | Out-Null }
+    $InstallLog = Join-Path $LogsDir 'install.log'
+}
 
 # ===========================================================================
 # INTERFACE VISUAL E LOGS
