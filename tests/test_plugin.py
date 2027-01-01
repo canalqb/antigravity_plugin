@@ -1902,7 +1902,8 @@ class OnboardingGuardTests(PluginTestBase):
             return text[start:end + 3]
 
         settings = {
-            "no_port": {"search": "", "fetch_ok": True},
+            "no_port_online": {"search": "", "fetch_ok": True},
+            "no_port_offline": {"search": "", "fetch_ok": False},
             "with_port": {"search": "?api_port=50998", "fetch_ok": True},
             "offline_port": {"search": "?api_port=50998", "fetch_ok": False},
         }[scenario]
@@ -1910,7 +1911,7 @@ class OnboardingGuardTests(PluginTestBase):
         fetch_ok_json = "true" if settings["fetch_ok"] else "false"
         script = "\n".join([
             "let fetchOk=%s;" % fetch_ok_json,
-            "const fetchCalls=[]; const refreshCalls=[]; const tabCalls=[]; const timers=[];",
+            "const fetchCalls=[]; const fetchOpts=[]; const refreshCalls=[]; const tabCalls=[]; const timers=[];",
             "let nextTimer=1;",
             "function esc(s){return String(s==null?'':s);}",
             "const window={};",
@@ -1923,7 +1924,7 @@ class OnboardingGuardTests(PluginTestBase):
             "function clearInterval(id){const t=timers.find(x=>x.id===id);if(t)t.cleared=true;}",
             "function setTimeout(){return 0;} function clearTimeout(){}",
             "class AbortController{constructor(){this.signal={};}abort(){}}",
-            "const fetch=async(url)=>{fetchCalls.push(url);return {ok:fetchOk};};",
+            "const fetch=async(url,opt)=>{fetchCalls.push(url);fetchOpts.push(opt||{});return {ok:fetchOk};};",
             "async function refreshAll(){refreshCalls.push(1);}",
             "function showTab(t){tabCalls.push(t);}",
             "function resolveInitialTab(){return 'overview';}",
@@ -1934,6 +1935,7 @@ class OnboardingGuardTests(PluginTestBase):
             extract("resolveApiBase"),
             "let API_BASE=resolveApiBase();",
             extract("checkBackend"),
+            extract("watchLoopbackPermission"),
             extract("showOnboarding"),
             extract("armAutoRetryOnGesture"),
             extract("disarmAutoRetryOnGesture"),
@@ -1942,16 +1944,25 @@ class OnboardingGuardTests(PluginTestBase):
             "(async()=>{",
             "try{",
             "await initApp();",
-            "if(__IF_NO_PORT__){",
-            "  if(els.onboarding.style.display!=='block') throw new Error('onboarding nao exibido sem api_port');",
-            "  if(timers.filter(t=>!t.cleared).length!==0) throw new Error('timer automatico ativo sem api_port');",
-            "  if(fetchCalls.length!==0) throw new Error('checkBackend automatico sem api_port');",
-            "  if(tabCalls.length!==0) throw new Error('dashboard exibido sem api_port');",
+            "if(__SCENARIO__==='no_port_online'){",
+            "  if(fetchCalls.length<1 || fetchCalls[0]!=='http://127.0.0.1:50998/api/status') throw new Error('backend local nao consultado automaticamente sem api_port');",
+            "  if(fetchOpts[0].targetAddressSpace!=='loopback') throw new Error('targetAddressSpace loopback ausente');",
+            "  if(localStorage.getItem('apc_api_base')!=='http://127.0.0.1:50998') throw new Error('apc_api_base nao persistido apos conectar');",
+            "  if(els.onboarding.style.display==='block') throw new Error('onboarding ficou preso mesmo com plugin local ativo');",
+            "  if(refreshCalls.length!==1) throw new Error('refreshAll nao executado');",
+            "  if(tabCalls[0]!=='overview') throw new Error('dashboard nao aberto automaticamente sem api_port');",
+            "} else if(__SCENARIO__==='no_port_offline'){",
+            "  if(fetchCalls.length<1 || fetchCalls[0]!=='http://127.0.0.1:50998/api/status') throw new Error('backend local nao verificado no acesso remoto');",
+            "  if(els.onboarding.style.display!=='block') throw new Error('onboarding nao exibido com plugin ausente');",
+            "  const active=timers.filter(t=>!t.cleared);",
+            "  if(active.length!==1) throw new Error('timer de reconexao ausente no onboarding');",
+            "  if(tabCalls.length!==0) throw new Error('dashboard exibido com plugin ausente');",
             "  fetchOk=true;",
             "  await retryConnect();",
             "  if(els.onboarding.style.display!=='none') throw new Error('conexao manual nao fechou onboarding');",
+            "  if(localStorage.getItem('apc_api_base')!=='http://127.0.0.1:50998') throw new Error('apc_api_base nao salvo na reconexao');",
             "  if(tabCalls[0]!=='overview') throw new Error('conexao manual nao abriu dashboard');",
-            "} else if(__IF_WITH_PORT__){",
+            "} else if(__SCENARIO__==='with_port'){",
             "  if(API_PORT_FROM_URL!==true) throw new Error('api_port nao marcado');",
             "  if(API_BASE!=='http://127.0.0.1:50998') throw new Error('API_BASE incorreto: '+API_BASE);",
             "  if(fetchCalls.length<1 || fetchCalls[0]!=='http://127.0.0.1:50998/api/status') throw new Error('backend com api_port nao consultado');",
@@ -1972,19 +1983,21 @@ class OnboardingGuardTests(PluginTestBase):
             "}catch(e){console.error(e);process.exitCode=1;}",
             "})();",
         ])
-        script = script.replace("__IF_NO_PORT__", "true" if scenario == "no_port" else "false")
-        script = script.replace("__IF_WITH_PORT__", "true" if scenario == "with_port" else "false")
+        script = script.replace("__SCENARIO__", json.dumps(scenario))
         cp = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=30, encoding="utf-8", errors="replace")
         self.assertEqual(cp.returncode, 0, "cenario %s falhou: %s%s" % (scenario, cp.stdout, cp.stderr))
         self.assertEqual(cp.stdout, "OK")
 
-    def test_remote_without_api_port_stays_on_onboarding_and_connects_manually(self):
-        self._run_ui_scenario("no_port")
+    def test_remote_without_api_port_connects_automatically_when_plugin_is_running(self):
+        self._run_ui_scenario("no_port_online")
+
+    def test_remote_without_api_port_shows_onboarding_when_plugin_is_offline_and_reconnects(self):
+        self._run_ui_scenario("no_port_offline")
 
     def test_remote_with_api_port_connects_when_backend_is_online(self):
         self._run_ui_scenario("with_port")
 
-    def test_remote_with_api_port_polls_only_when_explicitly_configured(self):
+    def test_remote_with_api_port_polls_and_reconnects_when_backend_comes_online(self):
         self._run_ui_scenario("offline_port")
 
 

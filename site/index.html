@@ -518,6 +518,7 @@ async function api(method, path, body, extra){
   const opt={method, headers:Object.assign({}, (extra&&extra.headers)||{})};
   if(body!==undefined){opt.headers["Content-Type"]="application/json"; opt.body=JSON.stringify(body);}
   if(extra && extra.credentials) opt.credentials=extra.credentials;
+  if(!LOCAL_HOST){ opt.mode="cors"; opt.targetAddressSpace="loopback"; }
   const r=await fetch(API_BASE + path, opt);
   let data=null; try{data=await r.json();}catch(e){data={error:"Resposta inválida"};}
   if(!r.ok || (data && data.error && r.status>=400)){
@@ -694,9 +695,10 @@ async function syncAllNow(){
 
 // ---------------- PROVIDERS
 async function loadProviders(scrollTop){
+  const credOpt = LOCAL_HOST ? undefined : {mode:"cors", targetAddressSpace:"loopback"};
   const [provs, allCreds] = await Promise.all([
     api("GET","/api/providers"),
-    fetch(API_BASE+"/api/credentials").then(r=>r.ok?r.json():null).catch(()=>null),
+    fetch(API_BASE+"/api/credentials", credOpt).then(r=>r.ok?r.json():null).catch(()=>null),
   ]);
   state.providers=provs;
   if(Array.isArray(allCreds)){
@@ -2448,13 +2450,61 @@ function copyText(txt, btn){
     if(btn){ const old=btn.innerHTML; btn.textContent="Copiado!"; setTimeout(()=>{btn.innerHTML=old;},1500); }
   }catch(e){ toast("Não foi possível copiar; selecione o texto manualmente.","err"); }
 }
-async function checkBackend(){
-  try{
-    const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(), 2500);
-    const r=await fetch(API_BASE + "/api/status", {signal: ctrl.signal, cache:"no-store"});
-    clearTimeout(t);
-    return r.ok;
-  }catch(e){ return false; }
+async function checkBackend(timeoutMs){
+  const ms = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 3500;
+  const probe = async (base)=>{
+    try{
+      const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(), ms);
+      const opt={signal: ctrl.signal, cache:"no-store"};
+      if(!LOCAL_HOST){ opt.mode="cors"; opt.targetAddressSpace="loopback"; }
+      const r=await fetch(base + "/api/status", opt);
+      clearTimeout(t);
+      if(!r || !r.ok) return false;
+      if(typeof r.json==="function"){
+        try{
+          const data=await r.json();
+          if(data && typeof data==="object"){
+            if("product" in data && !String(data.product||"").toLowerCase().includes("antigravity")) return false;
+            if(data.counts && typeof state!=="undefined") state.status=data;
+          }
+        }catch(e){}
+      }
+      return true;
+    }catch(e){ return false; }
+  };
+  if(await probe(API_BASE)){
+    try{ if(!LOCAL_HOST && API_BASE) localStorage.setItem("apc_api_base", API_BASE); }catch(e){}
+    return true;
+  }
+  const defBase="http://127.0.0.1:50998";
+  if(!LOCAL_HOST && API_BASE && API_BASE!==defBase && await probe(defBase)){
+    API_BASE=defBase;
+    try{ localStorage.setItem("apc_api_base", API_BASE); }catch(e){}
+    return true;
+  }
+  return false;
+}
+function watchLoopbackPermission(){
+  if(LOCAL_HOST || window.__cqbPermWatched) return;
+  if(typeof navigator==="undefined" || !navigator.permissions || typeof navigator.permissions.query!=="function") return;
+  window.__cqbPermWatched = true;
+  const names=["loopback-network", "local-network-access"];
+  names.forEach(name=>{
+    try{
+      navigator.permissions.query({name}).then(perm=>{
+        if(!perm) return;
+        const applyState=()=>{
+          const st=document.getElementById("ob-status");
+          if(perm.state==="granted"){ retryConnect(true); }
+          else if(perm.state==="denied" && st){
+            st.textContent='O navegador bloqueou o acesso ao plugin local. Clique no ícone de permissões ao lado do endereço, permita "Apps no dispositivo / Rede local" e clique em "Já instalei — conectar agora".';
+          }
+        };
+        applyState();
+        perm.onchange=applyState;
+      }).catch(()=>{});
+    }catch(e){}
+  });
 }
 function showOnboarding(autoRetry){
   const auto = autoRetry === true;
@@ -2514,27 +2564,41 @@ function armAutoRetryOnGesture(){
   window.__cqbGestureRetry = fn;
   document.addEventListener("pointerdown", fn, true);
   document.addEventListener("keydown", fn, true);
+  if(typeof window!=="undefined" && typeof window.addEventListener==="function"){
+    window.addEventListener("focus", fn);
+  }
 }
 function disarmAutoRetryOnGesture(){
   const fn = window.__cqbGestureRetry;
   if(!fn) return;
   document.removeEventListener("pointerdown", fn, true);
   document.removeEventListener("keydown", fn, true);
+  if(typeof window!=="undefined" && typeof window.removeEventListener==="function"){
+    window.removeEventListener("focus", fn);
+  }
   window.__cqbGestureRetry = null;
 }
 async function retryConnect(auto){
   const silent = auto === true;
+  if(silent && window.__cqbRetryInFlight) return false;
+  window.__cqbRetryInFlight = true;
   const st=document.getElementById("ob-status");
   if(st && !silent) st.textContent="Conectando...";
-  if(await checkBackend()){
-    clearInterval(window.__obTimer);
-    window.__obTimer=null;
-    disarmAutoRetryOnGesture();
-    const el=document.getElementById("onboarding");
-    el.style.display="none"; el.innerHTML="";
-    await refreshAll(); showTab(resolveInitialTab());
+  try{
+    if(await checkBackend(silent ? 3500 : 12000)){
+      clearInterval(window.__obTimer);
+      window.__obTimer=null;
+      disarmAutoRetryOnGesture();
+      const el=document.getElementById("onboarding");
+      el.style.display="none"; el.innerHTML="";
+      await refreshAll(); showTab(resolveInitialTab());
+      return true;
+    }
+    if(st && !silent){ st.textContent="Plugin local ainda não respondeu. Confira se o ícone está na systray, se o navegador permitiu o acesso local e se o serviço está rodando (clique direito > Serviço > Iniciar)."; }
+    return false;
+  }finally{
+    window.__cqbRetryInFlight = false;
   }
-  else if(st && !silent){ st.textContent="Plugin local ainda não respondeu. Confira se o ícone está na systray e se o serviço está rodando (clique direito > Serviço > Iniciar). Tentando de novo..."; }
 }
 const FOOTER_PAGE_TITLES = {sobre:"Sobre", privacidade:"Política de Privacidade", cookies:"Política de Cookies", termos:"Termos de Uso", contato:"Contato"};
 async function openFooterPage(name){
@@ -2586,30 +2650,20 @@ async function initApp(){
   const initialTab = resolveInitialTab();
   cleanLocationBar();
   if(!LOCAL_HOST){
-    const qs=new URLSearchParams(location.search);
-    let hasSavedApiBase=false;
-    try{
-      const saved=localStorage.getItem("apc_api_base");
-      hasSavedApiBase=!!(saved && /^https?:\/\/(127\.0\.0\.1|localhost):\d{2,5}\/?$/i.test(saved));
-    }catch(e){}
-    const hasApiPort=API_PORT_FROM_URL || qs.has("api_port") || hasSavedApiBase;
-    const canAutoConnect=API_PORT_FROM_URL || hasSavedApiBase;
-    if(!hasApiPort){
-      // Acesso pelo site remoto (Cloudflare Pages) sem porta configurada:
-      // sempre mostra a tela inicial de boas-vindas/instalacao para nao entrar
-      // direto no dashboard sem o plugin local configurado. Sem porta/base
-      // explicita nao inicia timer automatico: a conexao so acontece ao
-      // clicar em "Ja instalei - conectar agora".
-      showOnboarding(false); return;
-    }
+    // Sempre testa a API local ao abrir o site remoto (mesmo sem ?api_port ou
+    // localStorage): se o plugin/systray estiverem rodando, abre o dashboard
+    // automaticamente; se nao responder (nao instalado ou aguardando permissao
+    // de rede local do navegador), mostra o onboarding e reconecta assim que
+    // o plugin responder ou o usuario interagir/permitir o acesso local.
     if(!(await checkBackend())){
-      showOnboarding(canAutoConnect);
-      // Abertura pela systray (?api_port) ou porta salva: aciona retryConnect
-      // automaticamente e aproveita o primeiro gesto do usuario para liberar
-      // o acesso do navegador a rede local, sem exigir o botao da tela inicial.
-      if(canAutoConnect){ armAutoRetryOnGesture(); retryConnect(true); }
+      showOnboarding(true);
+      armAutoRetryOnGesture();
+      if(typeof watchLoopbackPermission==="function") watchLoopbackPermission();
+      if(API_PORT_FROM_URL) setTimeout(()=>retryConnect(true), 1200);
       return;
     }
+    const ob=document.getElementById("onboarding");
+    if(ob){ ob.style.display="none"; ob.innerHTML=""; }
   }
   try{
     await refreshAll();
