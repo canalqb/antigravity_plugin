@@ -509,6 +509,113 @@ class OpenCodeServerRouteTests(_Base):
                 httpd.shutdown()
                 httpd.server_close()
 
+    def test_gateway_sanitizes_nul_chars_from_opencode_prompts(self):
+        """Regressao: OpenCode enviava NUL (U+0000) em prompts/tool outputs para qualquer modelo."""
+        import io
+        import socket
+        import threading
+        import urllib.request
+        from antigravity_plugin import routing, server
+
+        # 1) Teste unitario de sanitize_nul_chars e sanitize_json_payload_bytes
+        clean_obj, n = routing.sanitize_nul_chars({
+            "messages": [
+                {"role": "system", "content": "ok\x00system"},
+                {"role": "tool", "content": [{"type": "text", "text": "a\x00\x00b"}]},
+            ],
+            "k\x00ey": "val\x00",
+        })
+        self.assertEqual(n, 5)
+        self.assertEqual(clean_obj["messages"][0]["content"], "oksystem")
+        self.assertEqual(clean_obj["messages"][1]["content"][0]["text"], "ab")
+        self.assertEqual(clean_obj["key"], "val")
+
+        # Fast-path limpo nao altera bytes
+        clean_raw = b'{"model":"x","messages":[{"role":"user","content":"ola"}]}'
+        out_clean, n0 = routing.sanitize_json_payload_bytes(clean_raw)
+        self.assertEqual(n0, 0)
+        self.assertEqual(out_clean, clean_raw)
+
+        # JSON com \u0000 escapado E byte 0x00 cru
+        dirty_raw = b'{"model":"deepseek/deepseek-v4.1-flash-1214-free","messages":[{"role":"user","content":"oi\\u0000mundo\x00!"}]}'
+        sanitized_bytes, n1 = routing.sanitize_json_payload_bytes(dirty_raw)
+        self.assertGreaterEqual(n1, 2)
+        self.assertNotIn(b"\x00", sanitized_bytes)
+        self.assertNotIn(b"\\u0000", sanitized_bytes)
+        self.assertEqual(json.loads(sanitized_bytes)["messages"][0]["content"], "oimundo!")
+
+        # 2) Teste ponta a ponta via HTTP /v1/chat/completions (exatamente como o OpenCode chama)
+        providers.add_credential("tokenrouter", "TR OK", "sk-tr-nul-test", priority=1)
+        providers.create_custom_model("tokenrouter", {
+            "external_model_id": "deepseek/deepseek-v4.1-flash-1214-free",
+            "display_name": "DeepSeek v4.1 Flash",
+            "capabilities": ["text", "reasoning"],
+        })
+
+        captured_bodies: list[bytes] = []
+
+        class _FakeUpstreamResp:
+            def __init__(self):
+                self.status = 200
+                self.headers = {"Content-Type": "application/json"}
+                self._buf = io.BytesIO(b'{"id":"chatcmpl-1","choices":[{"message":{"role":"assistant","content":"ok"}}]}')
+
+            def read(self, n: int = -1) -> bytes:
+                return self._buf.read(n)
+
+            def read1(self, n: int = 8192) -> bytes:
+                return self._buf.read(n)
+
+            def close(self) -> None:
+                pass
+
+        def fake_open(method, url, headers=None, body=None, timeout=None):
+            captured_bodies.append(body or b"")
+            return _FakeUpstreamResp()
+
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+        s.close()
+        httpd = server.make_server("127.0.0.1", port)
+        t = threading.Thread(target=httpd.serve_forever, daemon=True)
+        t.start()
+        try:
+            payload = {
+                "model": "deepseek/deepseek-v4.1-flash-1214-free--thinking-disabled",
+                "messages": [
+                    {"role": "system", "content": "Prompt com NUL\x00no meio"},
+                    {"role": "user", "content": "Arquivo UTF-16\x00\x00lido"},
+                ],
+                "tools": [{"type": "function", "function": {"name": "read", "description": "desc\x00x"}}],
+            }
+            raw_req = json.dumps(payload).encode("utf-8") + b""
+            # Tambem injeta um byte cru 0x00 dentro do texto JSON
+            raw_req = raw_req.replace(b"lido", b"li\x00do")
+            req = urllib.request.Request(
+                "http://127.0.0.1:%d/v1/chat/completions" % port,
+                data=raw_req,
+                headers={"Content-Type": "application/json", "User-Agent": "opencode/1.19"},
+                method="POST",
+            )
+            with mock.patch.object(routing.http_pool, "open_pooled_request", side_effect=fake_open):
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    self.assertEqual(r.status, 200)
+                    resp_data = json.loads(r.read().decode("utf-8"))
+            self.assertEqual(resp_data["choices"][0]["message"]["content"], "ok")
+            self.assertEqual(len(captured_bodies), 1)
+            sent = captured_bodies[0]
+            self.assertNotIn(b"\x00", sent)
+            self.assertNotIn(b"\\u0000", sent)
+            sent_obj = json.loads(sent.decode("utf-8"))
+            self.assertEqual(sent_obj["messages"][0]["content"], "Prompt com NULno meio")
+            self.assertEqual(sent_obj["messages"][1]["content"], "Arquivo UTF-16lido")
+            self.assertEqual(sent_obj["tools"][0]["function"]["description"], "descx")
+            self.assertEqual(sent_obj.get("thinking"), {"type": "disabled"})
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

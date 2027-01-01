@@ -411,6 +411,9 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": {"message": "Corpo muito grande", "type": "invalid_request_error"}}, 413)
             return
         raw_body = self.rfile.read(length) if length > 0 else b""
+        raw_nuls = raw_body.count(b"\x00")
+        if raw_nuls:
+            raw_body = raw_body.replace(b"\x00", b"")
         try:
             body = json.loads(raw_body.decode("utf-8"))
         except Exception:
@@ -420,6 +423,13 @@ class Handler(BaseHTTPRequestHandler):
             )
             self._json({"error": {"message": "JSON invalido", "type": "invalid_request_error"}}, 400)
             return
+        body, json_nuls = routing.sanitize_nul_chars(body)
+        if raw_nuls or json_nuls:
+            raw_body = json.dumps(body, ensure_ascii=False).encode("utf-8")
+            monitor.record_event(
+                kind="gateway", severity="info", agent=agent,
+                message="Sanitizado(s) %d caractere(s) NUL (U+0000) no prompt de %s." % (raw_nuls + json_nuls, agent),
+            )
         ref = body.get("model") if isinstance(body, dict) else None
         prompt_summary = monitor.extract_prompt_summary(body)
         if not isinstance(ref, str) or not ref.strip():
@@ -515,6 +525,9 @@ class Handler(BaseHTTPRequestHandler):
             self._anthropic_error(413, "Corpo muito grande")
             return
         raw_body = self.rfile.read(length) if length > 0 else b""
+        raw_nuls = raw_body.count(b"\x00")
+        if raw_nuls:
+            raw_body = raw_body.replace(b"\x00", b"")
         try:
             body = json.loads(raw_body.decode("utf-8"))
         except Exception:
@@ -524,6 +537,12 @@ class Handler(BaseHTTPRequestHandler):
             )
             self._anthropic_error(400, "JSON invalido")
             return
+        body, json_nuls = routing.sanitize_nul_chars(body)
+        if raw_nuls or json_nuls:
+            monitor.record_event(
+                kind="gateway", severity="info", agent=agent,
+                message="Sanitizado(s) %d caractere(s) NUL (U+0000) no prompt /v1/messages de %s." % (raw_nuls + json_nuls, agent),
+            )
         ref = body.get("model") if isinstance(body, dict) else None
         prompt_summary = monitor.extract_prompt_summary(body)
         if not isinstance(ref, str) or not ref.strip():

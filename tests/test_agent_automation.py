@@ -220,9 +220,18 @@ class AgentAutomationTests(unittest.TestCase):
              mock.patch.object(opencode_integration, "config_path", return_value=oc_file), \
              mock.patch.object(opencode_integration, "detected", return_value=True):
             res1 = agent_tools.sync_mcp_to_agents()
+            captured = {
+                str(p): p.read_text(encoding="utf-8", errors="replace")
+                for p in fake_home.rglob("*") if p.is_file()
+            }
             res2 = agent_tools.sync_mcp_to_agents()
+            after = {
+                str(p): p.read_text(encoding="utf-8", errors="replace")
+                for p in fake_home.rglob("*") if p.is_file()
+            }
 
         self.assertTrue(res1["ok"])
+        self.assertEqual(captured, after)
         self.assertIn("Claude CLI", res1["connected"])
         self.assertIn("Antigravity IDE / Gemini", res1["connected"])
         self.assertIn("Cursor", res1["connected"])
@@ -258,18 +267,6 @@ class AgentAutomationTests(unittest.TestCase):
         self.assertTrue((fake_home / ".claude" / "skills" / "antigravity-canalqb" / "SKILL.md").is_file())
         self.assertTrue((fake_home / ".gemini" / "antigravity" / "skills" / "antigravity-canalqb" / "SKILL.md").is_file())
         self.assertTrue((fake_home / ".cursor" / "rules" / "antigravity-canalqb.mdc").is_file())
-
-        # Segunda execucao e idempotente (nao altera arquivos)
-        captured = {
-            str(p): p.read_text(encoding="utf-8", errors="replace")
-            for p in fake_home.rglob("*") if p.is_file()
-        }
-        agent_tools.sync_mcp_to_agents()
-        after = {
-            str(p): p.read_text(encoding="utf-8", errors="replace")
-            for p in fake_home.rglob("*") if p.is_file()
-        }
-        self.assertEqual(captured, after)
         self.assertNotIn("results", res2)
         self.assertNotIn("skills_results", res2)
 

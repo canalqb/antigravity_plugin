@@ -355,3 +355,12 @@ todos os modulos IA que não precisam de tokens devem ficar em ativado, alias s�
 ## 48. é preciso criar um motor de direcionamento de token, quando um expira, calcular corretamente a migração do token para o proximo, baseado no fornecedor
 
 é preciso criar um motor de direcionamento de token, quando um expira, calcular corretamente a migração do token para o proximo, baseado no fornecedor
+
+## 49. corrija esta falha para o opencode: Error: Prompt text cannot contain a NUL (U+0000) character.
+
+```text
+corrija esta falha para o opencode
+Error: Prompt text cannot contain a NUL (U+0000) character. (request id: 20270101183040437732663tl55vwJQ)
+Build · deepseek/deepseek-v4.1-flash-1214-free (thinking=disabled) · 37.0s
+acontece com qualquer modelo
+```

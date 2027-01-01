@@ -234,6 +234,7 @@ def _try_model_once(model: dict, messages: list[dict], max_tokens: int = 32,
         payload.setdefault("max_tokens", max_tokens)
         if api_format != "anthropic":
             payload["stream"] = False
+    payload, _ = sanitize_nul_chars(payload)
     extra_headers = dict(config.get("headers")) if isinstance(config.get("headers"), dict) else {}
     if api_format == "anthropic":
         extra_headers.setdefault("anthropic-version", "2023-06-01")
@@ -645,11 +646,71 @@ def test_preference_model(task_type: str = "general") -> dict:
     return invoke(pref["primary_model_id"], task_type=task_type, origin="test_preference")
 
 
+def sanitize_nul_chars(value: Any) -> tuple[Any, int]:
+    """Remove caracteres NUL (U+0000) recursivamente de strings, listas e dicionarios.
+
+    Retorna (valor_limpo, quantidade_removida). Evita HTTP 400
+    'Prompt text cannot contain a NUL (U+0000) character' em agentes como o
+    OpenCode quando o historico ou leitura de arquivos UTF-16/binarios contem NUL.
+    """
+    if isinstance(value, str):
+        if "\x00" not in value:
+            return value, 0
+        cnt = value.count("\x00")
+        return value.replace("\x00", ""), cnt
+    if isinstance(value, list):
+        total = 0
+        changed = False
+        out_list = []
+        for item in value:
+            clean_item, n = sanitize_nul_chars(item)
+            if n:
+                total += n
+                changed = True
+            out_list.append(clean_item)
+        return (out_list if changed else value), total
+    if isinstance(value, dict):
+        total = 0
+        changed = False
+        out_dict: dict[Any, Any] = {}
+        for k, v in value.items():
+            clean_k, nk = sanitize_nul_chars(k)
+            clean_v, nv = sanitize_nul_chars(v)
+            if nk or nv:
+                total += nk + nv
+                changed = True
+            out_dict[clean_k] = clean_v
+        return (out_dict if changed else value), total
+    return value, 0
+
+
+def sanitize_json_payload_bytes(raw_body: bytes | None) -> tuple[bytes | None, int]:
+    """Remove bytes NUL (0x00) e escapes JSON \\u0000 de um payload HTTP antes de enviar ao upstream."""
+    if not raw_body:
+        return raw_body, 0
+    has_raw_nul = b"\x00" in raw_body
+    has_escaped_nul = b"\\u0000" in raw_body or b"\\U0000" in raw_body
+    if not has_raw_nul and not has_escaped_nul:
+        return raw_body, 0
+    removed = raw_body.count(b"\x00")
+    cleaned_bytes = raw_body.replace(b"\x00", b"") if has_raw_nul else raw_body
+    try:
+        parsed = json.loads(cleaned_bytes.decode("utf-8", errors="replace"))
+    except Exception:
+        return cleaned_bytes, removed
+    clean_obj, n_str = sanitize_nul_chars(parsed)
+    removed += n_str
+    if removed <= 0:
+        return raw_body, 0
+    return json.dumps(clean_obj, ensure_ascii=False).encode("utf-8"), removed
+
+
 def apply_relay_model_payload(provider_id: str, raw_body: bytes | None,
                               model_id_hint: str | None = None) -> bytes | None:
-    """Mescla o payload extra configurado no modelo e reescreve `model` para o parametro real do upstream."""
+    """Mescla o payload extra configurado no modelo, sanitiza NUL (U+0000) e reescreve `model`."""
     if not raw_body or not raw_body.strip():
         return raw_body
+    raw_body, _ = sanitize_json_payload_bytes(raw_body)
     try:
         body = json.loads(raw_body.decode("utf-8"))
     except Exception:
@@ -720,7 +781,18 @@ def relay_upstream_open(
         if hk.lower() == "x-cqb-model-id" and hv:
             model_hint = str(hv).strip()
             break
+    raw_body, nuls_removed = sanitize_json_payload_bytes(raw_body)
     raw_body = apply_relay_model_payload(provider_id, raw_body, model_id_hint=model_hint or None)
+    if nuls_removed > 0:
+        try:
+            from . import monitor
+            monitor.record_event(
+                kind="gateway", severity="info", agent="Gateway",
+                provider_id=provider_id, provider_name=str(provider.get("name") or provider_id),
+                message="Removido(s) %d caractere(s) NUL (U+0000) do prompt antes de enviar ao fornecedor." % nuls_removed,
+            )
+        except Exception:
+            pass
     auth_none = (provider.get("auth_type") or "bearer").lower() == "none"
     plan = token_router.plan_provider_route(provider_id, policy="auto", include_raw=True)
     initial_creds = list(plan.get("ordered_rows") or [])
