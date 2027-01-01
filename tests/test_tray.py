@@ -51,14 +51,8 @@ class TrayScriptTests(unittest.TestCase):
         cp = _run_ps(script)
         self.assertEqual(cp.returncode, 0, "erro de sintaxe no tray: %s%s" % (cp.stdout, cp.stderr))
 
-    def test_get_ui_url_opens_local_dashboard_from_systray(self):
-        """A systray abre o painel na mesma origem da API local.
-
-        Navegadores bloqueiam requisicoes automaticas de um site HTTPS para
-        http://127.0.0.1 (acesso a rede local), deixando a tela de onboarding
-        presa mesmo com o plugin e a systray em execucao. Abrindo
-        http://127.0.0.1:<web_port>/ o dashboard carrega sem gesto extra.
-        """
+    def test_get_ui_url_opens_official_site_from_systray(self):
+        """A systray abre https://antigravity.canalqb.com.br/ (e foca aba existente se ja aberta)."""
         fn = _extract_function("Get-UiUrl")
         ps = "\n".join([
             fn,
@@ -66,25 +60,29 @@ class TrayScriptTests(unittest.TestCase):
             "$with_site = Get-UiUrl",
             "$script:Status = $null",
             "$fallback = Get-UiUrl",
-            "$script:Status = [pscustomobject]@{ site_url = ''; web_port = 51000 }",
-            "$other_port = Get-UiUrl",
+            "$script:Status = [pscustomobject]@{ site_url = 'http://127.0.0.1:50998/'; web_port = 51000 }",
+            "$local_ignored = Get-UiUrl",
             "Write-Output ('SITE=' + $with_site)",
             "Write-Output ('FALLBACK=' + $fallback)",
-            "Write-Output ('OTHER=' + $other_port)",
+            "Write-Output ('LOCAL=' + $local_ignored)",
         ])
         cp = _run_ps(ps)
         self.assertEqual(cp.returncode, 0, cp.stdout + cp.stderr)
         lines = dict(line.split("=", 1) for line in cp.stdout.splitlines() if "=" in line)
-        self.assertEqual(lines.get("SITE"), "http://127.0.0.1:50998/")
-        self.assertEqual(lines.get("FALLBACK"), "http://127.0.0.1:50998/")
-        self.assertEqual(lines.get("OTHER"), "http://127.0.0.1:51000/")
+        self.assertEqual(lines.get("SITE"), "https://antigravity.canalqb.com.br/")
+        self.assertEqual(lines.get("FALLBACK"), "https://antigravity.canalqb.com.br/")
+        self.assertEqual(lines.get("LOCAL"), "https://antigravity.canalqb.com.br/")
 
-    def test_second_instance_opens_local_dashboard_and_about_shows_site(self):
+    def test_second_instance_and_double_click_open_official_site_and_esc_closes_form(self):
         text = TRAY.read_text(encoding="utf-8-sig", errors="replace")
         self.assertNotIn("ensure-server', '--open'", text)
         self.assertNotIn("Interface local: http://127.0.0.1", text)
         self.assertIn("https://antigravity.canalqb.com.br/", text)
-        self.assertIn("'http://127.0.0.1:' + $webPort + '/'", text)
+        self.assertIn("Focus-ExistingSiteTab", text)
+        self.assertIn("Add_MouseDoubleClick", text)
+        self.assertIn("$form.KeyPreview = $true", text)
+        self.assertIn("Keys]::Escape", text)
+        self.assertIn("$form.CancelButton = $cancel", text)
 
     def test_notification_toast_uses_own_aumid_and_registers_display_name(self):
         text = TRAY.read_text(encoding="utf-8-sig", errors="replace")

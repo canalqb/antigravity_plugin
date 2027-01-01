@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import sys
 import zipfile
 from pathlib import Path
 
@@ -72,6 +73,37 @@ def _build_package_zip() -> None:
             zf.write(path, "antigravity_plugin-main/" + rel.as_posix())
 
 
+def _export_public_agents_catalog() -> None:
+    """Exporta o catalogo publico de agentes de IA para site/agents-catalog.json (sem dados locais)."""
+    src_dir = str(ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    try:
+        from antigravity_plugin import editors
+        raw_items = list(editors.AI_AGENT_APPS) + list(editors._marketplace_agents())
+    except Exception:
+        return
+    public_items = []
+    for a in raw_items:
+        if not isinstance(a, dict):
+            continue
+        public_items.append({
+            "id": str(a.get("id") or ""),
+            "name": str(a.get("name") or ""),
+            "vendor": str(a.get("vendor") or ""),
+            "kind": str(a.get("kind") or ""),
+            "description": str(a.get("description") or ""),
+            "website": str(a.get("website") or ""),
+            "logo": str(a.get("logo") or ""),
+            "rating": int(a.get("rating") or 3),
+            "rating_label": str(a.get("rating_label") or ""),
+        })
+    (SITE / "agents-catalog.json").write_text(
+        json.dumps(public_items, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
+
+
 def main() -> int:
     src_ui = ROOT / "src" / "antigravity_plugin" / "ui.html"
     icon = ROOT / "assets" / "tray.ico"
@@ -109,6 +141,7 @@ def main() -> int:
     shutil.copyfile(og_image, SITE / "assets" / "og-image.jpg")
     installer = ROOT / "install" / "INSTALADOR.ps1"
     shutil.copyfile(installer, SITE / "INSTALADOR.ps1")
+    _export_public_agents_catalog()
     _build_package_zip()
     vf = ROOT / "VERSION"
     if vf.exists():

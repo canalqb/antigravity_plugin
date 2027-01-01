@@ -53,14 +53,47 @@ header.top .spacer{flex:1}
 .pill.err{background:#fdecea;color:var(--erro)}
 .pill.warn{background:#fff8e1;color:#8a6d00}
 nav.tabs{display:flex;gap:4px;padding:10px max(20px, calc((100% - 1280px)/2 + 20px)) 0;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--borda);position:sticky;top:var(--top-h,59px);z-index:19;box-shadow:0 2px 6px rgba(0,0,0,.04)}
-nav.tabs button{border:1px solid transparent;border-bottom:none;background:transparent;padding:9px 14px;border-radius:8px 8px 0 0;cursor:pointer;font-weight:600;color:var(--texto2);font-size:13px}
+nav.tabs button{border:1px solid transparent;border-bottom:none;background:transparent;padding:9px 13px;border-radius:8px 8px 0 0;cursor:pointer;font-weight:600;color:var(--texto2);font-size:13px;display:inline-flex;align-items:center;gap:6px}
+nav.tabs button .fas{font-size:12px;opacity:.85}
 nav.tabs button.active{background:var(--fundo);border-color:var(--borda);color:var(--verde-esc)}
+nav.tabs button.active .fas{opacity:1;color:var(--verde-esc)}
 main{padding:18px 20px 50px;max-width:1280px;margin:0 auto}
 section.tab{display:none}
 section.tab.active{display:block}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin-bottom:16px;align-items:stretch}
 .grid .card{height:100%;min-height:132px;display:flex;flex-direction:column;justify-content:center}
-.grid .card .lbl{min-height:2.4em;display:flex;align-items:flex-end;line-height:1.15}
+.grid .card .lbl{min-height:2.4em;display:flex;align-items:center;gap:7px;line-height:1.15}
+.ov-card-ico{width:28px;height:28px;border-radius:8px;background:#e9f7ee;color:var(--verde-esc);display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.ov-card-ico.b{background:#e3f2fd;color:#0b5fa5}
+.ov-card-ico.w{background:#fff8e1;color:#8a6d00}
+.ov-card-ico.p{background:#f3e8ff;color:#6b21a8}
+.provider-card.no-icon{border-color:rgba(211,47,47,.58);box-shadow:0 0 0 1px rgba(211,47,47,.16)}
+.prov-logo-wrap{display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1}
+.prov-logo-box{width:38px;height:38px;border-radius:9px;border:1px solid var(--borda);background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}
+.provider-card.no-icon .prov-logo-box{border-color:rgba(211,47,47,.45);background:#fff5f5}
+.prov-logo-img{width:24px;height:24px;object-fit:contain;display:block}
+.prov-logo-fallback{width:26px;height:26px;border-radius:6px;background:#fdecea;color:var(--erro);font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center}
+.mcp-card{display:flex;flex-direction:column;gap:8px;height:auto;min-height:0}
+.mcp-head-row{display:flex;align-items:center;gap:9px;min-width:0}
+.mcp-head-title{flex:1;min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;line-height:1.25}
+.mcp-head-title strong{font-size:14px;word-break:break-word}
+.mcp-head-meta{display:flex;align-items:center;gap:5px;flex-shrink:0}
+.star-vote-btn{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;border:1px solid var(--borda);background:#f7f9f8;color:#6c757d;cursor:pointer;font-size:12px;font-weight:700;line-height:1.35;transition:background .14s ease,border-color .14s ease,color .14s ease,transform .12s ease;flex-shrink:0}
+.star-vote-btn .fas{color:#adb5bd;font-size:12px;transition:color .14s ease,transform .14s ease}
+.star-vote-btn:hover{border-color:#e2c044;background:#fffdf4;color:#6b5200}
+.star-vote-btn:hover .fas{color:#e0a800;transform:scale(1.1)}
+.star-vote-btn.starred{border-color:#f0d58c;background:#fff8e1;color:#7a5600}
+.star-vote-btn.starred .fas{color:#f5b301}
+.star-vote-cnt{font-variant-numeric:tabular-nums}
+.ob-nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:14px 0 6px;padding-bottom:10px;border-bottom:1px solid var(--borda)}
+.ob-nav button{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;border:1px solid var(--borda);background:#fff;color:var(--texto2);font-weight:600;font-size:13px;cursor:pointer}
+.ob-nav button.active{background:var(--verde);border-color:var(--verde);color:#fff}
+.ob-nav button:hover:not(.active){background:#eef5f0;border-color:#9bdcae;color:var(--verde-esc)}
+.ob-caption{margin:4px 0 12px;font-size:13px;color:var(--verde-esc);font-weight:600}
+.help-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:10px}
+.help-card h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:15px;color:var(--texto)}
+.help-card h3 .fas{color:var(--verde-esc)}
+.help-code{background:#18201b;color:#f4f7f5;padding:10px 12px;border-radius:8px;font-family:Consolas,"Roboto Mono",monospace;font-size:12px;overflow:auto;border-left:4px solid var(--verde);margin:6px 0;white-space:pre-wrap;word-break:break-word}
 .grid .card .num{line-height:1.15}
 .grid .card .small{line-height:1.3;margin-top:2px}
 .card{background:var(--card);border:1px solid var(--borda);border-radius:var(--radius);padding:14px 16px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
@@ -310,16 +343,17 @@ body.has-notif-dock #toast{bottom:86px}
 </header>
 <div id="tray-banner" class="tray-banner hidden"></div>
 <nav class="tabs" id="tabs">
-  <button data-tab="overview" class="active">Visão geral</button>
-  <button data-tab="providers">Fornecedores</button>
-  <button data-tab="models">Modelos</button>
-  <button data-tab="antigravity">Modelos no Antigravity</button>
-  <button data-tab="agents">Agentes de IA</button>
-  <button data-tab="mcps">Lista de MCPs</button>
-  <button data-tab="skill">skill / Habilidades</button>
-  <button data-tab="editors" id="nav-editors" style="display:none">Editores de IA</button>
-  <button data-tab="notifications">Notificações</button>
-  <button data-tab="settings">Configurações</button>
+  <button data-tab="overview" class="active"><i class="fas fa-gauge-high" aria-hidden="true"></i> Visão geral</button>
+  <button data-tab="providers"><i class="fas fa-building" aria-hidden="true"></i> Fornecedores</button>
+  <button data-tab="models"><i class="fas fa-microchip" aria-hidden="true"></i> Modelos</button>
+  <button data-tab="antigravity"><i class="fas fa-rocket" aria-hidden="true"></i> Modelos no Antigravity</button>
+  <button data-tab="agents"><i class="fas fa-robot" aria-hidden="true"></i> Agentes de IA</button>
+  <button data-tab="mcps"><i class="fas fa-plug" aria-hidden="true"></i> Lista de MCPs</button>
+  <button data-tab="skill"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> skill / Habilidades</button>
+  <button data-tab="editors" id="nav-editors" style="display:none"><i class="fas fa-code" aria-hidden="true"></i> Editores de IA</button>
+  <button data-tab="notifications"><i class="fas fa-bell" aria-hidden="true"></i> Notificações</button>
+  <button data-tab="settings"><i class="fas fa-gear" aria-hidden="true"></i> Configurações</button>
+  <button data-tab="help"><i class="fas fa-circle-question" aria-hidden="true"></i> Ajuda</button>
 </nav>
 <aside class="ad-rail ad-rail-left" aria-label="Publicidade lateral esquerda"><div class="cqb-ad" data-ad-position="left"><span class="ad-label">Publicidade</span></div></aside>
 <aside class="ad-rail ad-rail-right" aria-label="Publicidade lateral direita"><div class="cqb-ad" data-ad-position="right"><span class="ad-label">Publicidade</span></div></aside>
@@ -334,6 +368,7 @@ body.has-notif-dock #toast{bottom:86px}
   <section class="tab" id="tab-editors"></section>
   <section class="tab" id="tab-notifications"></section>
   <section class="tab" id="tab-settings"></section>
+  <section class="tab" id="tab-help"></section>
   <div class="ad-horizontal" aria-label="Publicidade horizontal antes do rodapé"><div class="cqb-ad" data-ad-position="footer"><span class="ad-label">Publicidade</span></div></div>
   <footer class="foot"><div>Antigravity plugin canalqb · CanalQb · <a href="https://canalqb.com.br" target="_blank" rel="noopener noreferrer">canalqb.com.br</a> · <a href="sobre.html" onclick="openFooterPage('sobre');return false;">Sobre</a> · <a href="privacidade.html" onclick="openFooterPage('privacidade');return false;">Privacidade</a> · <a href="cookies.html" onclick="openFooterPage('cookies');return false;">Cookies</a> · <a href="termos.html" onclick="openFooterPage('termos');return false;">Termos</a> · <a href="contato.html" onclick="openFooterPage('contato');return false;">Contato</a></div><div class="foot-cafe">Considere me pagar um café: Pix <span class="mono">qrodrigob@gmail.com</span> e TXT <span class="mono">TSpUCvHPt9KnNSWoEVKzYNrWxDShjYPPTy</span></div></footer>
 </main>
@@ -384,6 +419,148 @@ function resolveApiBase(){
 }
 let API_BASE = resolveApiBase();
 const PRESENCE_API = "https://antigravity-presence.qrodrigob.workers.dev/";
+const STARS_API_BASE = PRESENCE_API.replace(/\/+$/, "");
+const starsState = { counts:{}, mine:new Set(), loaded:false, loading:false, sortByStars:{provider:false, model:false, mcp:false, skill:false} };
+function getStarClientId(){
+  try{
+    let id=localStorage.getItem("apc_star_client_id")||"";
+    if(/^[a-f0-9]{16,64}$/i.test(id)) return id.toLowerCase();
+    const bytes=new Uint8Array(16);
+    if(typeof crypto!=="undefined" && crypto.getRandomValues) crypto.getRandomValues(bytes);
+    else for(let i=0;i<bytes.length;i++) bytes[i]=Math.floor(Math.random()*256);
+    id=[...bytes].map(b=>b.toString(16).padStart(2,"0")).join("");
+    localStorage.setItem("apc_star_client_id", id);
+    return id;
+  }catch(e){ return "0123456789abcdef0123456789abcdef"; }
+}
+(function loadLocalStarsMine(){
+  try{
+    const raw=localStorage.getItem("apc_stars_mine");
+    if(raw){
+      const arr=JSON.parse(raw);
+      if(Array.isArray(arr)) arr.forEach(k=>starsState.mine.add(String(k)));
+    }
+  }catch(e){}
+})();
+function saveLocalStarsMine(){
+  try{ localStorage.setItem("apc_stars_mine", JSON.stringify([...starsState.mine])); }catch(e){}
+}
+function starKey(kind, itemId){
+  return String(kind||"").trim().toLowerCase() + ":" + String(itemId||"").trim().toLowerCase();
+}
+function starCount(kind, itemId){
+  const k=starKey(kind, itemId);
+  const remote=Number(starsState.counts[k]||0);
+  return Math.max(remote, starsState.mine.has(k)?1:0);
+}
+function isStarred(kind, itemId){
+  return starsState.mine.has(starKey(kind, itemId));
+}
+function starBtnHtml(kind, itemId){
+  const rawId=String(itemId||"").trim();
+  if(!rawId) return "";
+  const k=starKey(kind, rawId);
+  const starred=starsState.mine.has(k);
+  const cnt=starCount(kind, rawId);
+  const tip=starred
+    ? ("Você indicou este item ("+cnt+" estrela(s) no total) — clique para remover")
+    : ("Indicar / favoritar este item ("+cnt+" estrela(s) da comunidade)");
+  return `<button type="button" class="star-vote-btn${starred?" starred":""}" data-star-key="${esc(k)}" data-tip="${esc(tip)}" aria-label="${esc(tip)}" aria-pressed="${starred?"true":"false"}" onclick="toggleStar(${JSON.stringify(kind).replace(/"/g,'&quot;')},${JSON.stringify(rawId).replace(/"/g,'&quot;')},event)"><i class="fas fa-star" aria-hidden="true"></i><span class="star-vote-cnt">${cnt.toLocaleString("pt-BR")}</span></button>`;
+}
+function sortByStarsBtnHtml(kind){
+  const active=!!starsState.sortByStars[kind];
+  const tip=active
+    ? "Ordenado por melhores indicações (mais estrelas) — clique para voltar à ordem padrão"
+    : "Organizar por melhores indicações (mais estrelas da comunidade)";
+  return `<button type="button" class="btn sm ${active?"":"sec"}" data-sort-stars="${esc(kind)}" data-tip="${esc(tip)}" aria-pressed="${active?"true":"false"}" onclick="toggleSortByStars('${esc(kind)}')"><i class="fas fa-star" aria-hidden="true"></i> Melhores indicações</button>`;
+}
+function sortItemsByStars(kind, list, idGetter){
+  if(!starsState.sortByStars[kind]) return list;
+  return [...list].sort((a,b)=>{
+    const db=starCount(kind, idGetter(b));
+    const da=starCount(kind, idGetter(a));
+    if(db!==da) return db-da;
+    return 0;
+  });
+}
+function updateStarButtonsDom(key, starred, cnt){
+  document.querySelectorAll('.star-vote-btn[data-star-key]').forEach(btn=>{
+    if(btn.getAttribute("data-star-key")!==key) return;
+    btn.classList.toggle("starred", !!starred);
+    btn.setAttribute("aria-pressed", starred?"true":"false");
+    const tip=starred
+      ? ("Você indicou este item ("+cnt+" estrela(s) no total) — clique para remover")
+      : ("Indicar / favoritar este item ("+cnt+" estrela(s) da comunidade)");
+    btn.setAttribute("data-tip", tip);
+    btn.setAttribute("aria-label", tip);
+    const span=btn.querySelector(".star-vote-cnt");
+    if(span) span.textContent=Number(cnt||0).toLocaleString("pt-BR");
+  });
+}
+async function loadGlobalStars(){
+  if(starsState.loading) return;
+  starsState.loading=true;
+  try{
+    const cid=getStarClientId();
+    const r=await fetch(STARS_API_BASE + "/stars?client_id=" + encodeURIComponent(cid), {cache:"no-store"});
+    if(r && r.ok){
+      const d=await r.json();
+      if(d && d.counts && typeof d.counts==="object"){
+        starsState.counts=d.counts;
+      }
+      if(d && Array.isArray(d.mine)){
+        starsState.mine=new Set(d.mine.map(String));
+        saveLocalStarsMine();
+      }
+      starsState.loaded=true;
+      document.querySelectorAll('.star-vote-btn[data-star-key]').forEach(btn=>{
+        const k=btn.getAttribute("data-star-key")||"";
+        const starred=starsState.mine.has(k);
+        const cnt=Math.max(Number(starsState.counts[k]||0), starred?1:0);
+        updateStarButtonsDom(k, starred, cnt);
+      });
+    }
+  }catch(e){}
+  finally{ starsState.loading=false; }
+}
+async function toggleStar(kind, itemId, ev){
+  if(ev && ev.stopPropagation) ev.stopPropagation();
+  const k=starKey(kind, itemId);
+  const nextStarred=!starsState.mine.has(k);
+  const prevCnt=starCount(kind, itemId);
+  const nextCnt=Math.max(0, prevCnt + (nextStarred ? 1 : -1));
+  if(nextStarred) starsState.mine.add(k); else starsState.mine.delete(k);
+  starsState.counts[k]=nextCnt;
+  saveLocalStarsMine();
+  updateStarButtonsDom(k, nextStarred, nextCnt);
+  if(starsState.sortByStars[kind]) rerenderStarredKind(kind);
+  try{
+    const r=await fetch(STARS_API_BASE + "/stars/toggle", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({kind, item_id:String(itemId||"").trim().toLowerCase(), client_id:getStarClientId(), starred:nextStarred}),
+    });
+    if(r && r.ok){
+      const d=await r.json();
+      if(d && typeof d.count==="number"){
+        starsState.counts[k]=Math.max(0, d.count);
+        updateStarButtonsDom(k, nextStarred, starsState.counts[k]);
+        if(starsState.sortByStars[kind]) rerenderStarredKind(kind);
+      }
+    }
+  }catch(e){}
+}
+function rerenderStarredKind(kind){
+  if(kind==="provider") renderProviders();
+  else if(kind==="model") renderModels();
+  else if(kind==="mcp") renderMcps();
+  else if(kind==="skill") renderSkill();
+}
+function toggleSortByStars(kind){
+  starsState.sortByStars[kind]=!starsState.sortByStars[kind];
+  if(!starsState.loaded) loadGlobalStars().then(()=>rerenderStarredKind(kind));
+  rerenderStarredKind(kind);
+}
 function cleanLocationBar(){
   try{
     const cleanPath=location.pathname || "/";
@@ -418,6 +595,18 @@ const ICONS = {
   folder:'fa-folder-open',
   bell:'fa-bell',
   chevronDown:'fa-chevron-down',
+  star:'fa-star',
+  help:'fa-circle-question',
+  robot:'fa-robot',
+  plug:'fa-plug',
+  microchip:'fa-microchip',
+  building:'fa-building',
+  users:'fa-users',
+  desktop:'fa-desktop',
+  network:'fa-network-wired',
+  gauge:'fa-gauge-high',
+  rocket:'fa-rocket',
+  gear:'fa-gear',
 };
 function ico(name){
   const cls=ICONS[name]||"fa-circle-info";
@@ -643,23 +832,33 @@ async function renderOverview(){
   const proxyEndpoint=svc.endpoint||("http://"+bind+":"+s.port);
   const apiEndpoint="http://"+bind+":"+s.web_port;
   const siteUrl=s.site_url||"https://antigravity.canalqb.com.br/";
+  const svcRunning=!!s.service_running || String(svc.status||"").toLowerCase()==="running";
+  const svcBadge=svcRunning?'<span class="pill ok">Conectado e pronto</span>':'<span class="pill err">Parado no momento</span>';
+  const humanMsg=svcRunning
+    ? `Seu computador já está conectado ao <strong>Antigravity IDE</strong> pela porta <span class="mono">${esc(s.port)}</span>. Pode ficar tranquilo: todos os seus tokens e chaves de API ficam guardados com criptografia local do Windows (DPAPI) e <strong>nunca saem do seu PC</strong>.`
+    : `O serviço local está pausado no momento. Clique no botão <strong>Iniciar</strong> ao lado para reconectar o Antigravity IDE pela porta <span class="mono">${esc(s.port)}</span>. Suas chaves continuam protegidas localmente (DPAPI) e nunca saem do seu computador.`;
   el.innerHTML = `
   <div class="grid">
-    <div class="card"><div class="lbl">Fornecedores</div><div class="num">${c.providers}</div></div>
-    <div class="card"><div class="lbl">Credenciais</div><div class="num">${c.credentials}</div></div>
-    <div class="card"><div class="lbl">Modelos disponíveis</div><div class="num">${c.models_available}</div><div class="small">${c.models} cadastrados · ${c.models_active} ativos</div></div>
-    <div class="card"><div class="lbl">Modelos locais</div><div class="num">${c.models_local}</div><div class="small">Ollama / offline</div></div>
-    <div class="card"><div class="lbl">Total de usuários ativos no momento</div><div class="num" id="ov-active-users">—</div><div class="small" id="ov-active-users-note">Carregando contagem...</div></div>
-    <div class="card"><div class="lbl">MCPs conectados</div><div class="num" id="ov-mcps">—</div><div class="small">Lista de MCPs</div></div>
-    <div class="card"><div class="lbl">SKILL / Habilidades</div><div class="num" id="ov-skills">—</div><div class="small">Recursos do plugin</div></div>
-    <div class="card"><div class="lbl">Porta de acesso (systray)</div><div class="num">${s.port}</div><div class="small">${esc(bind)} · API local em ${s.web_port}</div></div>
+    <div class="card"><div class="lbl"><span class="ov-card-ico"><i class="fas fa-building" aria-hidden="true"></i></span>Fornecedores</div><div class="num">${c.providers}</div></div>
+    <div class="card"><div class="lbl"><span class="ov-card-ico w"><i class="fas fa-key" aria-hidden="true"></i></span>Credenciais</div><div class="num">${c.credentials}</div></div>
+    <div class="card"><div class="lbl"><span class="ov-card-ico"><i class="fas fa-microchip" aria-hidden="true"></i></span>Modelos disponíveis</div><div class="num">${c.models_available}</div><div class="small">${c.models} cadastrados · ${c.models_active} ativos</div></div>
+    <div class="card"><div class="lbl"><span class="ov-card-ico b"><i class="fas fa-desktop" aria-hidden="true"></i></span>Modelos locais</div><div class="num">${c.models_local}</div><div class="small">Ollama / offline</div></div>
+    <div class="card"><div class="lbl"><span class="ov-card-ico p"><i class="fas fa-users" aria-hidden="true"></i></span>Total de usuários ativos no momento</div><div class="num" id="ov-active-users">—</div><div class="small" id="ov-active-users-note">Carregando contagem...</div></div>
+    <div class="card"><div class="lbl"><span class="ov-card-ico b"><i class="fas fa-plug" aria-hidden="true"></i></span>MCPs conectados</div><div class="num" id="ov-mcps">—</div><div class="small">Lista de MCPs</div></div>
+    <div class="card"><div class="lbl"><span class="ov-card-ico p"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i></span>SKILL / Habilidades</div><div class="num" id="ov-skills">—</div><div class="small">Recursos do plugin</div></div>
+    <div class="card"><div class="lbl"><span class="ov-card-ico w"><i class="fas fa-network-wired" aria-hidden="true"></i></span>Porta de acesso (systray)</div><div class="num">${s.port}</div><div class="small">${esc(bind)} · API local em ${s.web_port}</div></div>
   </div>
   <div class="card">
-    <div class="row between">
-      <div><h3>Proxy local do Antigravity IDE (obrigatório neste computador)</h3>
-      <div class="small">Estado: <strong>${esc(svc.status||"desconhecido")}</strong> · PID ${esc(svc.pid||"—")} · Proxy IDE: <span class="mono">${esc(proxyEndpoint)}</span> · API local: <span class="mono">${esc(apiEndpoint)}</span></div>
-      <div class="small">O Antigravity IDE instalado neste PC conecta na porta configurada na systray (<span class="mono">${esc(proxyEndpoint)}</span>); os tokens ficam protegidos localmente (DPAPI) e nunca vão para a internet. A interface web vem de <span class="mono">${esc(siteUrl)}</span> e conversa com a API local em <span class="mono">${esc(apiEndpoint)}</span>.</div>
-      <div class="small">Última sincronização: ${fmtDate(s.last_sync)}</div></div>
+    <div class="row between" style="align-items:flex-start">
+      <div style="flex:1;min-width:260px">
+        <div class="row" style="gap:8px;margin-bottom:6px">
+          <h3 style="margin:0"><i class="fas fa-shield-halved" style="color:var(--verde-esc);margin-right:6px" aria-hidden="true"></i>Conexão local com o Antigravity IDE</h3>
+          ${svcBadge}
+        </div>
+        <div class="small" style="color:var(--texto);line-height:1.55;margin-bottom:6px">${humanMsg}</div>
+        <div class="small">Esta página (<span class="mono">${esc(siteUrl)}</span>) conversa diretamente com o aplicativo instalado no seu PC (<span class="mono">${esc(apiEndpoint)}</span>) e com o proxy do IDE (<span class="mono">${esc(proxyEndpoint)}</span> · PID ${esc(svc.pid||"—")}).</div>
+        <div class="small" style="margin-top:4px">Última sincronização dos catálogos: <strong>${fmtDate(s.last_sync)}</strong></div>
+      </div>
       <div class="row">
         <button class="btn sec ico" data-tip="Iniciar serviço do proxy local" aria-label="Iniciar serviço do proxy local" onclick="svcAction('start')">${ico("play")}</button>
         <button class="btn sec ico" data-tip="Parar serviço do proxy local" aria-label="Parar serviço do proxy local" onclick="svcAction('stop')">${ico("stop")}</button>
@@ -675,10 +874,12 @@ async function renderOverview(){
     <button class="btn sec ico" data-tip="Abrir aba Fornecedores e tokens" aria-label="Gerenciar fornecedores e tokens" onclick="showTab('providers')">${ico("key")}</button>
     <button class="btn sec ico" data-tip="Abrir aba Modelos para pesquisar" aria-label="Pesquisar modelos" onclick="showTab('models')">${ico("eye")}</button>
     <button class="btn sec ico" data-tip="Abrir aba Modelos no Antigravity" aria-label="Abrir Modelos no Antigravity" onclick="showTab('antigravity')">${ico("spark")}</button>
+    <button class="btn sec" data-tip="Ver guia de uso do site e tutorial do Ollama local" onclick="showTab('help')">${ico("help")} Ajuda e Ollama</button>
   </div>
   <div class="small" style="margin-top:10px">Complemento em <span class="mono">${esc(s.addon_path)}</span> · Dados em <span class="mono">${esc(s.data_dir)}</span> · ${s.addon_ready?"complemento pronto":"<span style='color:#d32f2f'>complemento não encontrado</span>"}</div>`;
   loadActiveUsers();
   loadOverviewCounts();
+  if(!starsState.loaded) loadGlobalStars();
   if(!window.__presencePoll){
     window.__presencePoll = setInterval(()=>{
       if(document.getElementById("ov-active-users")) loadActiveUsers();
@@ -757,11 +958,45 @@ function providerSearchText(p){
     (p.credential_count||0)+" tokens",(p.model_count||0)+" modelos",
     creds.map(c=>[c.label,c.secret_mask,c.status,c.last_error_message_safe||""].join(" ")).join(" ")].join(" ");
 }
+function providerLogoUrl(p){
+  const cands=[p&&p.logo, p&&p.token_url, p&&p.docs_url, p&&p.base_url];
+  for(const raw of cands){
+    const s=String(raw||"").trim();
+    if(!/^https?:\/\//i.test(s)) continue;
+    try{
+      const u=new URL(s);
+      const host=(u.hostname||"").toLowerCase();
+      if(!host || host==="127.0.0.1" || host==="localhost" || !host.includes(".")) continue;
+      if(raw===p.logo) return s;
+      const parts=host.split(".");
+      const rootHost=parts.length>2 && /^(api|router|inference|integrate|models|gateway|open|console|platform|build|cloud|ai|docs|developers)$/.test(parts[0])
+        ? parts.slice(1).join(".")
+        : host;
+      return "https://www.google.com/s2/favicons?domain="+encodeURIComponent(rootHost)+"&sz=64";
+    }catch(e){}
+  }
+  return "";
+}
+function onProvLogoError(img){
+  try{
+    img.style.display="none";
+    if(img.nextElementSibling) img.nextElementSibling.style.display="flex";
+    const card=img.closest && img.closest(".provider-card");
+    if(card) card.classList.add("no-icon");
+  }catch(e){}
+}
 function renderProviders(){
   const el=document.getElementById("tab-providers");
-  const cards=state.providers.map(p=>{
+  const sortedProvs=typeof sortItemsByStars==="function" ? sortItemsByStars("provider", state.providers||[], p=>p.id) : (state.providers||[]);
+  const cards=sortedProvs.map(p=>{
     const creds=state.creds[p.id]||[];
     const sText=providerSearchText(p).toLowerCase();
+    const logoUrl=providerLogoUrl(p);
+    const initials=String(p.name||"?").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"AI";
+    const logoBox=logoUrl
+      ? `<div class="prov-logo-box" aria-hidden="true"><img class="prov-logo-img" src="${esc(logoUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="onProvLogoError(this)"><span class="prov-logo-fallback" style="display:none">${esc(initials)}</span></div>`
+      : `<div class="prov-logo-box" aria-hidden="true"><span class="prov-logo-fallback">${esc(initials)}</span></div>`;
+    const starHtml=typeof starBtnHtml==="function" ? starBtnHtml("provider", p.id) : "";
     const credHtml=creds.length? creds.map(c=>`
       <div class="cred" data-search="${esc([c.label,c.secret_mask,c.status,c.last_error_message_safe||"",c.priority].join(" ").toLowerCase())}">
         <div class="row between">
@@ -782,13 +1017,17 @@ function renderProviders(){
         <span>${ico("key")} Tokens (${p.credential_count}) — ${isOpen?"ocultar":"exibir"} lista de tokens</span>
         <span class="cred-chevron">${isOpen?"▴":"▾"}</span>
       </div>`;
-    return `<div class="card provider-card" data-provider-id="${esc(p.id)}" data-search="${esc(sText)}">
+    return `<div class="card provider-card${logoUrl?"":" no-icon"}" data-provider-id="${esc(p.id)}" data-search="${esc(sText)}">
       <div class="prov-head">
-        <div><h3>${esc(p.name)} <span class="tag b">${esc(p.provider_type)}</span></h3>
-          <div class="small mono">${esc(p.base_url||"— (configure em Editar fornecedor)")}</div>
-          <div class="small">${p.model_count} modelos (${p.active_model_count} ativos) · ${p.credential_count} token(s) · sincronização: ${esc(p.sync_status||"—")} ${p.last_sync_at?("em "+fmtDate(p.last_sync_at)):""}</div>
+        <div class="prov-logo-wrap">
+          ${logoBox}
+          <div style="min-width:0;flex:1"><h3>${esc(p.name)} <span class="tag b">${esc(p.provider_type)}</span></h3>
+            <div class="small mono">${esc(p.base_url||"— (configure em Editar fornecedor)")}</div>
+            <div class="small">${p.model_count} modelos (${p.active_model_count} ativos) · ${p.credential_count} token(s) · sincronização: ${esc(p.sync_status||"—")} ${p.last_sync_at?("em "+fmtDate(p.last_sync_at)):""}</div>
+          </div>
         </div>
-        <div class="row">
+        <div class="row" style="gap:6px;flex-shrink:0">
+          ${starHtml}
           <label class="check" data-tip="Ativar ou desativar este fornecedor"><input type="checkbox" ${p.enabled?"checked":""} onchange="toggleProvider('${esc(p.id)}', this.checked)"> ativo</label>
         </div>
       </div>
@@ -852,9 +1091,10 @@ function renderProviders(){
     </div>
     <div class="hint">Todos os fornecedores conhecidos já estão cadastrados. Clique em <strong>Adicionar token</strong> para liberar os modelos de cada um; para endpoints que dependem de configuração (ex.: Cloudflare com ACCOUNT_ID, Portkey, LiteLLM), use <strong>Editar fornecedor</strong>. As listas exibem até 5 itens por vez e rolam; use a pesquisa para filtrar qualquer palavra de qualquer coluna.</div>
     ${issuesBox}
-    <div class="toolbar"><input id="prov-search" class="searchbox" placeholder="Filtrar fornecedores e tokens (qualquer palavra)..." value="${esc(state.provSearch)}" oninput="state.provSearch=this.value; filterProviders()"><span class="small" id="prov-count"></span></div>
+    <div class="toolbar"><input id="prov-search" class="searchbox" placeholder="Filtrar fornecedores e tokens (qualquer palavra)..." value="${esc(state.provSearch)}" oninput="state.provSearch=this.value; filterProviders()">${typeof sortByStarsBtnHtml==="function"?sortByStarsBtnHtml("provider"):""}<span class="small" id="prov-count"></span></div>
     <div class="providers-wrap"><div class="providers" id="prov-list">${cards}</div></div>`;
   filterProviders();
+  if(typeof loadGlobalStars==="function" && !starsState.loaded) loadGlobalStars();
 }
 function focusProviderSearch(name){
   state.provSearch=name||"";
@@ -1091,9 +1331,10 @@ function renderModels(){
   const el=document.getElementById("tab-models");
   const provOpts=state.providers.map(p=>`<option value="${esc(p.id)}" ${state.filters.provider===p.id?"selected":""}>${esc(p.name)}</option>`).join("");
   const caps=["text","vision","image","audio","video","tools","reasoning","coding","embedding","rerank"];
-  const rows=state.models.map(m=>`
+  const sortedModels=typeof sortItemsByStars==="function" ? sortItemsByStars("model", state.models||[], m=>m.external_model_id||m.id) : (state.models||[]);
+  const rows=sortedModels.map(m=>`
     <tr data-search="${esc(modelSearchText(m))}">
-      <td><strong>${esc(m.display_name)}</strong><div class="small mono">${esc(m.external_model_id)}</div></td>
+      <td><div class="row" style="gap:6px;align-items:center;flex-wrap:nowrap">${typeof starBtnHtml==="function"?starBtnHtml("model", m.external_model_id||m.id):""}<div><strong>${esc(m.display_name)}</strong><div class="small mono">${esc(m.external_model_id)}</div></div></div></td>
       <td>${esc(m.provider_name)} ${m.is_local?'<span class="tag b">local</span>':''}</td>
       <td>${tagCaps(m.capabilities)}</td>
       <td class="small">${m.context_window?Number(m.context_window).toLocaleString("pt-BR"):"—"}${m.output_limit?" / "+Number(m.output_limit).toLocaleString("pt-BR"):""}</td>
@@ -1109,6 +1350,7 @@ function renderModels(){
     <div class="row between" style="margin-bottom:8px">
       <h2 class="sec" style="margin:0">Pesquisa e filtros de modelos</h2>
       <div class="row">
+        ${typeof sortByStarsBtnHtml==="function"?sortByStarsBtnHtml("model"):""}
         <button class="btn sec ico" data-tip="Executar re-teste imediato nos modelos indisponíveis" aria-label="Re-testar indisponíveis agora" onclick="retestUnavailableNow()">${ico("refresh")}</button>
         <button class="btn ico" data-tip="Cadastrar um novo modelo customizado" aria-label="Adicionar modelo customizado" onclick="openAddModelModal()">${ico("plus")}</button>
       </div>
@@ -1611,10 +1853,11 @@ function renderAgents(){
       </div>
     </div>`;
   }).join("");
-  el.innerHTML=`<div class="row between" style="flex-wrap:wrap;gap:8px;margin-bottom:8px">
+  el.innerHTML=`<div class="row between" style="flex-wrap:wrap;gap:8px;margin-bottom:4px">
       <h2 class="sec" style="margin:0">Agentes e editores de IA</h2>
       <span class="pill ok">${detected} instalado(s) de ${listed.length}</span>
     </div>
+    <div class="ob-caption">Escolha seu cérebro para usar com nosso sistema na instalação.</div>
     <div class="hint">Catálogo completo com forks do VS Code, editores em nuvem e extensões de agentes de IA. Os detectados neste computador aparecem sempre primeiro, com o logo ativo. Os que não estão instalados aparecem com o logo apagado e um botão para abrir o site oficial de download. A nota de 1 a 5 aparece antes do nome, com a estrela preenchida em 5 faixas verticais.</div>
     <div class="agents-grid">${cards||'<div class="small">Catálogo indisponível no momento.</div>'}</div>`;
 }
@@ -2043,19 +2286,25 @@ function renderMcps(){
   }
   const body = document.getElementById("mcps-body");
   if(!body) return;
-  const items = d.items || [];
+  const rawItems = d.items || [];
+  const items = typeof sortItemsByStars==="function" ? sortItemsByStars("mcp", rawItems, it=>it.name||it.url||"") : rawItems;
+  const sortBtn = typeof sortByStarsBtnHtml==="function" ? sortByStarsBtnHtml("mcp") : "";
   const cards = items.length ? items.map(it=>{
     const kind = it.kind || "";
     const kindCls = kind === "Cliente" ? "v" : "";
     const sources = (it.sources||[]).map(x=>`<span class="tag">${esc(x)}</span>`).join("");
     const url = it.url || "";
-    return `<div class="card" style="display:flex;gap:10px;align-items:flex-start;height:auto;min-height:0">
-      <div class="agent-logo-box" style="width:40px;height:40px;border-radius:9px" aria-hidden="true">${mcpLogoHtml(it)}</div>
-      <div class="agent-body">
-        <div class="agent-title">${mcpRatingHtml(it.rating)}<strong style="font-size:14px">${esc(it.name||"")}</strong><span class="tag ${kindCls}">${esc(kind||"MCP")}</span></div>
-        <div class="small agent-desc" style="color:var(--texto)">${esc(it.description||"Sem descrição disponível.")}</div>
+    const starHtml = typeof starBtnHtml==="function" ? starBtnHtml("mcp", it.name||url) : "";
+    return `<div class="card mcp-card">
+      <div class="mcp-head-row">
+        <div class="agent-logo-box" style="width:36px;height:36px;border-radius:8px" aria-hidden="true">${mcpLogoHtml(it)}</div>
+        <div class="mcp-head-title"><strong style="font-size:14px">${esc(it.name||"")}</strong><span class="tag ${kindCls}">${esc(kind||"MCP")}</span></div>
+        <div class="mcp-head-meta">${mcpRatingHtml(it.rating)}${starHtml}</div>
+      </div>
+      <div class="small agent-desc" style="color:var(--texto)">${esc(it.description||"Sem descrição disponível.")}</div>
+      <div class="row between" style="gap:6px;align-items:center">
         <div>${sources}</div>
-        ${url?`<div><a class="small" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir página original de ${esc(it.name||"MCP")}">Abrir página do MCP</a></div>`:""}
+        ${url?`<a class="small" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir página original de ${esc(it.name||"MCP")}">Abrir página do MCP</a>`:""}
       </div>
     </div>`;
   }).join("") : `<div class="card"><div class="small">Nenhum MCP encontrado para os filtros escolhidos.</div></div>`;
@@ -2065,6 +2314,7 @@ function renderMcps(){
     <div class="row" style="justify-content:space-between;margin-top:10px;align-items:center">
       <span class="small">${Number(d.total||0).toLocaleString("pt-BR")} resultado(s) · página ${d.page} de ${d.total_pages}</span>
       <span class="row" style="gap:6px">
+        ${sortBtn}
         <button class="btn sec sm" ${disabledPrev} onclick="gotoMcpsPage(${d.page-1})">Anterior</button>
         <button class="btn sec sm" ${disabledNext} onclick="gotoMcpsPage(${d.page+1})">Próxima</button>
       </span>
@@ -2169,21 +2419,25 @@ function renderSkill(){
   }
   const body=document.getElementById("skills-body");
   if(!body) return;
-  const items=Array.isArray(d.items)?d.items:[];
+  const rawItems=Array.isArray(d.items)?d.items:[];
+  const items=typeof sortItemsByStars==="function" ? sortItemsByStars("skill", rawItems, it=>it.name||it.url||"") : rawItems;
+  const sortBtn=typeof sortByStarsBtnHtml==="function" ? sortByStarsBtnHtml("skill") : "";
   const cards=items.length?items.map(it=>{
     const safe=skillsSafeUrl(it.url);
     const name=String(it.name||"Habilidade sem nome");
     const title=safe?`<a href="${esc(safe)}" target="_blank" rel="noopener noreferrer">${esc(name)}</a>`:esc(name);
     const sources=(it.sources||[]).map(x=>`<span class="tag">${esc(x)}</span>`).join("");
-    return `<div class="card" style="display:flex;gap:10px;align-items:flex-start;height:auto;min-height:0">
-      <div class="agent-logo-box" style="width:44px;height:44px;border-radius:10px" aria-hidden="true">${skillsLogoHtml(it)}</div>
-      <div class="agent-body">
-        <div class="agent-title"><strong style="font-size:13px">${title}</strong></div>
-        <div class="small agent-desc">${esc(it.description||"Sem descrição disponível.")}</div>
-        <div class="row between" style="gap:6px;margin-top:4px;align-items:center">
-          <span class="row" style="gap:4px;flex-wrap:wrap">${sources}</span>
-          ${safe?`<a class="small" href="${esc(safe)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir página original de ${esc(name)}" data-tip="Abrir página original da habilidade">Abrir</a>`:""}
-        </div>
+    const starHtml=typeof starBtnHtml==="function" ? starBtnHtml("skill", name||safe) : "";
+    return `<div class="card mcp-card">
+      <div class="mcp-head-row">
+        <div class="agent-logo-box" style="width:38px;height:38px;border-radius:9px" aria-hidden="true">${skillsLogoHtml(it)}</div>
+        <div class="mcp-head-title"><strong style="font-size:13px">${title}</strong></div>
+        <div class="mcp-head-meta">${starHtml}</div>
+      </div>
+      <div class="small agent-desc">${esc(it.description||"Sem descrição disponível.")}</div>
+      <div class="row between" style="gap:6px;margin-top:auto;align-items:center">
+        <span class="row" style="gap:4px;flex-wrap:wrap">${sources}</span>
+        ${safe?`<a class="small" href="${esc(safe)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir página original de ${esc(name)}" data-tip="Abrir página original da habilidade">Abrir</a>`:""}
       </div>
     </div>`;
   }).join(""):`<div class="card"><div class="small">Nenhuma habilidade encontrada para os filtros escolhidos.</div></div>`;
@@ -2192,6 +2446,7 @@ function renderSkill(){
   body.innerHTML=`<div class="row between" style="margin-top:10px;align-items:center">
       <span class="small">${Number(d.total||0).toLocaleString("pt-BR")} resultado(s) · página ${d.page} de ${d.total_pages}</span>
       <span class="row" style="gap:6px">
+        ${sortBtn}
         <button type="button" class="btn sec sm" ${disabledPrev} onclick="gotoSkillsPage(${d.page-1})">Anterior</button>
         <button type="button" class="btn sec sm" ${disabledNext} onclick="gotoSkillsPage(${d.page+1})">Próxima</button>
       </span>
@@ -2470,15 +2725,17 @@ function renderSettingsMcps(){
     const desc=String(it.description||"Sem descrição disponível.");
     const vendor=settingsMcpVendor(it);
     const title=safe?`<a href="${esc(safe)}" target="_blank" rel="noopener noreferrer">${esc(name)}</a>`:esc(name);
-    return `<div class="card" style="display:flex;gap:10px;align-items:flex-start;height:auto;min-height:0">
-      <div class="agent-logo-box" style="width:40px;height:40px;border-radius:9px" aria-hidden="true">${mcpLogoHtml(it)}</div>
-      <div class="agent-body">
-        <div class="agent-title">${mcpRatingHtml(it.rating)}<strong style="font-size:13px">${title}</strong></div>
-        <div class="small agent-desc">${esc(desc)}</div>
-        <div class="row between" style="gap:6px;margin-top:4px;align-items:center">
-          <span class="small agent-vendor"><span class="tag ${kindCls}">${esc(kind)}</span> ${esc(vendor)}</span>
-          ${safe?`<a class="small" href="${esc(safe)}" target="_blank" rel="noopener noreferrer" data-tip="Abrir página original do MCP">Abrir</a>`:""}
-        </div>
+    const starHtml=typeof starBtnHtml==="function" ? starBtnHtml("mcp", name||safe) : "";
+    return `<div class="card" style="display:flex;flex-direction:column;gap:8px;height:auto;min-height:0">
+      <div class="mcp-head-row">
+        <div class="agent-logo-box" style="width:36px;height:36px;border-radius:8px" aria-hidden="true">${mcpLogoHtml(it)}</div>
+        <div class="mcp-head-title"><strong style="font-size:13px">${title}</strong></div>
+        <div class="mcp-head-meta">${mcpRatingHtml(it.rating)}${starHtml}</div>
+      </div>
+      <div class="small agent-desc">${esc(desc)}</div>
+      <div class="row between" style="gap:6px;margin-top:auto;align-items:center">
+        <span class="small agent-vendor"><span class="tag ${kindCls}">${esc(kind)}</span> ${esc(vendor)}</span>
+        ${safe?`<a class="small" href="${esc(safe)}" target="_blank" rel="noopener noreferrer" data-tip="Abrir página original do MCP">Abrir</a>`:""}
       </div>
     </div>`;
   }).join("");
@@ -2589,8 +2846,94 @@ async function saveRetestInterval(){
   try{await api("POST","/api/settings",{key:"unavailable_retest_interval_min", value:document.getElementById("st-retest").value}); toast("Intervalo de re-teste automático salvo","ok");}catch(e){}
 }
 
+// ---------------- HELP / AJUDA E OLLAMA
+function renderHelp(){
+  const el=document.getElementById("tab-help");
+  if(!el) return;
+  const pullCmd1="ollama pull qwen2.5-coder:7b";
+  const pullCmd2="ollama pull llama3.2:3b";
+  const pullCmd3="ollama pull deepseek-r1:8b";
+  const checkCmd="ollama list";
+  el.innerHTML=`
+    <h2 class="sec">Central de Ajuda — Como usar o Antigravity CanalQb</h2>
+    <div class="hint">Aqui você encontra o passo a passo completo para configurar seus fornecedores, gerenciar modelos no Antigravity IDE, usar o gateway local em outros agentes e rodar modelos <strong>100% offline no seu próprio PC com o Ollama</strong>.</div>
+
+    <div class="help-grid">
+      <div class="card help-card">
+        <h3><i class="fas fa-key" aria-hidden="true"></i> 1. Cadastre seus fornecedores e tokens</h3>
+        <ol class="small" style="padding-left:18px;line-height:1.65;margin:0">
+          <li>Abra a aba <strong>Fornecedores</strong> e escolha onde você tem conta (ex.: NVIDIA NIM, OpenRouter, TokenRouter, Groq, Hugging Face).</li>
+          <li>Clique no ícone <strong>Obter token</strong> para ir direto à página de criação da chave, depois clique em <strong>+</strong> para cadastrar o token.</li>
+          <li>Você pode cadastrar <strong>mais de um token</strong> no mesmo fornecedor: se o primeiro atingir cota, o sistema alterna automaticamente para o próximo por prioridade.</li>
+          <li>Todos os tokens são salvos localmente com criptografia do Windows (DPAPI) e nunca saem do seu computador.</li>
+        </ol>
+      </div>
+
+      <div class="card help-card">
+        <h3><i class="fas fa-rocket" aria-hidden="true"></i> 2. Escolha os modelos do Antigravity IDE</h3>
+        <ol class="small" style="padding-left:18px;line-height:1.65;margin:0">
+          <li>Feche o Antigravity IDE antes de alterar a lista para evitar conflitos no arquivo.</li>
+          <li>Vá em <strong>Modelos no Antigravity</strong>: a coluna da esquerda mostra apenas modelos prontos (com token ativo e sem erros).</li>
+          <li><strong>Arraste</strong> os modelos da esquerda para a direita (ou clique na seta verde) para liberar no Antigravity IDE.</li>
+          <li>Ao abrir o Antigravity IDE novamente, os modelos escolhidos aparecem prontos para uso no seletor.</li>
+        </ol>
+      </div>
+
+      <div class="card help-card">
+        <h3><i class="fas fa-star" aria-hidden="true"></i> 3. Melhores indicações da comunidade</h3>
+        <p class="small" style="line-height:1.65;margin:0">Nas abas <strong>Fornecedores</strong>, <strong>Modelos</strong>, <strong>Lista de MCPs</strong> e <strong>skill / Habilidades</strong>, clique na <strong>estrela</strong> dos itens que você mais gosta ou usa no dia a dia. O contador soma as indicações anônimas de usuários do mundo todo — clique em <strong>Melhores indicações</strong> para colocar os favoritos da comunidade no topo.</p>
+      </div>
+
+      <div class="card help-card">
+        <h3><i class="fas fa-robot" aria-hidden="true"></i> 4. Use com outros agentes (Gateway local)</h3>
+        <p class="small" style="line-height:1.65;margin:0">Além do Antigravity IDE, o plugin oferece um gateway unificado em <span class="mono">http://127.0.0.1:50998/v1</span> (OpenAI e Anthropic compatível). Na aba <strong>Agentes de IA</strong> você vê quais editores estão instalados (Claude, OpenCode, WorkBuddy, Cursor, Kimi etc.) e copia o endpoint com um clique.</p>
+      </div>
+    </div>
+
+    <h2 class="sec" style="margin-top:22px"><i class="fas fa-desktop" style="color:var(--verde-esc);margin-right:6px" aria-hidden="true"></i>Como usar o Ollama e rodar modelos de IA no seu próprio PC (100% grátis e offline)</h2>
+    <div class="card">
+      <p class="small" style="color:var(--texto);line-height:1.65;margin-top:0">O <strong>Ollama</strong> permite baixar e executar modelos de IA diretamente no seu computador, sem limite de cota, sem chave de API e sem enviar seu código para a nuvem. O Antigravity plugin canalqb detecta o Ollama automaticamente na porta local <span class="mono">11434</span>.</p>
+      <ol class="ob-steps" style="margin-top:10px">
+        <li><strong>Instale o Ollama no Windows:</strong> baixe o instalador oficial em <a href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">ollama.com/download</a> e conclua a instalação (o ícone do Ollama aparecerá na bandeja do Windows).</li>
+        <li><strong>Baixe um modelo compatível com a memória do seu PC</strong> (abra o PowerShell e execute um dos comandos abaixo):
+          <div class="help-code">${esc(pullCmd1)}</div>
+          <div class="row" style="gap:6px;margin-bottom:8px">
+            <button type="button" class="btn sm" onclick="copyText('${esc(pullCmd1)}',this)">${ico("copy")} Copiar Qwen2.5-Coder 7B (programação)</button>
+            <button type="button" class="btn sm sec" onclick="copyText('${esc(pullCmd2)}',this)">${ico("copy")} Copiar Llama 3.2 3B (PC leve)</button>
+            <button type="button" class="btn sm sec" onclick="copyText('${esc(pullCmd3)}',this)">${ico("copy")} Copiar DeepSeek-R1 8B (raciocínio)</button>
+          </div>
+          <table class="tbl" style="margin-top:6px">
+            <thead><tr><th>Memória do PC (RAM / VRAM)</th><th>Tamanho recomendado</th><th>Exemplos de modelos</th></tr></thead>
+            <tbody>
+              <tr><td>8 GB RAM (CPU ou GPU básica)</td><td>1B a 4B</td><td class="mono">llama3.2:3b · qwen2.5-coder:3b · gemma3:4b</td></tr>
+              <tr><td>16 GB RAM ou GPU 8 GB VRAM</td><td>7B a 9B</td><td class="mono">qwen2.5-coder:7b · deepseek-r1:8b · llama3.1:8b</td></tr>
+              <tr><td>32 GB+ RAM ou GPU 12–24 GB VRAM</td><td>14B a 32B</td><td class="mono">qwen2.5-coder:14b · deepseek-r1:14b · qwen2.5-coder:32b</td></tr>
+            </tbody>
+          </table>
+        </li>
+        <li><strong>Confira os modelos baixados no seu PC:</strong> rode <span class="mono">${esc(checkCmd)}</span> no PowerShell (ou clique em copiar abaixo) para confirmar que o modelo aparece listado.
+          <div class="row" style="margin-top:6px"><button type="button" class="btn sm sec" onclick="copyText('${esc(checkCmd)}',this)">${ico("copy")} Copiar "${esc(checkCmd)}"</button></div>
+        </li>
+        <li><strong>Sincronize aqui no site:</strong> vá em <a href="#" onclick="showTab('providers');return false;">Fornecedores</a>, localize <strong>Ollama local</strong> (não precisa de token!) e clique em <strong>Atualizar catálogo</strong>. Os modelos do seu PC aparecem imediatamente na aba <a href="#" onclick="showTab('models');return false;">Modelos</a> com o selo <span class="tag b">local</span> e ficam prontos para adicionar em <a href="#" onclick="showTab('antigravity');return false;">Modelos no Antigravity</a>.</li>
+      </ol>
+      <div class="hint" style="margin-top:10px;margin-bottom:0"><strong>Dicas de desempenho com Ollama:</strong> se o modelo ficar lento, prefira versões menores (3B ou 7B) e feche abas pesadas para liberar RAM/VRAM. Para usar apenas no seu computador sem internet, basta deixar o Ollama aberto junto com a systray do Antigravity CanalQb.</div>
+    </div>
+
+    <h2 class="sec" style="margin-top:20px">Dúvidas rápidas</h2>
+    <div class="help-grid">
+      <div class="card help-card">
+        <h3><i class="fas fa-shield-halved" aria-hidden="true"></i> O site pediu permissão de rede local?</h3>
+        <p class="small" style="line-height:1.6;margin:0">Navegadores modernos (Chrome/Edge) pedem confirmação uma única vez para que <span class="mono">https://antigravity.canalqb.com.br/</span> fale com o aplicativo local em <span class="mono">127.0.0.1</span>. Clique em <strong>Permitir</strong> para o dashboard abrir automaticamente sempre.</p>
+      </div>
+      <div class="card help-card">
+        <h3><i class="fas fa-bell" aria-hidden="true"></i> Ícone de sino no canto direito</h3>
+        <p class="small" style="line-height:1.6;margin:0">Quando algum token expirar ou atingir cota, um botão circular de notificações aparece no canto inferior direito. Clique para expandir o painel lateral sem sair da tela e clique em qualquer item para ir direto ao ponto de correção.</p>
+      </div>
+    </div>`;
+}
+
 // ---------------- TABS
-const VALID_TABS = ["overview", "providers", "models", "antigravity", "agents", "mcps", "skill", "editors", "notifications", "settings"];
+const VALID_TABS = ["overview", "providers", "models", "antigravity", "agents", "mcps", "skill", "editors", "notifications", "settings", "help"];
 function resolveInitialTab(){
   try{
     const qtab=(new URLSearchParams(location.search).get("tab")||"").toLowerCase();
@@ -2625,6 +2968,7 @@ function showTab(name, updateHash){
   else if(name==="editors") refreshAll(loadEditors);
   else if(name==="notifications") refreshAll(loadNotifications);
   else if(name==="settings") refreshAll(loadSettings);
+  else if(name==="help") renderHelp();
 }
 function copyText(txt, btn){
   try{
@@ -2689,6 +3033,76 @@ function watchLoopbackPermission(){
     }catch(e){}
   });
 }
+const onboardingAgentsState = { items: null, loading: false, q: "" };
+function showOnboardingTab(tab){
+  const inst = document.getElementById("ob-pane-install");
+  const ag = document.getElementById("ob-pane-agents");
+  const bInst = document.getElementById("ob-btn-install");
+  const bAg = document.getElementById("ob-btn-agents");
+  const isAgents = tab === "agents";
+  if(inst) inst.style.display = isAgents ? "none" : "block";
+  if(ag) ag.style.display = isAgents ? "block" : "none";
+  if(bInst) bInst.classList.toggle("active", !isAgents);
+  if(bAg) bAg.classList.toggle("active", isAgents);
+  if(isAgents) loadOnboardingAgents();
+}
+async function loadOnboardingAgents(){
+  const box = document.getElementById("ob-agents-body");
+  if(!box) return;
+  if(Array.isArray(onboardingAgentsState.items)){
+    renderOnboardingAgents();
+    return;
+  }
+  if(onboardingAgentsState.loading) return;
+  onboardingAgentsState.loading = true;
+  box.innerHTML = '<div class="small">Carregando catálogo de agentes de IA...</div>';
+  try{
+    let items = null;
+    try{
+      const r = await fetch("agents-catalog.json", {cache:"no-store"});
+      if(r && r.ok) items = await r.json();
+    }catch(e){}
+    if(!Array.isArray(items) && LOCAL_HOST){
+      const ed = await fetch("/api/editors", {cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
+      if(ed && Array.isArray(ed.ai_apps)) items = ed.ai_apps;
+    }
+    onboardingAgentsState.items = Array.isArray(items) ? items : [];
+  }catch(e){
+    onboardingAgentsState.items = [];
+  }finally{
+    onboardingAgentsState.loading = false;
+  }
+  renderOnboardingAgents();
+}
+function renderOnboardingAgents(){
+  const box = document.getElementById("ob-agents-body");
+  if(!box) return;
+  const all = Array.isArray(onboardingAgentsState.items) ? onboardingAgentsState.items : [];
+  const q = onboardingAgentsState.q || "";
+  const filtered = q ? all.filter(a => matchText([a.name, a.vendor, a.kind, a.description].join(" "), q)) : all;
+  const slice = filtered.slice(0, 60);
+  const cards = slice.map(a => {
+    const initials = String(a.name||"?").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase();
+    const rating = Math.max(1, Math.min(5, parseInt(a.rating||3, 10)||3));
+    const ratingLabel = a.rating_label || ({5:"excelente",4:"muito bom",3:"bom",2:"regular",1:"fraco"}[rating]||"bom");
+    const ratingHtml = `<span class="agent-rating" data-tip="Nota ${rating} de 5 — ${ratingLabel}"><span class="rating-num">${rating}</span><span class="rating-star" style="--fill:${rating*20}%" aria-hidden="true"><i class="fas fa-star rating-star-base"></i><i class="fas fa-star rating-star-fill"></i><span class="seg s1"></span><span class="seg s2"></span><span class="seg s3"></span><span class="seg s4"></span></span></span>`;
+    const web = /^https?:\/\//i.test(String(a.website||"")) ? a.website : "";
+    return `<div class="agent-card detected">
+      <div class="agent-logo-box">
+        <img class="agent-logo" src="${esc(a.logo||"")}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+        <span class="agent-logo-fallback" style="display:none">${esc(initials)}</span>
+      </div>
+      <div class="agent-body">
+        <h3 class="agent-title">${ratingHtml}<span>${esc(a.name||"")}</span></h3>
+        <div class="small agent-vendor">${esc(a.vendor||"")}${a.kind?" · "+esc(a.kind):""}</div>
+        <div class="small agent-desc">${esc(a.description||"")}</div>
+        <div class="row agent-actions">${web?`<a class="btn sm" href="${esc(web)}" target="_blank" rel="noopener noreferrer"><i class="fas fa-download" aria-hidden="true"></i> Site oficial</a>`:""}</div>
+      </div>
+    </div>`;
+  }).join("");
+  box.innerHTML = `<div class="small" style="margin-bottom:8px">Exibindo ${slice.length} de ${filtered.length} agente(s) de IA compatíveis com o gateway local.</div>
+    <div class="agents-grid">${cards||'<div class="small">Nenhum agente encontrado para a pesquisa.</div>'}</div>`;
+}
 function showOnboarding(autoRetry){
   const auto = autoRetry === true;
   const statusText = auto
@@ -2700,7 +3114,13 @@ function showOnboarding(autoRetry){
   el.innerHTML = `<div class="ob"><div class="ob-card">
     <h1>Antigravity plugin canalqb</h1>
     <p class="small">v1.2.1 · CanalQb · <a href="https://canalqb.com.br" target="_blank" rel="noopener noreferrer">canalqb.com.br</a> · <em>Feito com Master Rules Claude v9.6</em></p>
-    <div class="hint" style="margin-top:12px"><strong>Você ainda não tem o plugin instalado (ou o aplicativo não está em execução neste computador).</strong><br>
+    <div class="ob-nav" role="tablist" aria-label="Opções iniciais">
+      <button type="button" id="ob-btn-install" class="active" onclick="showOnboardingTab('install')"><i class="fas fa-download" aria-hidden="true"></i> Instalação</button>
+      <button type="button" id="ob-btn-agents" data-tab="agents" onclick="showOnboardingTab('agents')"><i class="fas fa-robot" aria-hidden="true"></i> Agentes de IA</button>
+    </div>
+    <div class="ob-caption">Escolha seu cérebro para usar com nosso sistema na instalação.</div>
+    <div id="ob-pane-install">
+    <div class="hint" style="margin-top:8px"><strong>Você ainda não tem o plugin instalado (ou o aplicativo não está em execução neste computador).</strong><br>
     Esta página é a interface na web. Para usar, instale o <strong>Antigravity plugin canalqb</strong> no seu Windows: ele cria o ícone na bandeja (systray), o proxy local em <span class="mono">http://127.0.0.1:50999</span> (porta editável) e conecta esta página ao seu computador. Tudo é instalado no seu usuário, sem precisar de administrador.</div>
     <h2>O que você precisa ter</h2>
     <ul>
@@ -2720,7 +3140,7 @@ function showOnboarding(autoRetry){
       </li>
       <li><strong>Aguarde terminar.</strong> No fim aparece a mensagem <em>"Antigravity plugin canalqb v1.2.1 instalado com sucesso"</em> e o ícone <strong>Antigravity plugin canalqb</strong> surge na área de notificação (bandeja), ao lado do relógio. Se estiver oculto, clique na seta <code>^</code> e arraste o ícone para a barra.</li>
       <li><strong>Se o plugin já está instalado mas o ícone da systray não está carregado:</strong> abra o Menu Iniciar e clique em <strong>Antigravity plugin canalqb</strong>, ou volte para esta página e clique em <em>Carregar ícone na systray</em> (aparece quando o plugin local já está respondendo). Se o plugin ainda não responde, instale/configurar pelo link <strong>Baixar INSTALADOR.ps1</strong> acima e repita os passos.</li>
-      <li><strong>Use o ícone:</strong> clique com o botão <strong>esquerdo</strong> para abrir a interface; clique com o botão <strong>direito</strong> para o menu (Configurações, Alterar porta de acesso — padrão <strong>50999</strong>, Serviço, Atualizar catálogos, Notificações, Sair etc.).</li>
+      <li><strong>Use o ícone:</strong> clique com o botão <strong>esquerdo</strong> ou dê 2 cliques para abrir/focar a interface; clique com o botão <strong>direito</strong> para o menu (Configurações, Alterar porta de acesso — padrão <strong>50999</strong>, Serviço, Atualizar catálogos, Notificações, Sair etc.).</li>
       <li><strong>Cadastre os tokens:</strong> na aba <em>Fornecedores</em>, clique em <em>Adicionar token</em> em cada fornecedor (o link <em>Obter token</em> leva direto à página da chave). O token alimenta automaticamente todos os modelos do fornecedor.</li>
       <li><strong>Volte para esta página</strong> e clique em <em>Já instalei — conectar agora</em>. Esta página se comunicará com o plugin no seu computador (API local em <span class="mono">${esc(API_BASE||"http://127.0.0.1:50998")}</span>).</li>
     </ol>
@@ -2733,6 +3153,14 @@ function showOnboarding(autoRetry){
       <span class="small" id="ob-status">${esc(statusText)}</span>
     </div>
     <div class="small" style="margin-top:10px">A página tenta conectar em <span class="mono">${esc(API_BASE||"http://127.0.0.1:50998")}</span> (API local do plugin). Se você usa outra porta para a interface na systray, passe <code>?api_port=PORTA</code> na URL ou defina em <code>localStorage.apc_api_base</code>.</div>
+    </div>
+    <div id="ob-pane-agents" style="display:none">
+      <div class="toolbar" style="margin-top:8px">
+        <input class="searchbox" placeholder="Pesquisar agente ou editor de IA (Antigravity, Claude, OpenCode, Cursor, WorkBuddy...)" oninput="onboardingAgentsState.q=this.value; renderOnboardingAgents()">
+        <button type="button" class="btn sm sec" onclick="showOnboardingTab('install')"><i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar para Instalação</button>
+      </div>
+      <div id="ob-agents-body"><div class="small">Carregando catálogo de agentes de IA...</div></div>
+    </div>
   </div></div>`;
   el.style.display = "block";
   const dock=document.getElementById("notif-dock");
@@ -2853,6 +3281,7 @@ async function initApp(){
   try{
     await refreshAll();
     showTab(initialTab);
+    if(typeof loadGlobalStars==="function") loadGlobalStars();
   }catch(e){}
   setInterval(async()=>{try{state.status=await api("GET","/api/status"); renderHeader(); syncNotifDock();}catch(e){}}, 15000);
 }

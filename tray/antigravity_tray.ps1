@@ -34,9 +34,66 @@ using System;
 using System.Runtime.InteropServices;
 public class CanalQbTrayNative {
     [DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
 }
 "@ -ErrorAction SilentlyContinue
+
+function Focus-ExistingSiteTab {
+    param([string[]]$TitlePatterns = @('Antigravity CanalQb', 'Antigravity plugin canalqb', 'antigravity.canalqb.com.br'))
+    try {
+        Add-Type -AssemblyName UIAutomationClient -ErrorAction SilentlyContinue
+        Add-Type -AssemblyName UIAutomationTypes -ErrorAction SilentlyContinue
+        $browserNames = @('chrome', 'msedge', 'brave', 'opera', 'firefox', 'vivaldi', 'arc')
+        $procs = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
+            $_.MainWindowHandle -ne [IntPtr]::Zero -and ($browserNames -contains $_.ProcessName.ToLowerInvariant())
+        })
+        foreach ($proc in $procs) {
+            $hwnd = $proc.MainWindowHandle
+            $title = [string]$proc.MainWindowTitle
+            foreach ($pat in $TitlePatterns) {
+                if ($title -and $title.IndexOf($pat, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                    if ([CanalQbTrayNative]::IsIconic($hwnd)) { [void][CanalQbTrayNative]::ShowWindow($hwnd, 9) }
+                    [void][CanalQbTrayNative]::SetForegroundWindow($hwnd)
+                    return $true
+                }
+            }
+            try {
+                $win = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
+                if (-not $win) { continue }
+                $tabCond = New-Object System.Windows.Automation.PropertyCondition(
+                    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                    [System.Windows.Automation.ControlType]::TabItem
+                )
+                $tabs = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $tabCond)
+                if (-not $tabs) { continue }
+                foreach ($tab in $tabs) {
+                    $name = [string]$tab.Current.Name
+                    if (-not $name) { continue }
+                    foreach ($pat in $TitlePatterns) {
+                        if ($name.IndexOf($pat, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                            try {
+                                $sel = $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+                                if ($sel) { $sel.Select() }
+                            } catch {
+                                try {
+                                    $inv = $tab.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+                                    if ($inv) { $inv.Invoke() }
+                                } catch { }
+                            }
+                            if ([CanalQbTrayNative]::IsIconic($hwnd)) { [void][CanalQbTrayNative]::ShowWindow($hwnd, 9) }
+                            [void][CanalQbTrayNative]::SetForegroundWindow($hwnd)
+                            return $true
+                        }
+                    }
+                }
+            } catch { }
+        }
+    } catch { }
+    return $false
+}
 
 function Write-TrayLog([string]$Msg) {
     try {
@@ -109,11 +166,10 @@ function Invoke-CliJson {
 $script:CreatedNew = $false
 $script:Mutex = New-Object System.Threading.Mutex($true, $MutexName, [ref]$script:CreatedNew)
 if (-not $script:CreatedNew) {
-    # ja existe: abre o site oficial na interface padrao
-    $webPort = 50998
-    $st0 = Invoke-CliJson -CliArgs @('status', '--json')
-    if ($st0 -and $st0.web_port) { $webPort = [int]$st0.web_port }
-    try { Start-Process ('http://127.0.0.1:' + $webPort + '/') } catch { }
+    # ja existe: foca a aba ja aberta do site oficial ou abre https://antigravity.canalqb.com.br/
+    if (-not (Focus-ExistingSiteTab)) {
+        try { Start-Process 'https://antigravity.canalqb.com.br/' } catch { }
+    }
     exit 0
 }
 
@@ -136,18 +192,21 @@ $script:UpdateProcess = $null
 $script:UpdateProcessManual = $false
 $script:UpdateNextCheck = (Get-Date)
 $script:LastTrayHandle = [IntPtr]::Zero
+$script:LastOpenUiAt = [datetime]::MinValue
 $script:IconPath = Join-Path $AppRoot 'assets\tray.ico'
 $script:NotificationAppId = 'CanalQb.AntigravityPlugin'
 
 function Get-UiUrl {
-    # Navegadores bloqueiam chamadas automaticas de um site HTTPS para a API
-    # local (acesso a rede local), deixando a tela de onboarding presa mesmo
-    # com a systray carregada. O painel aberto pela systray usa a mesma origem
-    # da API (http://127.0.0.1:<porta>/), entao o dashboard carrega sem gesto.
     $st = $script:Status
-    $webPort = 50998
-    if ($st -and $st.web_port) { $webPort = [int]$st.web_port }
-    return ('http://127.0.0.1:' + $webPort + '/')
+    $base = 'https://antigravity.canalqb.com.br/'
+    if ($st -and $st.site_url -and ([string]$st.site_url).Trim().Length -gt 0) {
+        $cand = ([string]$st.site_url).Trim()
+        if ($cand -match '^https?://' -and $cand -notmatch '^https?://(127\.0\.0\.1|localhost)(:[/]|[:/]|$)') {
+            if ($cand.Contains('#')) { $cand = $cand.Substring(0, $cand.IndexOf('#')) }
+            $base = $cand.TrimEnd('/') + '/'
+        }
+    }
+    return $base
 }
 
 function Register-NotificationIdentity {
@@ -188,9 +247,13 @@ function New-ToastXml {
 
 function Open-Ui {
     param([string]$Page = '')
+    $now = Get-Date
+    if (-not $Page -and ($now - $script:LastOpenUiAt).TotalMilliseconds -lt 600) { return }
+    $script:LastOpenUiAt = $now
     [void](Invoke-Cli -CliArgs @('ensure-server'))
     $fresh = Invoke-CliJson -CliArgs @('status', '--json')
     if ($fresh) { $script:Status = $fresh }
+    if (-not $Page -and (Focus-ExistingSiteTab)) { return }
     $url = Get-UiUrl
     if ($Page) {
         $sep = if ($url.Contains('?')) { '&' } else { '?' }
@@ -298,6 +361,11 @@ function Show-PortDialog {
     $form.MaximizeBox = $false
     $form.MinimizeBox = $false
     $form.TopMost = $true
+    $form.KeyPreview = $true
+    $form.Add_KeyDown({
+        param($s, $e)
+        if ($e.KeyCode -eq [System.Windows.Forms.Keys]::Escape) { $form.Close() }
+    })
     $lbl = New-Object System.Windows.Forms.Label
     $lbl.Text = "Porta de acesso do proxy/Antigravity (padrao 50999).`nAceita valores inteiros de 1024 a 65535.`nA porta e testada antes de salvar; em falha o plugin reverte."
     $lbl.Location = New-Object System.Drawing.Point(14, 12)
@@ -324,6 +392,8 @@ function Show-PortDialog {
     $statusLbl.ForeColor = [System.Drawing.Color]::DimGray
     $statusLbl.Text = "Porta atual: $current"
     $form.Controls.Add($statusLbl)
+    $form.AcceptButton = $ok
+    $form.CancelButton = $cancel
     $cancel.Add_Click({ $form.Close() })
     $ok.Add_Click({
         $val = $txt.Text.Trim()
@@ -695,6 +765,10 @@ try {
     $script:Menu.Add_Opening({ try { Update-RestartMenuItem } catch { } })
     $script:NotifyIcon.ContextMenuStrip = $script:Menu
     $script:NotifyIcon.Add_MouseClick({
+        param($sender, $e)
+        if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) { Open-Ui }
+    })
+    $script:NotifyIcon.Add_MouseDoubleClick({
         param($sender, $e)
         if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) { Open-Ui }
     })

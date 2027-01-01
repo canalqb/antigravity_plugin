@@ -2501,5 +2501,83 @@ class FloatingNotifDockTests(unittest.TestCase):
         self.assertEqual(cp.stdout, "OK")
 
 
+class UiEnhancementsAndStarsTests(unittest.TestCase):
+    """Testes de estrelas globais, ordenacao Melhores indicacoes, layout MCP, Ajuda/Ollama e onboarding Agentes."""
+
+    def _ui_text(self):
+        return (ROOT / "src" / "antigravity_plugin" / "ui.html").read_text(encoding="utf-8", errors="replace")
+
+    def _extract_func(self, text, name):
+        start = text.find("function %s(" % name)
+        self.assertGreaterEqual(start, 0, "funcao JS %s ausente em ui.html" % name)
+        if start >= 6 and text[start - 6:start] == "async ":
+            start -= 6
+        end = text.find("\n}\n", start)
+        self.assertGreaterEqual(end, 0, "fim da funcao JS %s ausente em ui.html" % name)
+        return text[start:end + 3]
+
+    def test_ui_contains_icons_help_ollama_agents_caption_and_mcp_head_row(self):
+        text = self._ui_text()
+        self.assertIn('data-tab="help"', text)
+        self.assertIn('id="tab-help"', text)
+        self.assertIn("Escolha seu cérebro para usar com nosso sistema na instalação.", text)
+        self.assertIn("Como usar o Ollama", text)
+        self.assertIn("ollama pull", text)
+        self.assertIn(".provider-card.no-icon", text)
+        self.assertIn(".mcp-head-row", text)
+        self.assertIn("Melhores indicações", text)
+        self.assertIn("Conexão local com o Antigravity IDE", text)
+
+    def test_stars_toggle_and_sort_by_best_recommendations(self):
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node ausente para validar o script da interface")
+        text = self._ui_text()
+        funcs = [
+            "getStarClientId",
+            "saveLocalStarsMine",
+            "starKey",
+            "starCount",
+            "isStarred",
+            "starBtnHtml",
+            "sortByStarsBtnHtml",
+            "sortItemsByStars",
+            "updateStarButtonsDom",
+            "toggleStar",
+            "providerLogoUrl",
+        ]
+        extracted = "\n".join(self._extract_func(text, fn) for fn in funcs)
+        script = "\n".join([
+            "function esc(s){return String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));}",
+            "const localStorage={_d:{},getItem(k){return this._d[k]||null;},setItem(k,v){this._d[k]=String(v);}};",
+            "const document={querySelectorAll:()=>[]};",
+            "const STARS_API_BASE='https://antigravity-presence.qrodrigob.workers.dev';",
+            "const fetchCalls=[];",
+            "const fetch=async(url,opt)=>{fetchCalls.push({url,opt});return {ok:true,json:async()=>({ok:true,count:5})};};",
+            "function rerenderStarredKind(){}",
+            "const starsState={counts:{'provider:nvidia':12,'provider:openrouter':3},mine:new Set(),loaded:true,loading:false,sortByStars:{provider:true,model:false,mcp:false,skill:false}};",
+            extracted,
+            "(async()=>{",
+            "const btnOff=starBtnHtml('provider','openrouter');",
+            "if(btnOff.includes(' starred')) throw new Error('estrela nao clicada deveria iniciar cinza');",
+            "if(!btnOff.includes('>3<')) throw new Error('contador inicial incorreto');",
+            "await toggleStar('provider','openrouter');",
+            "if(!isStarred('provider','openrouter')) throw new Error('estrela nao ficou marcada apos clique');",
+            "if(starCount('provider','openrouter')!==5) throw new Error('contador remoto nao aplicado');",
+            "const btnOn=starBtnHtml('provider','openrouter');",
+            "if(!btnOn.includes(' starred')) throw new Error('classe starred ausente apos clique');",
+            "const ranked=sortItemsByStars('provider',[{id:'custom'},{id:'openrouter'},{id:'nvidia'}],p=>p.id);",
+            "if(ranked[0].id!=='nvidia' || ranked[1].id!=='openrouter' || ranked[2].id!=='custom') throw new Error('ordenacao Melhores indicacoes incorreta: '+ranked.map(x=>x.id).join(','));",
+            "if(providerLogoUrl({id:'local',base_url:'http://127.0.0.1:11434'})!=='') throw new Error('local sem dominio deveria ficar sem icone');",
+            "if(!providerLogoUrl({id:'nvidia',token_url:'https://build.nvidia.com/'}).includes('nvidia.com')) throw new Error('logo nvidia nao resolvido');",
+            "process.stdout.write('OK');",
+            "})().catch(e=>{console.error(e);process.exitCode=1;});",
+        ])
+        cp = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=30, encoding="utf-8", errors="replace")
+        self.assertEqual(cp.returncode, 0, "UiEnhancementsAndStarsTests falhou: %s%s" % (cp.stdout, cp.stderr))
+        self.assertEqual(cp.stdout, "OK")
+
+
 if __name__ == "__main__":
     unittest.main()
