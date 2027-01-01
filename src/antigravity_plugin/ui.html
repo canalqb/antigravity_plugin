@@ -1250,11 +1250,22 @@ function renderAntigravityModels(){
   const el=document.getElementById("tab-antigravity");
   const d=state.agModels; if(!d) return;
   const all=d.models||[];
-  const hasToken=(m)=>m.provider_has_access_token!==false;
+  const hasToken=(m)=>m.provider_has_access_token!==false && m.provider_has_credential!==false && m.blocked_reason!=="sem_token";
+  const isHealthyAvailable=(m)=>{
+    if(!hasToken(m)) return false;
+    if(!m.enabled || m.provider_enabled===false || m.chat_compatible===false) return false;
+    if(m.blocked_reason || m.unavailable_reason) return false;
+    const st=String(m.availability_status||"").toLowerCase();
+    const catSt=String(m.catalog_availability_status||"").toLowerCase();
+    if(st==="unavailable" || st==="error" || catSt==="unavailable" || catSt==="error") return false;
+    const ts=String(m.test_status||"").toLowerCase();
+    if(ts && ts!=="ok" && ts!=="valid" && ts!=="available" && ts!=="untested") return false;
+    return true;
+  };
   const selected=all.filter(m=>m.effective_in_antigravity);
-  const available=all.filter(m=>!m.effective_in_antigravity && hasToken(m) && m.enabled && (m.catalog_availability_status||m.availability_status)!=="unavailable" && m.chat_compatible!==false);
-  const blocked=all.filter(m=>!m.effective_in_antigravity && !hasToken(m) && m.enabled);
-  const provOpts=(state.providers||[]).map(p=>`<option value="${esc(p.id)}" ${state.agAddProvider===p.id?"selected":""}>${esc(p.name)}</option>`).join("");
+  const available=all.filter(m=>!m.effective_in_antigravity && isHealthyAvailable(m));
+  const availProvIds=new Set(available.map(m=>m.provider_id));
+  const provOpts=(state.providers||[]).filter(p=>availProvIds.has(p.id) || state.agAddProvider===p.id).map(p=>`<option value="${esc(p.id)}" ${state.agAddProvider===p.id?"selected":""}>${esc(p.name)}</option>`).join("");
   const selBadge=(m)=>{
     if(!hasToken(m)) return '<span class="tag w">sem token — fora da lista</span>';
     return m.in_antigravity_file?'<span class="tag v">no Antigravity</span>':'<span class="tag w">aguardando token</span>';
@@ -1271,18 +1282,13 @@ function renderAntigravityModels(){
       <div class="ag-item-main"><strong>${esc(m.display_name)}</strong> ${m.is_free?'<span class="tag v">free</span>':''}<div class="small mono">${esc(m.external_model_id)}</div><div class="small">${esc(m.provider_name)} <span class="tag v">com token</span></div></div>
       <div class="ag-item-side small">${m.context_window?Number(m.context_window).toLocaleString("pt-BR"):"—"}<br><button class="btn sm ico ag-arrow-btn" data-tip="Adicionar este modelo à listagem do Antigravity IDE" aria-label="Adicionar modelo ao Antigravity" onclick="event.stopPropagation();agAddModel('${esc(m.id)}')">${ico("arrowRight")}</button></div>
     </div>`;
-  const blockedItem=(m)=>`
-    <div class="ag-item" data-id="${esc(m.id)}" data-search="${esc(agSearchText(m)+" sem token fora da lista")}" data-provider="${esc(m.provider_id)}" data-free="${m.is_free?1:0}">
-      <div class="ag-item-main"><strong>${esc(m.display_name)}</strong> <span class="tag w">aguardando token</span> <span class="tag w">sem token — fora da lista</span> ${m.is_free?'<span class="tag b">free</span>':''}<div class="small mono">${esc(m.external_model_id)}</div><div class="small">${esc(m.provider_name)} <span class="tag w">sem token</span></div></div>
-      <div class="ag-item-side small">${m.context_window?Number(m.context_window).toLocaleString("pt-BR"):"—"}</div>
-    </div>`;
   el.innerHTML=`
     <div class="row between" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
       <h2 class="sec" style="margin:0">Modelos no Antigravity</h2>
       <span class="pill ${d.curated?'ok':'warn'}">${d.curated?'Lista personalizada ativa':'Modo padrão (todos os ativos)'}</span>
     </div>
     <div class="hint warn"><strong>Arraste os modelos da lista da esquerda para a lista da direita</strong> para inserir no Antigravity automaticamente (ou use a seta verde para adicionar e a seta vermelha para remover). As alterações são gravadas na hora em <span class="mono">custom_models.json</span>. Feche o Antigravity IDE antes de alterar para evitar conflitos.</div>
-    <div class="hint">Modelos de fornecedores <strong>sem token ativo</strong> não podem entrar na lista do Antigravity: cadastre um token no fornecedor para liberá-los.</div>
+    <div class="hint">Exibindo apenas modelos prontos para uso (fornecedores com token ativo e sem erros). Para liberar mais modelos, cadastre o token na aba <strong>Fornecedores</strong>.</div>
     <div class="ag-dnd-wrap">
       <section class="ag-pane ag-dropzone" id="ag-drop-left" aria-label="Modelos disponíveis" ondragenter="event.preventDefault()" ondragover="agDragOver(event)" ondragleave="agDragLeave(event)" ondrop="agDropLeft(event)">
         <h2 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Modelos disponíveis (<span id="ag-add-count">${available.length}</span>) <button class="btn sm sec ico" data-tip="Atualizar lista de modelos disponíveis" aria-label="Atualizar lista de modelos disponíveis" onclick="refreshAvailableModels()">${ico("refresh")}</button></h2>
@@ -1290,11 +1296,9 @@ function renderAntigravityModels(){
           <input id="ag-add-search" class="searchbox" placeholder="Pesquisar modelo (nome, id, fornecedor...)" value="${esc(state.agAddSearch)}" oninput="state.agAddSearch=this.value; filterAgAvailable()">
           <select id="ag-add-prov" onchange="state.agAddProvider=this.value; filterAgAvailable()"><option value="">Todos os fornecedores</option>${provOpts}</select>
           <label class="check"><input type="checkbox" ${state.agOnlyFree?"checked":""} onchange="state.agOnlyFree=this.checked; filterAgAvailable()"> somente Free</label>
-          <label class="check"><input type="checkbox" ${state.agOnlyWithCred?"checked":""} onchange="state.agOnlyWithCred=this.checked; filterAgAvailable()"> somente com token</label>
           <span class="small" id="ag-add-info"></span>
         </div>
-        <div class="ag-list" id="ag-add-rows">${available.map(availItem).join("")||'<div class="ag-empty">Todos os modelos disponíveis já estão no Antigravity.</div>'}</div>
-        ${blocked.length?`<h3 class="small" style="margin:12px 0 6px">Sem token — fora da lista (${blocked.length})</h3><div class="small" style="margin-bottom:6px">Cadastre um token no fornecedor para liberar estes modelos.</div><div class="ag-list" id="ag-blocked-rows">${blocked.map(blockedItem).join("")}</div>`:""}
+        <div class="ag-list" id="ag-add-rows">${available.map(availItem).join("")||'<div class="ag-empty">Nenhum modelo disponível pronto para adicionar.</div>'}</div>
       </section>
       <section class="ag-pane ag-dropzone" id="ag-drop-right" aria-label="Modelos inseridos no Antigravity" ondragenter="event.preventDefault()" ondragover="agDragOver(event)" ondragleave="agDragLeave(event)" ondrop="agDropRight(event)">
         <h2>No Antigravity (<span id="ag-sel-count">${selected.length}</span>)</h2>
@@ -1400,15 +1404,14 @@ function filterAgSelected(){
   if(info) info.textContent=items.length?((q?vis+" de ":"")+items.length+" modelo(s) no Antigravity"):"";
 }
 function filterAgAvailable(){
-  const q=state.agAddSearch||"", prov=state.agAddProvider||"", onlyFree=!!state.agOnlyFree, onlyCred=!!state.agOnlyWithCred;
+  const q=state.agAddSearch||"", prov=state.agAddProvider||"", onlyFree=!!state.agOnlyFree;
   const items=document.querySelectorAll("#ag-add-rows .ag-item[data-search]");
   let vis=0;
   items.forEach(it=>{
     const okQ=matchText(it.getAttribute("data-search")||"", q);
     const okP=!prov || it.getAttribute("data-provider")===prov;
     const okF=!onlyFree || it.getAttribute("data-free")==="1";
-    const okC=!onlyCred || it.getAttribute("data-cred")==="1";
-    const ok=okQ && okP && okF && okC;
+    const ok=okQ && okP && okF;
     it.style.display=ok?"":"none";
     if(ok) vis++;
   });
