@@ -7,13 +7,13 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 
 | Situação | Quantidade |
 |---|---:|
-| Concluídos | 70 |
+| Concluídos | 71 |
 | Pendentes | 0 |
-| **Total** | **70** |
+| **Total** | **71** |
 
 ---
 
-## Concluídos (70)
+## Concluídos (71)
 
 | # | Item | Evidência |
 |---|---|---|
@@ -87,6 +87,7 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 | 68 | **Atualização automática na systray (inicialização + 12 h, soneca 2 h) e auto-atualização do servidor local** | `tray/antigravity_tray.ps1`, `tray/update_helpers.ps1` (checagem na inicialização e a cada 12 h, prompt Sim/Não, soneca 2 h limpa ao reiniciar), `/api/server/update`, `/api/server/restart` e `_server_auto_update_loop` em `server.py`, recuperação automática em `ui.html` sem mensagem manual; `tests/test_tray_update.py` (11 OK) |
 | 69 | **Instalador 100% automático com registro e reabertura dos aplicativos fechados** | `install/INSTALADOR.ps1` sem `Read-Host`/`Read-AgentChoice`/`[S/n]`, fechamento automático do Antigravity IDE com registro em `install-reopen.json` (`Save-ClosedAppRecord`/`Get-ClosedAppRecords`/`Restore-ClosedApps` em `install/install_helpers.ps1`), integração automática de Claude/OpenCode e reabertura ao concluir (e em `Fail`); `tests/test_installer.py` (7 OK) |
 | 70 | **Módulos IA somente Ativado/Desativado (todos sem token ativados) e todos os botões da UI com ícone `fas` + legenda** | `suggested_mode` normalizado para `on` em `modules.py`, apenas `on`/`off`, todos os 161 botões de `ui.html` com ícone Font Awesome e legenda de texto visível (zero botões somente-icone); `ler.txt` atualizado com todos os pedidos; `tests/test_modules_and_failover.py` (9 OK) |
+| 71 | **Motor de direcionamento e migração de tokens baseado no fornecedor** | `src/antigravity_plugin/token_router.py`, tabela `token_migrations` em `db.py`, integração em `providers.py`, `routing.py` e `server.py` (`/api/token-router*`), painel e botões com ícone FA + texto na aba Fornecedores (`ui.html`/`site/index.html`), cálculo de expiração/cooldown/reset por fornecedor (cabeçalhos HTTP, dicas no corpo, 00:00 UTC, horário e quarentena em recarga manual/401), migração imediata em 429 com reserva e recuperação automática após `reset_at`; `tests/test_token_router.py` (6 OK) |
 
 ---
 

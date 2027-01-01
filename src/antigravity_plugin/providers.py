@@ -712,37 +712,18 @@ def delete_credential(credential_id: str) -> None:
 
 
 def pick_credential(provider_id: str, prefer_healthy: bool = True, allow_hard_bad: bool = False) -> dict | None:
-    """Escolhe credencial ativa por prioridade (menor numero primeiro).
+    """Escolhe credencial ativa pelo motor de direcionamento de tokens (baseado no fornecedor).
 
-    So considera credenciais com segredo decifravel e nao vazio (exceto
-    auth_type='none', que nao precisa de credencial). Credenciais cujos segredos
-    nao decifram (ex.: dpapi: invalido) ou estao vazias sao ignoradas.
+    So considera credenciais com segredo decifravel e nao vazio. Promove
+    automaticamente tokens cujo cooldown/reset ja venceu e nunca devolve tokens
+    expirados/esgotados em chamadas normais (salvo com allow_hard_bad=True).
     """
-    conn = db.connect()
-    try:
-        rows = conn.execute(
-            "SELECT * FROM credentials WHERE provider_id=? AND enabled=1 ORDER BY priority ASC, created_at ASC",
-            (provider_id,),
-        ).fetchall()
-    finally:
-        conn.close()
-    rows = [db.row_to_dict(r) for r in rows if _credential_secret_is_valid(db.row_to_dict(r))]
-    if not rows:
-        return None
-    if prefer_healthy:
-        hard_bad = (STATE_INVALID_TOKEN, STATE_EXPIRED, STATE_NO_CREDITS, STATE_QUOTA, STATE_BUDGET)
-        soft_bad = (STATE_RATE_LIMITED, STATE_TIMEOUT, STATE_NETWORK)
-        for r in rows:
-            if r["status"] not in hard_bad and r["status"] not in soft_bad:
-                return r
-        for r in rows:
-            if r["status"] not in hard_bad:
-                return r
-        # Credenciais esgotadas/invalidas nao devem ser distribuidas nem usadas
-        # em chamadas normais; so podem ser revalidadas com allow_hard_bad=True.
-        if not allow_hard_bad:
-            return None
-    return rows[0]
+    from . import token_router
+    return token_router.pick_active_credential(
+        provider_id,
+        prefer_healthy=prefer_healthy,
+        allow_hard_bad=allow_hard_bad,
+    )
 
 
 def _credential_secret_is_valid(credential: dict) -> bool:
@@ -807,14 +788,29 @@ def _update_credential_result(credential_id: str, status: str, code: str = "", m
             return
         now = db.now_iso()
         fails = 0 if status == STATE_VALID else int(row["consecutive_failures"] or 0) + 1
-        conn.execute(
-            """UPDATE credentials SET status=?, last_validated_at=?, last_error_code=?, last_error_message_safe=?,
-               quota_metadata=COALESCE(?, quota_metadata), reset_at=COALESCE(?, reset_at),
-               consecutive_failures=?, updated_at=? WHERE id=?""",
-            (status, now, code or None, message or None,
-             json.dumps(quota or {}) if quota is not None else None,
-             reset_at, fails, now, credential_id),
-        )
+        if status == STATE_VALID:
+            qmeta = db.json_load(row["quota_metadata"], {})
+            if not isinstance(qmeta, dict):
+                qmeta = {}
+            qmeta.pop("token_router", None)
+            if isinstance(quota, dict):
+                qmeta.update(quota)
+            conn.execute(
+                """UPDATE credentials SET status=?, last_validated_at=?, last_used_at=?, last_error_code=?,
+                   last_error_message_safe=?, quota_metadata=?, reset_at=NULL,
+                   consecutive_failures=0, updated_at=? WHERE id=?""",
+                (status, now, now, code or None, message or None,
+                 json.dumps(qmeta, ensure_ascii=False), now, credential_id),
+            )
+        else:
+            conn.execute(
+                """UPDATE credentials SET status=?, last_validated_at=?, last_error_code=?, last_error_message_safe=?,
+                   quota_metadata=COALESCE(?, quota_metadata), reset_at=COALESCE(?, reset_at),
+                   consecutive_failures=?, updated_at=? WHERE id=?""",
+                (status, now, code or None, message or None,
+                 json.dumps(quota or {}) if quota is not None else None,
+                 reset_at, fails, now, credential_id),
+            )
         conn.commit()
     finally:
         conn.close()
@@ -890,7 +886,8 @@ def _chat_probe(provider: dict, secret: str | None) -> tuple[int, str] | None:
 
 
 def validate_credential(credential_id: str, notify_problem: bool = True, chat_probe: bool = True) -> dict:
-    """Valida a credencial com chamada leve e atualiza o estado."""
+    """Valida a credencial com chamada leve e atualiza o estado e janela de reset."""
+    from . import token_router
     row = get_credential_row(credential_id)
     if not row:
         raise KeyError("Credencial nao encontrada")
@@ -899,17 +896,18 @@ def validate_credential(credential_id: str, notify_problem: bool = True, chat_pr
         raise KeyError("Fornecedor nao encontrado")
     status_code = None
     body_text = ""
+    resp_headers: dict[str, str] = {}
     result: dict[str, Any] = {"credential_id": credential_id, "provider_id": provider["id"], "status": STATE_UNTESTED}
     try:
         secret = security.unprotect(row["secret"])
         if provider["id"] == "ollama" or (provider.get("auth_type") or "").lower() == "none":
             url = provider.get("models_url") or "http://127.0.0.1:11434/api/tags"
             headers = _provider_headers(provider, None)
-            status_code, payload, _ = http_request("GET", url, headers=headers, timeout=20)
+            status_code, payload, resp_headers = http_request("GET", url, headers=headers, timeout=20)
         else:
             url = _validation_url(provider)
             headers = _provider_headers(provider, secret)
-            status_code, payload, _ = http_request("GET", url, headers=headers, timeout=25)
+            status_code, payload, resp_headers = http_request("GET", url, headers=headers, timeout=25)
         if 200 <= int(status_code) < 300:
             state = STATE_VALID
             msg = "Credencial valida"
@@ -918,12 +916,14 @@ def validate_credential(credential_id: str, notify_problem: bool = True, chat_pr
                 if probe is not None:
                     probe_status, probe_body = probe
                     status_code = probe_status
+                    body_text = probe_body
                     if 200 <= int(probe_status) < 300:
                         msg = "Credencial valida (chat confirmado)"
                     else:
                         state, msg = classify_error(int(probe_status), probe_body)
         else:
-            state, msg = classify_error(int(status_code), json.dumps(payload)[:1000] if payload else "")
+            body_text = json.dumps(payload)[:1000] if payload else ""
+            state, msg = classify_error(int(status_code), body_text)
         result["status"] = state
         result["message"] = msg
         result["http_status"] = status_code
@@ -934,8 +934,17 @@ def validate_credential(credential_id: str, notify_problem: bool = True, chat_pr
             if quota:
                 result["quota"] = quota
             _update_credential_result(credential_id, state, "ok", msg, quota=quota or None)
+        elif state == STATE_VALID:
+            _update_credential_result(credential_id, state, "ok", msg)
         else:
-            _update_credential_result(credential_id, state, str(status_code or ""), msg)
+            exp = token_router.calculate_expiration(
+                provider["id"], state, http_status=status_code, headers=resp_headers,
+                error_body=body_text, consecutive_failures=int(row.get("consecutive_failures") or 0),
+                provider_row=provider,
+            )
+            token_router._update_credential_with_expiration(credential_id, state, status_code, msg, exp)
+            result["reset_at"] = exp.get("reset_at")
+            result["cooldown_seconds"] = exp.get("cooldown_seconds")
         if state == STATE_VALID:
             conn = db.connect()
             try:
@@ -949,13 +958,28 @@ def validate_credential(credential_id: str, notify_problem: bool = True, chat_pr
         if detail:
             msg = "%s: %s" % (msg, detail)
         result.update({"status": state, "message": msg, "http_status": exc.status})
-        _update_credential_result(credential_id, state, str(exc.status), msg)
+        exp = token_router.calculate_expiration(
+            provider["id"], state, http_status=exc.status, headers=getattr(exc, "headers", None),
+            error_body=exc.body, consecutive_failures=int(row.get("consecutive_failures") or 0),
+            provider_row=provider,
+        )
+        token_router._update_credential_with_expiration(credential_id, state, exc.status, msg, exp)
+        result["reset_at"] = exp.get("reset_at")
+        result["cooldown_seconds"] = exp.get("cooldown_seconds")
     except TimeoutError as exc:
         result.update({"status": STATE_TIMEOUT, "message": str(exc)})
-        _update_credential_result(credential_id, STATE_TIMEOUT, "timeout", str(exc))
+        exp = token_router.calculate_expiration(
+            provider["id"], STATE_TIMEOUT, error_body=str(exc),
+            consecutive_failures=int(row.get("consecutive_failures") or 0), provider_row=provider,
+        )
+        token_router._update_credential_with_expiration(credential_id, STATE_TIMEOUT, None, str(exc), exp)
     except (ConnectionError, OSError) as exc:
         result.update({"status": STATE_NETWORK, "message": str(exc)})
-        _update_credential_result(credential_id, STATE_NETWORK, "network", str(exc))
+        exp = token_router.calculate_expiration(
+            provider["id"], STATE_NETWORK, error_body=str(exc),
+            consecutive_failures=int(row.get("consecutive_failures") or 0), provider_row=provider,
+        )
+        token_router._update_credential_with_expiration(credential_id, STATE_NETWORK, None, str(exc), exp)
     except Exception as exc:  # nunca deixa escapar segredo; mensagem generica
         result.update({"status": STATE_UNKNOWN, "message": "Erro ao validar credencial (%s)" % type(exc).__name__})
         _update_credential_result(credential_id, STATE_UNKNOWN, "unknown", result["message"])
@@ -1180,18 +1204,19 @@ def sync_provider(provider_id: str, origin: str = "sync") -> dict:
     finally:
         conn.close()
 
-    # Coleta credenciais ativas ordenadas por saude/prioridade para failover na sincronizacao
-    conn = db.connect()
-    try:
-        cred_rows = conn.execute(
-            "SELECT * FROM credentials WHERE provider_id=? AND enabled=1 ORDER BY priority ASC, created_at ASC",
-            (provider_id,),
-        ).fetchall()
-    finally:
-        conn.close()
-    hard_bad = (STATE_INVALID_TOKEN, STATE_EXPIRED, STATE_NO_CREDITS, STATE_QUOTA, STATE_BUDGET)
-    creds = [db.row_to_dict(r) for r in cred_rows]
-    creds.sort(key=lambda c: 1 if (c.get("status") in hard_bad) else 0)
+    # Coleta credenciais ativas ordenadas pelo motor de direcionamento de tokens
+    from . import token_router
+    creds = token_router.ordered_credentials_for_routing(provider_id, include_cooldown_fallback=True)
+    if not creds:
+        conn = db.connect()
+        try:
+            cred_rows = conn.execute(
+                "SELECT * FROM credentials WHERE provider_id=? AND enabled=1 ORDER BY priority ASC, created_at ASC",
+                (provider_id,),
+            ).fetchall()
+        finally:
+            conn.close()
+        creds = [db.row_to_dict(r) for r in cred_rows if _credential_secret_is_valid(db.row_to_dict(r))]
 
     fetched = None
     if not ((provider.get("models_url") or "").strip() or (provider.get("base_url") or "").strip()):
@@ -1199,7 +1224,10 @@ def sync_provider(provider_id: str, origin: str = "sync") -> dict:
         error_safe = "Fornecedor sem URL base/endpoint de modelos configurado"
     else:
         candidates: list[dict | None] = creds[:6] if creds else [None]
+        tried_sync_ids: set[str] = set()
         for cand in candidates:
+            if cand and cand.get("id"):
+                tried_sync_ids.add(str(cand["id"]))
             secret = None
             if cand and cand.get("secret"):
                 try:
@@ -1216,12 +1244,21 @@ def sync_provider(provider_id: str, origin: str = "sync") -> dict:
                 detail = extract_error_detail(getattr(exc, "payload", None), exc.body)
                 if detail:
                     msg = "%s: %s" % (msg, detail)
-                if cand and cand.get("id") and state in (STATE_INVALID_TOKEN, STATE_EXPIRED):
-                    _update_credential_result(cand["id"], state, str(exc.status), msg)
+                if cand and cand.get("id") and state in (STATE_INVALID_TOKEN, STATE_EXPIRED, STATE_QUOTA, STATE_RATE_LIMITED):
+                    token_router.record_token_failure_and_migrate(
+                        provider_id=provider_id,
+                        credential=cand,
+                        state=state,
+                        http_status=exc.status,
+                        headers=getattr(exc, "headers", None),
+                        error_body=exc.body,
+                        message=msg,
+                        exclude_ids=tried_sync_ids,
+                    )
                 status = "error"
                 error_safe = "%s: %s" % (state, msg)
                 fetched = None
-                if exc.status not in (401, 403):
+                if exc.status not in (401, 403, 429):
                     break
             except TimeoutError as exc:
                 status = "error"

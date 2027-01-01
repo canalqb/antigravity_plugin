@@ -738,6 +738,22 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/credentials":
                 self._json(providers.list_credentials())
                 return
+            if path == "/api/token-router":
+                from . import token_router
+                lim = 30
+                try:
+                    lim = int((qs.get("limit") or ["30"])[0] or "30")
+                except ValueError:
+                    lim = 30
+                self._json(token_router.routing_overview(limit_migrations=lim))
+                return
+            if path.startswith("/api/token-router/") and len(path.strip("/").split("/")) == 3:
+                from . import token_router
+                pid = self._seg(path, 2)
+                plan = token_router.plan_provider_route(pid)
+                plan["migrations"] = token_router.list_migrations(provider_id=pid, limit=30)
+                self._json(plan)
+                return
             if path.startswith("/api/providers/") and path.endswith("/credentials"):
                 pid = self._seg(path, 2)
                 self._json(providers.list_credentials(pid))
@@ -1284,6 +1300,26 @@ class Handler(BaseHTTPRequestHandler):
                 val_res = providers.validate_credential(seg[2])
                 self._after_catalog_change()
                 self._json(val_res)
+                return
+            if len(seg) == 4 and seg[:2] == ["api", "token-router"] and seg[3] == "migrate" and method == "POST":
+                from . import token_router
+                res = token_router.manual_migrate_provider_token(
+                    seg[2],
+                    reason=str(data.get("reason") or "manual_rotation"),
+                    from_credential_id=data.get("from_credential_id") or None,
+                    cooldown_seconds=int(data.get("cooldown_seconds") or 300),
+                )
+                self._after_catalog_change()
+                self._json(res, 200 if res.get("ok") else 400)
+                return
+            if len(seg) == 4 and seg[:2] == ["api", "token-router"] and seg[3] == "recover" and method == "POST":
+                from . import token_router
+                res = token_router.recover_provider_cooldowns(
+                    seg[2],
+                    include_quarantined=bool(data.get("include_quarantined", False)),
+                )
+                self._after_catalog_change()
+                self._json(res)
                 return
             if path == "/api/models" and method == "POST":
                 pid = data.get("provider_id") or ""

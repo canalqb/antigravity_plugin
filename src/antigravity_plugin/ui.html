@@ -577,7 +577,7 @@ function cleanLocationBar(){
     if(location.hash || location.search) history.replaceState(null, "", cleanPath);
   }catch(e){}
 }
-const state = {status:null, providers:[], models:[], agModels:null, opencode:null, agSelectedSearch:"", agAddSearch:"", agAddProvider:"", agOnlyFree:true, agOnlyWithCred:true, notifications:[], settings:{}, about:null, probe:null, creds:{}, provSearch:"", notifSearch:"", filters:{q:"",provider:"",capability:"",status:"",local:"",active:""}};
+const state = {status:null, providers:[], models:[], agModels:null, opencode:null, agSelectedSearch:"", agAddSearch:"", agAddProvider:"", agOnlyFree:true, agOnlyWithCred:true, notifications:[], settings:{}, about:null, probe:null, creds:{}, tokenRouter:null, provSearch:"", notifSearch:"", filters:{q:"",provider:"",capability:"",status:"",local:"",active:""}};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 const ICONS = {
   plus:'fa-plus',
@@ -979,11 +979,13 @@ async function syncAllNow(){
 // ---------------- PROVIDERS
 async function loadProviders(scrollTop){
   const credOpt = LOCAL_HOST ? undefined : {mode:"cors", targetAddressSpace:"loopback"};
-  const [provs, allCreds] = await Promise.all([
+  const [provs, allCreds, tokenRouterData] = await Promise.all([
     api("GET","/api/providers"),
     fetch(API_BASE+"/api/credentials", credOpt).then(r=>r.ok?r.json():null).catch(()=>null),
+    fetch(API_BASE+"/api/token-router?limit=20", credOpt).then(r=>r.ok?r.json():null).catch(()=>null),
   ]);
   state.providers=provs;
+  state.tokenRouter=tokenRouterData||null;
   if(Array.isArray(allCreds)){
     const grouped={};
     for(const p of state.providers) grouped[p.id]=[];
@@ -1043,20 +1045,59 @@ function renderProviders(){
       ? `<div class="prov-logo-box" aria-hidden="true"><img class="prov-logo-img" src="${esc(logoUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="onProvLogoError(this)"><span class="prov-logo-fallback" style="display:none">${esc(initials)}</span></div>`
       : `<div class="prov-logo-box" aria-hidden="true"><span class="prov-logo-fallback">${esc(initials)}</span></div>`;
     const starHtml=typeof starBtnHtml==="function" ? starBtnHtml("provider", p.id) : "";
-    const credHtml=creds.length? creds.map(c=>`
+    const trPlan=(state.tokenRouter && state.tokenRouter.providers && state.tokenRouter.providers[p.id]) || null;
+    const trById={};
+    if(trPlan && Array.isArray(trPlan.tokens)){ for(const t of trPlan.tokens) trById[t.id]=t; }
+    const fmtCooldown=(sec)=>{
+      const s=Math.max(0, Number(sec)||0);
+      if(s<60) return s+"s";
+      if(s<3600) return Math.floor(s/60)+"m "+(s%60)+"s";
+      const h=Math.floor(s/3600), m=Math.floor((s%3600)/60);
+      return h+"h "+m+"m";
+    };
+    const roleTag=(rt)=>{
+      if(!rt) return "";
+      if(rt.role==="primary") return '<span class="tag v">Ativo agora</span>';
+      if(rt.role==="next_backup") return '<span class="tag b">Próximo na fila</span>';
+      if(rt.role==="backup") return '<span class="tag">Reserva</span>';
+      if(rt.role==="cooldown") return '<span class="tag w">Cooldown ('+esc(fmtCooldown(rt.remaining_cooldown_sec))+')</span>';
+      if(rt.role==="expired") return '<span class="tag e">Expirado · Quarentena</span>';
+      return "";
+    };
+    const routeBox=(trPlan && creds.length) ? `
+      <div class="hint" style="margin:8px 0 4px;padding:8px 10px">
+        <div class="row between" style="gap:8px;flex-wrap:wrap;align-items:center">
+          <div class="small" style="color:var(--texto)">
+            <strong>${ico("network")} Motor de direcionamento:</strong>
+            ${trPlan.active_credential ? (`Ativo: <strong>${esc(trPlan.active_credential.label)}</strong> <span class="mono">${esc(trPlan.active_credential.secret_mask||"")}</span>`) : '<strong>Nenhum token elegível</strong>'}
+            ${trPlan.next_credential ? (` · Próximo: <strong>${esc(trPlan.next_credential.label)}</strong> <span class="mono">${esc(trPlan.next_credential.secret_mask||"")}</span>`) : (creds.length>1 ? ' · Sem reserva pronta' : ' · Cadastre 2º token para failover')}
+            ${trPlan.next_recovery_at ? (` · Próximo reset: <strong>${fmtDate(trPlan.next_recovery_at)}</strong>`) : ""}
+          </div>
+          <div class="row" style="gap:6px">
+            ${trPlan.next_credential ? `<button type="button" class="btn sm sec" data-tip="Promover o próximo token elegível como principal agora" onclick="migrateProviderToken('${esc(p.id)}')">${ico("arrowRight")} Migrar agora</button>` : ""}
+            ${trPlan.cooldown_count>0 ? `<button type="button" class="btn sm sec" data-tip="Liberar cooldown dos tokens deste fornecedor para tentar novamente" onclick="recoverProviderTokens('${esc(p.id)}')">${ico("refresh")} Liberar cooldown</button>` : ""}
+          </div>
+        </div>
+        ${(trPlan.profile&&trPlan.profile.label)?`<div class="small" style="margin-top:4px">Regra do fornecedor: <strong>${esc(trPlan.profile.label)}</strong> — ${esc(trPlan.profile.description||"")}</div>`:""}
+      </div>` : "";
+    const credHtml=creds.length? (routeBox + creds.map(c=>{
+      const rt=trById[c.id]||null;
+      const resetNote=(rt&&rt.reset_at) ? (` · Reset previsto: ${fmtDate(rt.reset_at)}${rt.reset_source?(" ("+esc(rt.reset_source)+")"):""}`) : "";
+      return `
       <div class="cred" data-search="${esc([c.label,c.secret_mask,c.status,c.last_error_message_safe||"",c.priority].join(" ").toLowerCase())}">
         <div class="row between">
-          <div><strong>${esc(c.label)}</strong> ${statusCred(c.status)} <span class="mono">${esc(c.secret_mask||"")}</span></div>
+          <div><strong>${esc(c.label)}</strong> ${statusCred(c.status)} ${roleTag(rt)} <span class="mono">${esc(c.secret_mask||"")}</span></div>
           <div class="small">prioridade ${esc(c.priority)} · ${c.enabled?"ativa":"inativa"}</div>
         </div>
-        <div class="small">Última validação: ${fmtDate(c.last_validated_at)} ${c.last_error_message_safe?("· "+esc(c.last_error_message_safe)):""}</div>
+        <div class="small">Última validação: ${fmtDate(c.last_validated_at)}${c.last_used_at?(" · Último uso: "+fmtDate(c.last_used_at)):""}${resetNote} ${c.last_error_message_safe?("· "+esc(c.last_error_message_safe)):""}</div>
         <div class="row" style="margin-top:6px">
           <button class="btn sm sec" data-tip="Validar este token no fornecedor" aria-label="Validar token" onclick="validateCred('${esc(c.id)}','${esc(p.id)}')">${ico("shield")} Validar</button>
           <button class="btn sm sec" data-tip="${c.enabled?"Desativar este token":"Ativar este token"}" aria-label="${c.enabled?"Desativar token":"Ativar token"}" onclick="toggleCred('${esc(c.id)}', ${c.enabled?0:1}, '${esc(p.id)}')">${ico("power")} ${c.enabled?"Desativar":"Ativar"}</button>
           <button class="btn sm sec" data-tip="Substituir este token por um novo" aria-label="Trocar token" onclick="replaceCred('${esc(c.id)}','${esc(p.id)}')">${ico("key")} Trocar</button>
           <button class="btn sm danger" data-tip="Excluir este token" aria-label="Excluir token" onclick="deleteCred('${esc(c.id)}','${esc(p.id)}')">${ico("trash")} Excluir</button>
         </div>
-      </div>`).join("") : '<div class="small" style="margin-top:8px">Nenhum token cadastrado. Adicione um token para liberar os modelos deste fornecedor.</div>';
+      </div>`;
+    }).join("")) : '<div class="small" style="margin-top:8px">Nenhum token cadastrado. Adicione um token para liberar os modelos deste fornecedor.</div>';
     const isOpen=state.openProviderCreds===p.id;
     const credToggle=`
       <div class="cred-toggle" role="button" tabindex="0" aria-expanded="${isOpen}" data-tip="Clique para ${isOpen?"ocultar":"exibir"} os tokens deste fornecedor" onclick="toggleProviderCreds('${esc(p.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleProviderCreds('${esc(p.id)}')}">
@@ -1137,6 +1178,7 @@ function renderProviders(){
     </div>
     <div class="hint">Todos os fornecedores conhecidos já estão cadastrados. Clique em <strong>Adicionar token</strong> para liberar os modelos de cada um; para endpoints que dependem de configuração (ex.: Cloudflare com ACCOUNT_ID, Portkey, LiteLLM), use <strong>Editar fornecedor</strong>. As listas exibem até 5 itens por vez e rolam; use a pesquisa para filtrar qualquer palavra de qualquer coluna.</div>
     ${issuesBox}
+    ${renderTokenMigrationsBox()}
     <div class="toolbar"><input id="prov-search" class="searchbox" placeholder="Filtrar fornecedores e tokens (qualquer palavra)..." value="${esc(state.provSearch)}" oninput="state.provSearch=this.value; filterProviders()">${typeof sortByStarsBtnHtml==="function"?sortByStarsBtnHtml("provider"):""}<span class="small" id="prov-count"></span></div>
     <div class="providers-wrap"><div class="providers" id="prov-list">${cards}</div></div>`;
   filterProviders();
@@ -1149,6 +1191,43 @@ function focusProviderSearch(name){
   filterProviders();
   const wrap=document.querySelector(".providers-wrap");
   if(wrap) wrap.scrollTop=0;
+}
+function renderTokenMigrationsBox(){
+  const tr=state.tokenRouter;
+  const migs=(tr && Array.isArray(tr.migrations)) ? tr.migrations : [];
+  if(!migs.length) return "";
+  const rows=migs.slice(0, 12).map(m=>{
+    const toTxt=m.to_label ? (`→ <strong>${esc(m.to_label)}</strong> <span class="mono">${esc(m.to_mask||"")}</span>`) : '→ <span class="tag e">todos indisponíveis</span>';
+    const rst=m.calculated_reset_at ? (` · reset: ${fmtDate(m.calculated_reset_at)}`) : (m.reset_source ? (` · ${esc(m.reset_source)}`) : "");
+    return `<div class="cred-issue-row">
+      <div class="cred-issue-info">
+        <strong>${esc(m.provider_name||m.provider_id)}</strong> · ${esc(m.from_label||"token")} ${toTxt}
+        <span class="tag ${m.outcome==="migrated"?"b":"e"}">${esc(m.reason_state||m.outcome)}</span>
+        <span class="small">${fmtDate(m.created_at)}${rst}</span>
+      </div>
+    </div>`;
+  }).join("");
+  return `<div class="cred-issues ok" id="token-migrations-box" style="margin-top:8px">
+    <div class="cred-issues-head">
+      <span>${ico("network")} Migrações recentes do Motor de Tokens (${migs.length})</span>
+      <span class="small">cálculo automático por fornecedor</span>
+    </div>
+    <div class="cred-issues-list">${rows}</div>
+  </div>`;
+}
+async function migrateProviderToken(pid){
+  try{
+    const r=await api("POST","/api/token-router/"+encodeURIComponent(pid)+"/migrate",{reason:"manual_rotation"});
+    toast((r&&r.message)||"Token migrado", (r&&r.ok)?"ok":"warn");
+    await loadProviders();
+  }catch(e){}
+}
+async function recoverProviderTokens(pid){
+  try{
+    const r=await api("POST","/api/token-router/"+encodeURIComponent(pid)+"/recover",{include_quarantined:false});
+    toast("Cooldown liberado ("+((r&&r.recovered)||0)+" token(s))", "ok");
+    await loadProviders();
+  }catch(e){}
 }
 function toggleProviderCreds(pid){
   state.openProviderCreds = (state.openProviderCreds === pid) ? null : pid;

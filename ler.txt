@@ -351,3 +351,7 @@ todas as confirmações, devem ser atividades automaticas, e deve registrar quem
 ## 47. todos os modulos IA que não precisam de tokens devem ficar em ativado, alias só deve existir ativado e desativado, crie os botões sempre com icones fas e legenda de texto
 
 todos os modulos IA que não precisam de tokens devem ficar em ativado, alias só deve existir ativado e desativado, crie os botões sempre com icones fas e legenda de texto
+
+## 48. é preciso criar um motor de direcionamento de token, quando um expira, calcular corretamente a migração do token para o proximo, baseado no fornecedor
+
+é preciso criar um motor de direcionamento de token, quando um expira, calcular corretamente a migração do token para o proximo, baseado no fornecedor

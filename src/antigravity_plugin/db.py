@@ -231,6 +231,28 @@ CREATE TABLE IF NOT EXISTS user_reports (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS token_migrations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    provider_id TEXT NOT NULL,
+    provider_name TEXT NOT NULL DEFAULT '',
+    model_id TEXT,
+    from_credential_id TEXT,
+    from_label TEXT NOT NULL DEFAULT '',
+    from_mask TEXT NOT NULL DEFAULT '',
+    to_credential_id TEXT,
+    to_label TEXT NOT NULL DEFAULT '',
+    to_mask TEXT NOT NULL DEFAULT '',
+    reason_state TEXT NOT NULL,
+    http_status INTEGER,
+    detail_safe TEXT NOT NULL DEFAULT '',
+    calculated_reset_at TEXT,
+    cooldown_seconds INTEGER NOT NULL DEFAULT 0,
+    reset_source TEXT NOT NULL DEFAULT '',
+    outcome TEXT NOT NULL DEFAULT 'migrated',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_token_migrations_prov_time ON token_migrations(provider_id, created_at DESC);
+
 """
 
 

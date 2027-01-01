@@ -6,7 +6,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from . import db, http_pool, notifications, providers, security
+from . import db, http_pool, notifications, providers, security, token_router
 
 TASK_TYPES = ["general", "programming", "research", "analysis", "image", "video", "writing", "reasoning"]
 MAX_TOKEN_ATTEMPTS = 20
@@ -112,26 +112,11 @@ def _ordered_credentials_raw(provider_id: str) -> list[dict]:
 
 def _ordered_credentials(provider_id: str, prefer_id: str | None = None,
                          policy: str = "auto") -> list[dict]:
-    conn = db.connect()
-    try:
-        rows = conn.execute(
-            "SELECT * FROM credentials WHERE provider_id=? AND enabled=1 ORDER BY priority ASC, created_at ASC",
-            (provider_id,),
-        ).fetchall()
-    finally:
-        conn.close()
-    creds = [db.row_to_dict(r) for r in rows if providers._credential_secret_is_valid(db.row_to_dict(r))]
-    if (policy or "auto").lower() == "first":
-        return creds[:1]
-    if prefer_id:
-        creds.sort(key=lambda c: 0 if c["id"] == prefer_id else 1)
-    else:
-        # saudaveis primeiro, mantendo prioridade dentro de cada grupo
-        hard_bad = (providers.STATE_INVALID_TOKEN, providers.STATE_EXPIRED, providers.STATE_NO_CREDITS,
-                    providers.STATE_QUOTA, providers.STATE_BUDGET)
-        soft_bad = (providers.STATE_RATE_LIMITED, providers.STATE_TIMEOUT, providers.STATE_NETWORK)
-        creds.sort(key=lambda c: 2 if (c.get("status") in hard_bad) else (1 if (c.get("status") in soft_bad) else 0))
-    return creds
+    return token_router.ordered_credentials_for_routing(
+        provider_id,
+        prefer_id=prefer_id,
+        policy=policy,
+    )
 
 
 def _record_usage(provider_id: str, credential_id: str | None, model_id: str, status_code: int | None,
@@ -278,6 +263,8 @@ def _try_model_once(model: dict, messages: list[dict], max_tokens: int = 32,
                     "attempts": []}
 
     attempts_log = []
+    failed_migrations: list[dict[str, Any]] = []
+    tried_ids: set[str] = set()
     last = {"ok": False, "status": "unknown_error", "message": "Falha desconhecida"}
     no_poison_states = {
         providers.STATE_MODEL_UNAVAILABLE,
@@ -288,6 +275,8 @@ def _try_model_once(model: dict, messages: list[dict], max_tokens: int = 32,
         providers.STATE_TIMEOUT,
     }
     for idx, cred in enumerate(creds[:MAX_TOKEN_ATTEMPTS]):
+        if cred.get("id"):
+            tried_ids.add(str(cred["id"]))
         secret = ""
         if cred.get("secret"):
             try:
@@ -298,34 +287,23 @@ def _try_model_once(model: dict, messages: list[dict], max_tokens: int = 32,
         start = time.time()
         status_code = None
         err_body = ""
+        resp_headers: dict[str, str] = {}
         try:
-            status_code, resp, _ = providers.http_request("POST", invoke_url, headers=headers, body=payload, timeout=timeout)
+            status_code, resp, resp_headers = providers.http_request("POST", invoke_url, headers=headers, body=payload, timeout=timeout)
             latency = int((time.time() - start) * 1000)
             if 200 <= int(status_code) < 300:
                 reply = _extract_reply(resp)
-                if cred.get("id"):
-                    _update_cred_after_call(cred["id"], providers.STATE_VALID, "Chamada bem-sucedida", "200")
-                _record_usage(provider["id"], cred.get("id"), model["id"], int(status_code), None, latency, attempt_index)
                 rotated = len(attempts_log) > 0
                 rotated_from = attempts_log[0].get("credential") if rotated else None
-                if rotated:
-                    notifications.notify(
-                        title="Failover de token em %s" % provider["name"],
-                        message_safe="%s falhou (%s); modelo alternou automaticamente para %s." % (
-                            rotated_from or "token anterior",
-                            attempts_log[0].get("status") or "cota/erro",
-                            cred.get("label") or "proximo token",
-                        ),
-                        severity="info",
-                        provider_id=provider["id"],
-                        credential_id=cred.get("id"),
-                        model_id=model["id"],
-                    )
-                    try:
-                        from . import proxy_manager
-                        proxy_manager.write_addon_models()
-                    except Exception:
-                        pass
+                token_router.record_token_success(
+                    provider["id"],
+                    cred if cred.get("id") else None,
+                    http_status=int(status_code),
+                    migrated_from=failed_migrations if rotated else None,
+                    model_id=model["id"],
+                    sync_addon=rotated,
+                )
+                _record_usage(provider["id"], cred.get("id"), model["id"], int(status_code), None, latency, attempt_index)
                 return {"ok": True, "status": "valid", "http_status": status_code, "latency_ms": latency,
                         "credential_id": cred.get("id"), "credential_label": cred.get("label"),
                         "credential_mask": cred.get("secret_mask", ""), "reply_excerpt": reply,
@@ -341,6 +319,7 @@ def _try_model_once(model: dict, messages: list[dict], max_tokens: int = 32,
         except providers.HttpError as exc:
             latency = int((time.time() - start) * 1000)
             err_body = exc.body or ""
+            resp_headers = getattr(exc, "headers", None) or {}
             state, msg = providers.classify_error(exc.status, err_body)
             status_code = exc.status
             detail = providers.extract_error_detail(getattr(exc, "payload", None), err_body)
@@ -372,7 +351,24 @@ def _try_model_once(model: dict, messages: list[dict], max_tokens: int = 32,
             and (state != providers.STATE_MODEL_NO_ACCESS or is_mgmt_key_err)
         )
         if should_update_cred:
-            _update_cred_after_call(cred["id"], state, msg, str(status_code or ""))
+            mig_res = token_router.record_token_failure_and_migrate(
+                provider_id=provider["id"],
+                credential=cred,
+                state=state,
+                http_status=status_code,
+                headers=resp_headers,
+                error_body=err_body,
+                message=msg,
+                exclude_ids=tried_ids,
+                model_id=model["id"],
+            )
+            exp = mig_res.get("expiration") or {}
+            failed_migrations.append({
+                "label": cred.get("label") or "token",
+                "state": state,
+                "reset_at": exp.get("reset_at"),
+                "is_permanent": bool(exp.get("is_permanent")),
+            })
         _record_usage(provider["id"], cred.get("id"), model["id"], status_code, state, latency, attempt_index)
         attempts_log.append({"credential": cred.get("label"), "credential_mask": cred.get("secret_mask", ""),
                              "ok": False, "http_status": status_code, "status": state, "message": msg,
@@ -725,12 +721,25 @@ def relay_upstream_open(
             model_hint = str(hv).strip()
             break
     raw_body = apply_relay_model_payload(provider_id, raw_body, model_id_hint=model_hint or None)
-    creds = _ordered_credentials(provider_id, policy="auto")
     auth_none = (provider.get("auth_type") or "bearer").lower() == "none"
+    plan = token_router.plan_provider_route(provider_id, policy="auto", include_raw=True)
+    initial_creds = list(plan.get("ordered_rows") or [])
     if auth_none:
-        creds = creds or [{"id": None, "label": "(sem autenticacao)", "secret": ""}]
-    if not creds:
-        err = json.dumps({"error": {"message": "Nenhuma credencial ativa para %s" % provider["name"]}}).encode("utf-8")
+        initial_creds = initial_creds or [{"id": None, "label": "(sem autenticacao)", "secret": ""}]
+    if not initial_creds:
+        if plan.get("cooldown_count", 0) > 0:
+            rec_at = plan.get("next_recovery_at") or ""
+            rec_sec = int(plan.get("next_recovery_sec") or 60)
+            err = json.dumps({
+                "error": {
+                    "message": "Todos os tokens de %s estão em cooldown (próxima recuperação em %ds%s)" % (
+                        provider["name"], rec_sec, (" — " + rec_at) if rec_at else ""
+                    ),
+                    "next_recovery_at": rec_at,
+                }
+            }).encode("utf-8")
+            return 429, {"Content-Type": "application/json", "Retry-After": str(rec_sec)}, None, err
+        err = json.dumps({"error": {"message": "Nenhuma credencial ativa/saudável para %s" % provider["name"]}}).encode("utf-8")
         return 401, {"Content-Type": "application/json"}, None, err
 
     skip_hdrs = {
@@ -747,7 +756,8 @@ def relay_upstream_open(
     last_status = 502
     last_headers: dict[str, str] = {"Content-Type": "application/json"}
     last_body = b'{"error":{"message":"Falha ao conectar ao fornecedor"}}'
-    failed_labels: list[tuple[str, str]] = []
+    failed_migrations: list[dict[str, Any]] = []
+    tried_ids: set[str] = set()
     model_hint_name = ""
     try:
         if raw_body:
@@ -757,8 +767,17 @@ def relay_upstream_open(
     except Exception:
         model_hint_name = ""
 
+    profile = plan.get("profile") or token_router.get_provider_profile(provider_id, provider_row=provider)
+    immediate_429 = bool(profile.get("failover_immediate_on_429", True))
     transient_statuses = {408, 425, 429, 500, 502, 503, 504}
-    for cred in creds[:MAX_TOKEN_ATTEMPTS]:
+    next_cred: dict | None = initial_creds[0]
+    attempts_used = 0
+    while next_cred is not None and attempts_used < MAX_TOKEN_ATTEMPTS:
+        cred = next_cred
+        next_cred = None
+        attempts_used += 1
+        if cred.get("id"):
+            tried_ids.add(str(cred["id"]))
         secret = ""
         if cred.get("secret"):
             try:
@@ -770,6 +789,10 @@ def relay_upstream_open(
         resp = None
         err_bytes = b""
         net_exc: Exception | None = None
+        has_alt = (
+            bool(cred.get("id"))
+            and token_router.has_alternate_token(provider_id, cred.get("id"), exclude_ids=tried_ids)
+        )
         for attempt in range(3):
             try:
                 resp = http_pool.open_pooled_request(
@@ -780,25 +803,25 @@ def relay_upstream_open(
                 last_status = 504 if "timed out" in str(exc).lower() else 502
                 last_body = json.dumps({"error": {"message": str(exc)}}).encode("utf-8")
                 resp = None
-                if attempt < 2:
+                if attempt < 2 and not has_alt:
                     time.sleep(0.5 * (2 ** attempt))
                     continue
                 break
 
             if 200 <= resp.status < 300:
-                # Evita escrita redundante no SQLite quando o token ja esta marcado como valid
-                if cred.get("id") and cred.get("status") != providers.STATE_VALID:
-                    _update_cred_after_call(cred["id"], providers.STATE_VALID, "Chamada via relay bem-sucedida", str(resp.status))
-                if failed_labels:
-                    notifications.notify(
-                        title="Failover de token em %s" % provider["name"],
-                        message_safe="%s atingiu %s; requisicao alternada automaticamente para %s." % (
-                            failed_labels[0][0], failed_labels[0][1], cred.get("label") or "proximo token"),
-                        severity="info",
-                        provider_id=provider_id,
-                        credential_id=cred.get("id"),
-                    )
+                token_router.record_token_success(
+                    provider_id,
+                    cred if cred.get("id") else None,
+                    http_status=int(resp.status),
+                    migrated_from=failed_migrations or None,
+                    model_id=model_hint or None,
+                    sync_addon=bool(failed_migrations),
+                )
                 resp_hdrs = {k: v for k, v in resp.headers.items()}
+                if failed_migrations:
+                    resp_hdrs["X-CQb-Token-Migrated"] = "1"
+                    resp_hdrs["X-CQb-Token-From"] = str(failed_migrations[0].get("label") or "")
+                    resp_hdrs["X-CQb-Token-To"] = str(cred.get("label") or "")
                 return int(resp.status), resp_hdrs, resp, None
 
             # Resposta HTTP >= 300: le corpo de erro e fecha (devolvendo conexao ao pool se possivel)
@@ -806,6 +829,9 @@ def relay_upstream_open(
                 err_bytes = resp.read()
             finally:
                 resp.close()
+            # Em 429 com outro token elegivel no mesmo fornecedor, migra imediatamente sem dormir
+            if int(resp.status) == 429 and immediate_429 and has_alt:
+                break
             if int(resp.status) in transient_statuses and attempt < 2:
                 time.sleep(0.5 * (2 ** attempt))
                 continue
@@ -826,6 +852,9 @@ def relay_upstream_open(
                     )
                 except Exception:
                     pass
+            if cred.get("id"):
+                remaining = token_router.ordered_credentials_for_routing(provider_id, policy="auto", exclude_ids=tried_ids)
+                next_cred = remaining[0] if remaining else None
             continue
         err_text = err_bytes.decode("utf-8", errors="replace")
         try:
@@ -843,8 +872,25 @@ def relay_upstream_open(
 
         is_mgmt_key_err = state == providers.STATE_MODEL_NO_ACCESS and "management key" in err_text.lower()
         if cred.get("id") and (state in CREDENTIAL_FAILOVER_STATES or is_mgmt_key_err):
-            _update_cred_after_call(cred["id"], state, msg, str(resp.status))
-            failed_labels.append((cred.get("label") or "token", state))
+            mig_res = token_router.record_token_failure_and_migrate(
+                provider_id=provider_id,
+                credential=cred,
+                state=state,
+                http_status=int(resp.status),
+                headers=last_headers,
+                error_body=err_text,
+                message=msg,
+                exclude_ids=tried_ids,
+                model_id=model_hint or None,
+            )
+            exp = mig_res.get("expiration") or {}
+            failed_migrations.append({
+                "label": cred.get("label") or "token",
+                "state": state,
+                "reset_at": exp.get("reset_at"),
+                "is_permanent": bool(exp.get("is_permanent")),
+            })
+            next_cred = mig_res.get("next_credential")
             continue
         return last_status, last_headers, None, last_body
 
