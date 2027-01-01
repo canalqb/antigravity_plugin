@@ -49,6 +49,9 @@ function Stop-PluginProcesses {
     if ($remaining.Count -gt 0) {
         throw ("Nao foi possivel encerrar processo(s) do plugin: " + ($remaining -join ', ') + ". Feche o aplicativo e tente novamente.")
     }
+    if ($targets.Count -gt 0) {
+        Start-Sleep -Milliseconds 250
+    }
     return @()
 }
 

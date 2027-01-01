@@ -122,6 +122,33 @@ class InstallerRegressionTests(unittest.TestCase):
             cp = _run_ps(script % _ps_quote(str(path)))
             self.assertEqual(cp.returncode, 0, "erro de sintaxe em %s: %s%s" % (path.name, cp.stdout, cp.stderr))
 
+    def test_installer_has_utf8_bom_and_port_validation(self):
+        raw = INSTALLER.read_bytes()
+        self.assertTrue(raw.startswith(b"\xef\xbb\xbf"), "INSTALADOR.ps1 deve ter BOM UTF-8 para PowerShell 5.1")
+        text = raw.decode("utf-8-sig")
+        self.assertIn("Close-AntigravityIdeIfRunning", text)
+        self.assertIn("Wait-LocalApiReady", text)
+        self.assertIn("Show-AgentsTable", text)
+        self.assertIn("Write-Step -Number 10 -Total", text)
+        self.assertNotIn("Write-Step '9/10 Validacao final'", text)
+        # Extrai e testa Test-ValidPort no PowerShell real
+        ps = "\n".join([
+            "$errors = $null; $tokens = $null",
+            "$ast = [System.Management.Automation.Language.Parser]::ParseFile(%s, [ref]$tokens, [ref]$errors)" % _ps_quote(str(INSTALLER)),
+            "$fn = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Test-ValidPort' }, $true) | Select-Object -First 1",
+            "Invoke-Expression $fn.Extent.Text",
+            "$ok1 = Test-ValidPort -Candidate 50999",
+            "$ok2 = Test-ValidPort -Candidate 51001",
+            "$bad1 = Test-ValidPort -Candidate 80",
+            "$bad2 = Test-ValidPort -Candidate 11434",
+            "$bad3 = Test-ValidPort -Candidate 50998",
+            "$bad4 = Test-ValidPort -Candidate 70000",
+            "Write-Output ('RES=' + $ok1 + ',' + $ok2 + ',' + $bad1 + ',' + $bad2 + ',' + $bad3 + ',' + $bad4)",
+        ])
+        cp = _run_ps(ps)
+        self.assertEqual(cp.returncode, 0, cp.stdout + cp.stderr)
+        self.assertIn("RES=True,True,False,False,False,False", cp.stdout)
+
     def test_sync_fails_cleanly_when_src_is_locked_by_running_process(self):
         self.assertTrue(HELPERS.is_file(), "install/install_helpers.ps1 ausente")
         self._make_repo()

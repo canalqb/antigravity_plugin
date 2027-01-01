@@ -6,17 +6,17 @@
 
 .DESCRIPTION
     Instalacao por usuario (sem administrador). Valida/instala pre-requisitos pelo winget quando
-    disponivel (Node.js 22.13+, Git, Python 3.10+), clona/compila o complemento antigravity-add-model
-    quando necessario, aplica o ajuste do Antigravity IDE, copia o plugin para
-    %LOCALAPPDATA%\Programs\antigravity-plugin-canalqb, cria o icone da systray com o icone
-    assets\tray.ico, registra atalhos, "Aplicativos instalados" (desinstalador) e "Iniciar com o
-    Windows" (HKCU\...\Run). Nao exige administrador.
+    disponivel (Node.js 22.13+, Git, Python 3.10+), prepara/compila o complemento antigravity-add-model
+    quando necessario, fecha o Antigravity IDE de forma segura se estiver aberto, aplica o ajuste do
+    IDE, copia o plugin de forma atomica para %LOCALAPPDATA%\Programs\antigravity-plugin-canalqb,
+    integra automaticamente os agentes detectados, cria o icone da systray, atalhos, registro em
+    "Aplicativos instalados", "Iniciar com o Windows" e abre o painel pronto para uso.
 
 .PARAMETER Port
-    Porta de acesso (padrao 50999). Tambem aceita /PORT=NNNNN na linha de comando.
+    Porta de acesso do proxy (padrao 50999). Tambem aceita /PORT=NNNNN na linha de comando.
 
 .PARAMETER Silent
-    Instalacao silenciosa (sem interacao; tambem aceita /SILENT).
+    Instalacao silenciosa e totalmente automatica (tambem aceita /SILENT).
 
 .PARAMETER DesktopShortcut
     Cria atalho na Area de Trabalho (alem do Menu Iniciar).
@@ -27,6 +27,12 @@
 .PARAMETER NoLaunch
     Nao inicia o systray/servico ao final.
 
+.PARAMETER NoBrowser
+    Nao abre o navegador automaticamente ao concluir a instalacao.
+
+.PARAMETER VerboseLog
+    Exibe a saida completa de comandos externos (winget, git, npm) no console alem do log.
+
 .PARAMETER Uninstall
     Desinstala o plugin (mantem dados do usuario por padrao).
 
@@ -34,7 +40,7 @@
     Com -Uninstall: remove tambem %LOCALAPPDATA%\antigravity-plugin-canalqb.
 
 .PARAMETER Repair
-    Reinstala os arquivos sobre a instalacao existente, preservando dados/credenciais.
+    Reinstala os arquivos e recompila o complemento preservando dados e credenciais.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\INSTALADOR.ps1
@@ -56,6 +62,8 @@ param(
     [switch]$DesktopShortcut,
     [switch]$NoDeps,
     [switch]$NoLaunch,
+    [switch]$NoBrowser,
+    [switch]$VerboseLog,
     [switch]$Uninstall,
     [switch]$RemoveData,
     [switch]$Repair
@@ -64,7 +72,7 @@ param(
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 
-# aceita /SILENT e /PORT=NNNNN
+# Aceita flags legadas /SILENT e /PORT=NNNNN
 foreach ($a in $args) {
     if ($a -match '^/SILENT$' -or $a -match '^-Silent$') { $Silent = $true }
     if ($a -match '^/PORT=(\d+)$') { $Port = [int]$Matches[1] }
@@ -73,47 +81,80 @@ foreach ($a in $args) {
 $ProductName = 'Antigravity plugin canalqb'
 $AppId = 'antigravity-plugin-canalqb'
 $Publisher = 'CanalQb'
+$SiteUrl = 'https://antigravity.canalqb.com.br/'
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $VersionFile = Join-Path $RepoRoot 'VERSION'
 $Version = '1.0.0'
 if (Test-Path -LiteralPath $VersionFile) { $Version = (Get-Content -LiteralPath $VersionFile -Raw).Trim() }
+$script:Stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+$script:TotalSteps = 10
+$script:CurrentStep = 0
 
-# --- Bootstrap: permite executar este PS1 baixado sozinho (ex.: link direto da pagina web) ---
+# --- Bootstrap: permite executar este PS1 baixado sozinho pelo site oficial ---
 if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot 'src\antigravity_plugin\__main__.py'))) {
     if ($Uninstall) {
-        Write-Host '[ERRO] Instalador completo nao encontrado. Use o atalho instalado em Aplicativos instalados.' -ForegroundColor Red
+        Write-Host '[ERRO] Instalador completo não encontrado. Use o desinstalador em "Aplicativos instalados".' -ForegroundColor Red
         exit 1
     }
     Write-Host ''
-    Write-Host '== Bootstrap: baixando o pacote de instalacao Antigravity plugin canalqb...' -ForegroundColor Cyan
+    Write-Host '┌──────────────────────────────────────────────────────────────────┐' -ForegroundColor Cyan
+    Write-Host '│  Antigravity plugin canalqb · Bootstrap de Instalação            │' -ForegroundColor Cyan
+    Write-Host '└──────────────────────────────────────────────────────────────────┘' -ForegroundColor Cyan
     $zipUrl = 'https://antigravity.canalqb.com.br/antigravity_plugin.zip'
     $tmpRoot = Join-Path $env:TEMP ('antigravity-plugin-bootstrap-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+    $exitCode = 1
     try {
         New-Item -ItemType Directory -Path $tmpRoot -Force | Out-Null
         $zip = Join-Path $tmpRoot 'repo.zip'
         try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
-        Invoke-WebRequest -Uri $zipUrl -OutFile $zip -UseBasicParsing
-        Expand-Archive -LiteralPath $zip -DestinationPath $tmpRoot -Force
+        $downloaded = $false
+        $lastErr = ''
+        for ($attempt = 1; $attempt -le 3; $attempt++) {
+            try {
+                Write-Host ("  [>>] Baixando pacote oficial (tentativa {0}/3)..." -f $attempt) -ForegroundColor Gray
+                $prevProg = $ProgressPreference
+                $ProgressPreference = 'SilentlyContinue'
+                try { Invoke-WebRequest -Uri $zipUrl -OutFile $zip -UseBasicParsing -TimeoutSec 120 } finally { $ProgressPreference = $prevProg }
+                if ((Test-Path -LiteralPath $zip) -and ((Get-Item -LiteralPath $zip).Length -gt 1024)) {
+                    $downloaded = $true
+                    break
+                }
+            } catch {
+                $lastErr = $_.Exception.Message
+                if ($attempt -lt 3) { Start-Sleep -Seconds (2 * $attempt) }
+            }
+        }
+        if (-not $downloaded) { throw ("Download falhou após 3 tentativas: " + $lastErr) }
+        Write-Host '  [OK] Pacote baixado. Extraindo arquivos...' -ForegroundColor Green
+        $prevProg = $ProgressPreference
+        $ProgressPreference = 'SilentlyContinue'
+        try { Expand-Archive -LiteralPath $zip -DestinationPath $tmpRoot -Force } finally { $ProgressPreference = $prevProg }
         $extracted = Get-ChildItem -Path $tmpRoot -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'install\INSTALADOR.ps1') } | Select-Object -First 1
-        if (-not $extracted) { throw 'Estrutura do repositorio nao reconhecida' }
+        if (-not $extracted) { throw 'Estrutura do pacote de instalação não reconhecida.' }
         $reArgs = @()
         foreach ($kv in $PSBoundParameters.GetEnumerator()) {
             if ($kv.Value -is [switch]) { if ($kv.Value.IsPresent) { $reArgs += ('-' + $kv.Key) } }
             else { $reArgs += ('-' + $kv.Key); $reArgs += [string]$kv.Value }
         }
         foreach ($a in $args) { $reArgs += [string]$a }
-        Write-Host '  Repositorio baixado. Executando o instalador...' -ForegroundColor Green
+        Write-Host '  [OK] Iniciando instalador...' -ForegroundColor Green
         & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $extracted.FullName 'install\INSTALADOR.ps1') @reArgs
-        exit $LASTEXITCODE
+        $exitCode = $LASTEXITCODE
     } catch {
-        Write-Host "[ERRO] Falha no bootstrap: $($_.Exception.Message)" -ForegroundColor Red
-        Write-Host "Baixe manualmente $zipUrl e execute install\INSTALADOR.ps1." -ForegroundColor Yellow
-        exit 1
+        Write-Host ("  [ERRO] Falha no bootstrap: " + $_.Exception.Message) -ForegroundColor Red
+        Write-Host ("  Baixe manualmente " + $zipUrl + " e execute install\INSTALADOR.ps1.") -ForegroundColor Yellow
+        $exitCode = 1
+    } finally {
+        if (Test-Path -LiteralPath $tmpRoot) {
+            Remove-Item -LiteralPath $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
+    exit $exitCode
 }
+
 $helpersFile = Join-Path $PSScriptRoot 'install_helpers.ps1'
 if (-not (Test-Path -LiteralPath $helpersFile)) {
-    Write-Host '[ERRO] install_helpers.ps1 nao encontrado ao lado do instalador. Baixe o repositorio completo e tente novamente.' -ForegroundColor Red
+    Write-Host '[ERRO] install_helpers.ps1 não encontrado ao lado do instalador. Baixe o pacote completo e tente novamente.' -ForegroundColor Red
     exit 1
 }
 . $helpersFile
@@ -122,38 +163,165 @@ $LogsDir = Join-Path $DataDir 'logs'
 if (-not (Test-Path -LiteralPath $LogsDir)) { New-Item -ItemType Directory -Path $LogsDir -Force | Out-Null }
 $InstallLog = Join-Path $LogsDir 'install.log'
 
+# ===========================================================================
+# INTERFACE VISUAL E LOGS
+# ===========================================================================
+function Get-ElapsedText {
+    $ts = $script:Stopwatch.Elapsed
+    return ('{0:00}:{1:00}' -f [int][Math]::Floor($ts.TotalMinutes), $ts.Seconds)
+}
+
 function Write-Log([string]$Msg) {
     try { Add-Content -LiteralPath $InstallLog -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' | ' + $Msg) -Encoding UTF8 } catch { }
 }
-function Write-Step([string]$Msg) { Write-Host ''; Write-Host "== $Msg" -ForegroundColor Cyan; Write-Log $Msg }
-function Write-Ok([string]$Msg) { Write-Host "  [ok] $Msg" -ForegroundColor Green; Write-Log "[ok] $Msg" }
-function Write-Info([string]$Msg) { Write-Host "  [info] $Msg" -ForegroundColor Gray; Write-Log "[info] $Msg" }
-function Write-Aviso([string]$Msg) { Write-Host "  [aviso] $Msg" -ForegroundColor Yellow; Write-Log "[aviso] $Msg" }
-function Fail([string]$Msg) { Write-Host "  [ERRO] $Msg" -ForegroundColor Red; Write-Log "[ERRO] $Msg"; exit 1 }
 
-# Executa comando nativo (git/npm/node/winget) sem que o stderr vire erro terminante no PowerShell 5.1
-# quando $ErrorActionPreference='Stop'. Retorna o exit code.
+function Show-Banner {
+    param([string]$Subtitle, [System.Collections.IDictionary]$Meta = @{})
+    $w = 66
+    $line = '─' * $w
+    Write-Host ''
+    Write-Host ('┌' + $line + '┐') -ForegroundColor Cyan
+    $title = "  $ProductName  v$Version"
+    if ($title.Length -lt $w) { $title = $title.PadRight($w) }
+    Write-Host ('│' + $title.Substring(0, $w) + '│') -ForegroundColor Cyan
+    $sub = "  $Subtitle"
+    if ($sub.Length -lt $w) { $sub = $sub.PadRight($w) }
+    Write-Host ('│' + $sub.Substring(0, $w) + '│') -ForegroundColor DarkCyan
+    if ($Meta.Count -gt 0) {
+        Write-Host ('├' + $line + '┤') -ForegroundColor DarkCyan
+        foreach ($k in $Meta.Keys) {
+            $txt = ('  {0,-12}: {1}' -f $k, [string]$Meta[$k])
+            if ($txt.Length -gt $w) { $txt = $txt.Substring(0, $w - 3) + '...' }
+            Write-Host ('│' + $txt.PadRight($w) + '│') -ForegroundColor Gray
+        }
+    }
+    Write-Host ('└' + $line + '┘') -ForegroundColor Cyan
+}
+
+function Write-Step {
+    param([int]$Number, [int]$Total, [string]$Title)
+    $script:CurrentStep = $Number
+    $pct = [int][Math]::Min(100, [Math]::Round(($Number / [Math]::Max(1, $Total)) * 100))
+    $filled = [int][Math]::Round(($pct / 100.0) * 14)
+    $bar = ('█' * $filled) + ('░' * (14 - $filled))
+    try {
+        Write-Progress -Id 1 -Activity "$ProductName v$Version" -Status ("Etapa {0}/{1}: {2}" -f $Number, $Total, $Title) -PercentComplete $pct
+    } catch { }
+    Write-Host ''
+    Write-Host ("[{0}] {1,3}%  Etapa {2}/{3} · {4}  ({5})" -f $bar, $pct, $Number, $Total, $Title, (Get-ElapsedText)) -ForegroundColor Cyan
+    Write-Log ("== Etapa {0}/{1}: {2}" -f $Number, $Total, $Title)
+}
+
+function Write-Ok([string]$Msg) { Write-Host "  [OK] $Msg" -ForegroundColor Green; Write-Log "[ok] $Msg" }
+function Write-Info([string]$Msg) { Write-Host "  [..] $Msg" -ForegroundColor Gray; Write-Log "[info] $Msg" }
+function Write-Aviso([string]$Msg) { Write-Host "  [!!] $Msg" -ForegroundColor Yellow; Write-Log "[aviso] $Msg" }
+function Fail([string]$Msg) {
+    try { Write-Progress -Id 1 -Activity $ProductName -Completed } catch { }
+    Write-Host ''
+    Write-Host "  [ERRO] $Msg" -ForegroundColor Red
+    Write-Host "  Log completo: $InstallLog" -ForegroundColor DarkGray
+    Write-Log "[ERRO] $Msg"
+    exit 1
+}
+
+# Executa comando nativo (git/npm/node/winget) com spinner limpo no console,
+# registrando toda a saida no log e exibindo as ultimas linhas somente em falha
+# (ou em tempo real quando -VerboseLog estiver ativo).
 function Invoke-Native {
     param(
         [Parameter(Mandatory = $true)][string]$FilePath,
         [string[]]$Arguments = @(),
-        [string]$WorkDir = ''
+        [string]$WorkDir = '',
+        [string]$Label = '',
+        [int]$TimeoutSeconds = 600
     )
-    $prevEap = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    $pushed = $false
+    $argParts = @()
+    foreach ($a in $Arguments) {
+        if ($a -match '[\s"]') { $argParts += ('"' + ($a -replace '"', '\"') + '"') }
+        else { $argParts += $a }
+    }
+    $argLine = ($argParts -join ' ')
+    Write-Log ("[cmd] $FilePath $argLine" + $(if ($WorkDir) { " (cwd=$WorkDir)" } else { '' }))
+
+    if ($VerboseLog -or -not $Label) {
+        $prevEap = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        $pushed = $false
+        try {
+            if ($WorkDir) { Push-Location -LiteralPath $WorkDir; $pushed = $true }
+            & $FilePath @Arguments 2>&1 | ForEach-Object {
+                $line = [string]$_
+                Write-Log ('  ' + $line)
+                if ($VerboseLog) { Write-Host ('    ' + $line) -ForegroundColor DarkGray }
+            }
+            $code = $LASTEXITCODE
+            if ($null -eq $code) { $code = 0 }
+            return [int]$code
+        } finally {
+            if ($pushed) { Pop-Location }
+            $ErrorActionPreference = $prevEap
+        }
+    }
+
+    $tmpOut = Join-Path $env:TEMP ('apc-out-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.log')
+    $tmpErr = Join-Path $env:TEMP ('apc-err-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.log')
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $canRewrite = $true
+    try { $null = [Console]::CursorLeft } catch { $canRewrite = $false }
     try {
-        if ($WorkDir) { Push-Location -LiteralPath $WorkDir; $pushed = $true }
-        & $FilePath @Arguments 2>&1 | ForEach-Object { Write-Host $_ }
-        $code = $LASTEXITCODE
-        if ($null -eq $code) { $code = 0 }
-        return [int]$code
+        $spArgs = @{
+            FilePath               = $FilePath
+            RedirectStandardOutput = $tmpOut
+            RedirectStandardError  = $tmpErr
+            WindowStyle            = 'Hidden'
+            PassThru               = $true
+        }
+        if ($argLine) { $spArgs['ArgumentList'] = $argLine }
+        if ($WorkDir) { $spArgs['WorkingDirectory'] = $WorkDir }
+        $proc = Start-Process @spArgs
+        $frames = @('|', '/', '-', '\')
+        $idx = 0
+        if (-not $canRewrite) { Write-Host ("  [..] {0}..." -f $Label) -ForegroundColor Gray }
+        while (-not $proc.HasExited) {
+            if ($sw.Elapsed.TotalSeconds -gt $TimeoutSeconds) {
+                try { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } catch { }
+                throw ("Tempo limite de ${TimeoutSeconds}s excedido em: $Label")
+            }
+            if ($canRewrite) {
+                $msg = ("`r  [{0}] {1}... ({2:0.0}s)   " -f $frames[$idx % 4], $Label, $sw.Elapsed.TotalSeconds)
+                Write-Host -NoNewline $msg -ForegroundColor DarkCyan
+                $idx++
+            }
+            Start-Sleep -Milliseconds 140
+        }
+        $proc.WaitForExit()
+        $code = [int]$proc.ExitCode
+        $sw.Stop()
+        $combined = @()
+        if (Test-Path -LiteralPath $tmpOut) { $combined += @(Get-Content -LiteralPath $tmpOut -ErrorAction SilentlyContinue) }
+        if (Test-Path -LiteralPath $tmpErr) { $combined += @(Get-Content -LiteralPath $tmpErr -ErrorAction SilentlyContinue) }
+        foreach ($l in $combined) { Write-Log ('  ' + $l) }
+        if ($canRewrite) {
+            $clear = "`r" + (' ' * 76) + "`r"
+            Write-Host -NoNewline $clear
+        }
+        if ($code -eq 0) {
+            Write-Ok ("{0} ({1:0.1}s)" -f $Label, $sw.Elapsed.TotalSeconds)
+        } else {
+            Write-Aviso ("{0} retornou codigo {1} ({2:0.1}s)" -f $Label, $code, $sw.Elapsed.TotalSeconds)
+            $tail = @($combined | Where-Object { $_ -and $_.Trim() -ne '' } | Select-Object -Last 12)
+            foreach ($tl in $tail) { Write-Host ('    ' + $tl) -ForegroundColor DarkYellow }
+        }
+        return $code
     } finally {
-        if ($pushed) { Pop-Location }
-        $ErrorActionPreference = $prevEap
+        Remove-Item -LiteralPath $tmpOut -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $tmpErr -Force -ErrorAction SilentlyContinue
     }
 }
 
+# ===========================================================================
+# UTILITARIOS DE AMBIENTE E PROCESSOS
+# ===========================================================================
 function Test-Cmd([string]$Name) { return [bool](Get-Command $Name -ErrorAction SilentlyContinue) }
 
 function Refresh-Path {
@@ -173,47 +341,68 @@ function Add-UserPath([string]$Dir) {
         $new = $Dir
         if ($up.Trim().Length -gt 0) { $new = $up.TrimEnd(';') + ';' + $Dir }
         [Environment]::SetEnvironmentVariable('Path', $new, 'User')
-        Write-Ok "PATH do usuario atualizado: + $Dir"
+        Write-Ok "PATH do usuário atualizado: + $Dir"
     }
     if (-not (($env:Path -split ';') -contains $Dir)) { $env:Path = $env:Path.TrimEnd(';') + ';' + $Dir }
 }
 
-function Invoke-Winget([string]$Id, [string]$Friendly) {
-    if ($NoDeps) { Write-Aviso "$Friendly ausente e -NoDeps foi usado."; return $false }
-    if (-not (Test-Cmd 'winget')) { Write-Aviso "$Friendly ausente e winget nao esta disponivel. Instale manualmente."; return $false }
-    Write-Info "Instalando $Friendly via winget ($Id)..."
-    [void](Invoke-Native -FilePath 'winget' -Arguments @('install', '--id', $Id, '-e', '--accept-package-agreements', '--accept-source-agreements', '--silent'))
-    Refresh-Path
+function Test-ValidPort([int]$Candidate) {
+    if ($Candidate -lt 1024 -or $Candidate -gt 65535) { return $false }
+    if ($Candidate -in @(11434, 50998)) { return $false }
     return $true
 }
 
+function Test-PortInUse([int]$PortNum) {
+    try {
+        $client = New-Object System.Net.Sockets.TcpClient
+        $ar = $client.BeginConnect('127.0.0.1', $PortNum, $null, $null)
+        $connected = $ar.AsyncWaitHandle.WaitOne(250, $false)
+        if ($connected -and $client.Connected) { $client.EndConnect($ar); $client.Close(); return $true }
+        $client.Close()
+    } catch { }
+    return $false
+}
+
+function Invoke-Winget([string]$Id, [string]$Friendly) {
+    if ($NoDeps) { Write-Aviso "$Friendly ausente e -NoDeps foi usado."; return $false }
+    if (-not (Test-Cmd 'winget')) { Write-Aviso "$Friendly ausente e winget não está disponível. Instale manualmente."; return $false }
+    $code = Invoke-Native -FilePath 'winget' -Arguments @('install', '--id', $Id, '-e', '--accept-package-agreements', '--accept-source-agreements', '--silent') -Label ("Instalando $Friendly via winget")
+    Refresh-Path
+    return ($code -eq 0)
+}
+
 function Get-PythonExe {
+    $candidates = New-Object System.Collections.Generic.List[string]
     $cmd = Get-Command python -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($cmd -and $cmd.Source) {
-        try {
-            $v = & $cmd.Source --version 2>&1 | Out-String
-            if ($v -match 'Python\s+3\.(\d+)') { return @{ Path = $cmd.Source; Version = $v.Trim() } }
-        } catch { }
-    }
-    $cands = @(
-        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'),
-        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python311\python.exe'),
-        (Join-Path $env:LOCALAPPDATA 'Python\bin\python.exe'),
-        (Join-Path $env:LOCALAPPDATA 'Python\pythoncore-3.11-64\python.exe'),
-        (Join-Path $env:LOCALAPPDATA 'Python\pythoncore-3.15-64\python.exe'),
-        'C:\Program Files\Python312\python.exe',
-        'C:\Program Files\Python311\python.exe'
+    if ($cmd -and $cmd.Source) { $candidates.Add($cmd.Source) }
+    # Descobre dinamicamente instalacoes Python 3.10+ (Python315..310 e pythoncore)
+    $roots = @(
+        (Join-Path $env:LOCALAPPDATA 'Programs\Python'),
+        (Join-Path $env:LOCALAPPDATA 'Python'),
+        'C:\Program Files'
     )
-    foreach ($c in $cands) {
-        if (Test-Path -LiteralPath $c) {
-            try {
-                $v = & $c --version 2>&1 | Out-String
-                if ($v -match 'Python\s+3\.(\d+)') {
-                    Add-UserPath (Split-Path -Parent $c)
-                    return @{ Path = $c; Version = $v.Trim() }
-                }
-            } catch { }
-        }
+    foreach ($r in $roots) {
+        if (-not (Test-Path -LiteralPath $r)) { continue }
+        $binPy = Join-Path $r 'bin\python.exe'
+        if (Test-Path -LiteralPath $binPy) { $candidates.Add($binPy) }
+        Get-ChildItem -LiteralPath $r -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^(Python3\d+|pythoncore-3\.\d+)' } |
+            Sort-Object Name -Descending |
+            ForEach-Object {
+                $exe = Join-Path $_.FullName 'python.exe'
+                if (Test-Path -LiteralPath $exe) { $candidates.Add($exe) }
+            }
+    }
+    foreach ($c in ($candidates | Select-Object -Unique)) {
+        if (-not (Test-Path -LiteralPath $c)) { continue }
+        if ($c -match 'WindowsApps\\python\.exe$') { continue }
+        try {
+            $v = (& $c --version 2>&1 | Out-String).Trim()
+            if ($v -match 'Python\s+3\.(\d+)' -and ([int]$Matches[1] -ge 10)) {
+                Add-UserPath (Split-Path -Parent $c)
+                return @{ Path = $c; Version = $v }
+            }
+        } catch { }
     }
     return $null
 }
@@ -256,6 +445,53 @@ function Stop-AddonService([string]$NodeExe, [string]$AddonDir) {
     if ((Test-Path -LiteralPath $svc) -and $NodeExe) {
         try { [void](Invoke-Native -FilePath $NodeExe -Arguments @($svc, 'stop')) } catch { }
     }
+}
+
+function Close-AntigravityIdeIfRunning {
+    $procs = @(Get-Process -Name 'Antigravity IDE', 'Antigravity' -ErrorAction SilentlyContinue)
+    if ($procs.Count -eq 0) { return $true }
+    $shouldClose = $true
+    if (-not $Silent) {
+        Write-Aviso 'O Antigravity IDE está aberto; ele precisa ser fechado para aplicar o ajuste do proxy.'
+        $shouldClose = Read-AgentChoice '  Fechar o Antigravity IDE automaticamente agora?' $true
+    } else {
+        Write-Info 'Fechando Antigravity IDE automaticamente (-Silent)...'
+    }
+    if (-not $shouldClose) { return $false }
+    foreach ($p in $procs) {
+        try { [void]$p.CloseMainWindow() } catch { }
+    }
+    $deadline = (Get-Date).AddSeconds(8)
+    while ((Get-Date) -lt $deadline) {
+        $alive = @(Get-Process -Name 'Antigravity IDE', 'Antigravity' -ErrorAction SilentlyContinue)
+        if ($alive.Count -eq 0) {
+            Write-Ok 'Antigravity IDE fechado de forma segura'
+            return $true
+        }
+        Start-Sleep -Milliseconds 300
+    }
+    foreach ($p in @(Get-Process -Name 'Antigravity IDE', 'Antigravity' -ErrorAction SilentlyContinue)) {
+        try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch { }
+    }
+    Start-Sleep -Milliseconds 400
+    Write-Ok 'Antigravity IDE encerrado para aplicar o ajuste'
+    return $true
+}
+
+function Wait-LocalApiReady {
+    param([int]$WebPort = 50998, [int]$TimeoutSeconds = 10)
+    $url = "http://127.0.0.1:$WebPort/api/status"
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        try {
+            $r = Invoke-WebRequest -Uri $url -TimeoutSec 2 -UseBasicParsing -ErrorAction Stop
+            if ($r.StatusCode -eq 200) {
+                try { return ($r.Content | ConvertFrom-Json) } catch { return $true }
+            }
+        } catch { }
+        Start-Sleep -Milliseconds 350
+    }
+    return $null
 }
 
 function Get-IdeResources {
@@ -306,60 +542,52 @@ function Read-AgentChoice {
     return $DefaultYes
 }
 
-function Show-SupportMatrix {
-    $done = @(
-        'Antigravity IDE: proxy local e ajuste do IDE',
-        'Gateway local /v1 e /v1/messages',
-        'Claude CLI/Desktop: nomes Anthropic e MCP local',
-        'OpenCode: opencode.jsonc + provedor do gateway',
-        'WorkBuddy AI e Kimi: sincronizacao de modelos',
-        'Systray, atualizacao automatica, aba Lista de MCPs',
-        'Testes automaticos: OTP, CSRF, SMTP mockado'
-    )
-    $experimental = @(
-        'Envio real de e-mail (depende de credenciais SMTP)',
-        'MCP local na conta online do Claude (login Claude)',
-        'Editores VSCode-style adicionais (Cursor, Zed etc.)',
-        'NIM local de LLM (Docker/WSL2/GPU NVIDIA)',
-        'Presenca online anonima (Worker + D1)'
-    )
-    $w = 62
-    Write-Host ''
-    Write-Host ('  ' + ('=' * ($w * 2 + 7))) -ForegroundColor Green
-    Write-Host ("  | {0,-$w} | {1,-$w} |" -f 'TESTES FEITOS (validados nesta maquina)', 'EXPERIMENTAL') -ForegroundColor Green
-    Write-Host ('  ' + ('-' * ($w * 2 + 7))) -ForegroundColor Green
-    $n = [Math]::Max($done.Count, $experimental.Count)
-    for ($i = 0; $i -lt $n; $i++) {
-        $a = if ($i -lt $done.Count) { $done[$i] } else { '' }
-        $b = if ($i -lt $experimental.Count) { $experimental[$i] } else { '' }
-        Write-Host ("  | {0,-$w} | {1,-$w} |" -f $a, $b)
+function Show-AgentsTable {
+    param([hashtable[]]$Agents)
+    $w1 = 22; $w2 = 16; $w3 = 26
+    Write-Host ('  ┌' + ('─' * ($w1 + 2)) + '┬' + ('─' * ($w2 + 2)) + '┬' + ('─' * ($w3 + 2)) + '┐') -ForegroundColor DarkGray
+    Write-Host ("  │ {0,-$w1} │ {1,-$w2} │ {2,-$w3} │" -f 'Agente / Editor', 'Situação', 'Ação') -ForegroundColor Cyan
+    Write-Host ('  ├' + ('─' * ($w1 + 2)) + '┼' + ('─' * ($w2 + 2)) + '┼' + ('─' * ($w3 + 2)) + '┤') -ForegroundColor DarkGray
+    foreach ($ag in $Agents) {
+        $color = if ($ag.Detected) { 'Green' } else { 'DarkGray' }
+        $st = if ($ag.Detected) { 'Detectado' } else { 'Não instalado' }
+        Write-Host ("  │ {0,-$w1} │ {1,-$w2} │ {2,-$w3} │" -f $ag.Name, $st, $ag.Action) -ForegroundColor $color
     }
-    Write-Host ('  ' + ('=' * ($w * 2 + 7))) -ForegroundColor Green
+    Write-Host ('  └' + ('─' * ($w1 + 2)) + '┴' + ('─' * ($w2 + 2)) + '┴' + ('─' * ($w3 + 2)) + '┘') -ForegroundColor DarkGray
 }
 
 # ===========================================================================
 # DESINSTALACAO
 # ===========================================================================
 if ($Uninstall) {
-    Write-Step "Desinstalando $ProductName v$Version"
+    Show-Banner -Subtitle 'Desinstalador do plugin (por usuário)' -Meta ([ordered]@{
+        'Pasta' = $InstallDir
+        'Dados' = $(if ($RemoveData) { "$DataDir (será removida)" } else { "$DataDir (preservada)" })
+    })
+    Write-Step -Number 1 -Total 4 -Title 'Encerrando processos e proxy local'
     Stop-TrayProcesses
-    try { [void](Stop-PluginProcesses) } catch { Write-Aviso ("Nao foi possivel encerrar todo o plugin: " + $_.Exception.Message) }
-    $python = Get-PythonExe
+    try { [void](Stop-PluginProcesses) } catch { Write-Aviso ("Não foi possível encerrar todo o plugin: " + $_.Exception.Message) }
     $node = (Get-Command node -ErrorAction SilentlyContinue | Select-Object -First 1)
-    $nodeExe = ''
-    if ($node) { $nodeExe = $node.Source }
+    $nodeExe = if ($node) { $node.Source } else { '' }
     $addonDir = $AddonPath
     if (-not $addonDir) {
         if (Test-Path (Join-Path $InstallDir 'addon\scripts\desktop-service.mjs')) { $addonDir = Join-Path $InstallDir 'addon' }
         else { $addonDir = Join-Path $HOME 'antigravity-add-model' }
     }
     Stop-AddonService -NodeExe $nodeExe -AddonDir $addonDir
-    # restaura IDE (com o IDE fechado)
+    Write-Ok 'Processos encerrados'
+
+    Write-Step -Number 2 -Total 4 -Title 'Restaurando configuração do Antigravity IDE'
     if ($nodeExe) {
         $svc = Join-Path $addonDir 'scripts\ide.mjs'
-        if (Test-Path -LiteralPath $svc) { try { [void](Invoke-Native -FilePath $nodeExe -Arguments @($svc, 'restore')) } catch { } }
+        if (Test-Path -LiteralPath $svc) {
+            try { [void](Invoke-Native -FilePath $nodeExe -Arguments @($svc, 'restore') -Label 'Restaurando ajuste do IDE') } catch { }
+        }
+    } else {
+        Write-Info 'Node.js ausente; restauração do IDE pulada.'
     }
-    # registro Run e Aplicativos instalados
+
+    Write-Step -Number 3 -Total 4 -Title 'Removendo atalhos e registros do Windows'
     try {
         $rk = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
         if (Get-ItemProperty -Path $rk -Name 'AntigravityPluginCanalqb' -ErrorAction SilentlyContinue) {
@@ -369,44 +597,56 @@ if ($Uninstall) {
     } catch { }
     try {
         $uk = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$AppId"
-        if (Test-Path $uk) { Remove-Item -Path $uk -Recurse -Force -ErrorAction SilentlyContinue; Write-Ok 'Removido registro de desinstalacao' }
+        if (Test-Path $uk) { Remove-Item -Path $uk -Recurse -Force -ErrorAction SilentlyContinue; Write-Ok 'Removido registro em Aplicativos instalados' }
     } catch { }
-    # atalhos
     $paths = @(
         (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Antigravity plugin canalqb.lnk'),
         (Join-Path $env:USERPROFILE 'Desktop\Antigravity plugin canalqb.lnk'),
         (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup\Antigravity_Proxy.vbs')
     )
     foreach ($p in $paths) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue; Write-Ok "Removido: $p" } }
-    # arquivos do programa
+
+    Write-Step -Number 4 -Total 4 -Title 'Removendo arquivos instalados'
     if (Test-Path -LiteralPath $InstallDir) {
         try { Remove-Item -LiteralPath $InstallDir -Recurse -Force -ErrorAction Stop; Write-Ok "Removido: $InstallDir" }
-        catch { Write-Aviso "Nao foi possivel remover tudo em $InstallDir (processo em uso?): $($_.Exception.Message)" }
+        catch { Write-Aviso "Não foi possível remover tudo em $InstallDir (arquivo em uso?): $($_.Exception.Message)" }
     }
     if ($RemoveData) {
-        if (Test-Path -LiteralPath $DataDir) { try { Remove-Item -LiteralPath $DataDir -Recurse -Force -ErrorAction Stop; Write-Ok "Dados removidos: $DataDir" } catch { Write-Aviso "Nao foi possivel remover dados em $DataDir" } }
+        if (Test-Path -LiteralPath $DataDir) {
+            try { Remove-Item -LiteralPath $DataDir -Recurse -Force -ErrorAction Stop; Write-Ok "Dados removidos: $DataDir" }
+            catch { Write-Aviso "Não foi possível remover dados em $DataDir" }
+        }
     } else {
-        Write-Info "Dados preservados em $DataDir (use -RemoveData para apagar)."
+        Write-Info "Dados e credenciais preservados em $DataDir (use -RemoveData para apagar)."
     }
+    try { Write-Progress -Id 1 -Activity $ProductName -Completed } catch { }
     Write-Host ''
-    Write-Host "Desinstalacao concluida." -ForegroundColor Green
+    Write-Host ("  Desinstalação concluída em {0}." -f (Get-ElapsedText)) -ForegroundColor Green
     exit 0
 }
 
 # ===========================================================================
 # INSTALACAO
 # ===========================================================================
-Write-Host ''
-Write-Host '============================================================' -ForegroundColor Cyan
-Write-Host "  $ProductName v$Version - Instalador" -ForegroundColor Cyan
-Write-Host '============================================================' -ForegroundColor Cyan
-Write-Log "Inicio da instalacao v$Version (Port=$Port Silent=$Silent Repair=$Repair)"
-if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot 'src\antigravity_plugin\__main__.py'))) {
-    Fail "Arquivos do plugin nao encontrados em $RepoRoot. Execute este instalador a partir da pasta do projeto (install\INSTALADOR.ps1)."
+if (-not (Test-ValidPort -Candidate $Port)) {
+    Fail "Porta inválida ($Port). Informe um inteiro entre 1024 e 65535 (exceto 11434 e 50998)."
 }
 
-# --- 1. Pre-requisitos -----------------------------------------------------
-Write-Step '1/10 Verificando pre-requisitos (Node.js, Git, Python, Antigravity IDE)'
+$modeText = if ($Repair) { 'Reparo / Reinstalação' } elseif ($Silent) { 'Automática (-Silent)' } else { 'Automática (usuário local)' }
+Show-Banner -Subtitle 'Instalador automático · Proxy, Gateway IA e Systray' -Meta ([ordered]@{
+    'Modo'       = $modeText
+    'Porta IDE'  = "http://127.0.0.1:$Port"
+    'Instalação' = $InstallDir
+    'Dados'      = $DataDir
+})
+Write-Log "Inicio da instalacao v$Version (Port=$Port Silent=$Silent Repair=$Repair)"
+
+if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot 'src\antigravity_plugin\__main__.py'))) {
+    Fail "Arquivos do plugin não encontrados em $RepoRoot. Execute este instalador a partir da pasta do projeto (install\INSTALADOR.ps1)."
+}
+
+# --- 1/10 Pre-requisitos ---------------------------------------------------
+Write-Step -Number 1 -Total $script:TotalSteps -Title 'Verificando pré-requisitos (Node.js, Git, Python, IDE)'
 
 Add-UserPath 'C:\Program Files\nodejs'
 $nodeCmd = Get-Command node -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -415,13 +655,20 @@ if (-not $nodeCmd) {
     Add-UserPath 'C:\Program Files\nodejs'
     Refresh-Path
 }
-if (-not (Test-Cmd 'node')) { Fail 'Node.js 22.13+ e necessario para o proxy local. Instale em https://nodejs.org e rode novamente.' }
+if (-not (Test-Cmd 'node')) { Fail 'Node.js 22.13+ é necessário para o proxy local. Instale em https://nodejs.org e execute novamente.' }
 $nodeExe = (Get-Command node).Source
 $nv = (& node -v).Trim()
 $nvOk = $false
 try { if ([version]($nv.TrimStart('v')) -ge [version]'22.13.0') { $nvOk = $true } } catch { }
-if (-not $nvOk) { Fail "Node.js $nv e menor que 22.13. Atualize em https://nodejs.org." }
-Write-Ok "Node.js $nv ($nodeExe)"
+if (-not $nvOk) {
+    Write-Aviso "Node.js $nv é inferior a 22.13. Tentando atualizar via winget..."
+    if (Invoke-Winget -Id 'OpenJS.NodeJS.LTS' -Friendly 'Node.js LTS') {
+        $nv = (& node -v).Trim()
+        try { if ([version]($nv.TrimStart('v')) -ge [version]'22.13.0') { $nvOk = $true } } catch { }
+    }
+}
+if (-not $nvOk) { Fail "Node.js $nv é menor que 22.13. Atualize em https://nodejs.org e execute novamente." }
+Write-Ok "Node.js $nv"
 
 Add-UserPath 'C:\Program Files\Git\cmd'
 if (-not (Test-Cmd 'git')) {
@@ -429,25 +676,25 @@ if (-not (Test-Cmd 'git')) {
     Add-UserPath 'C:\Program Files\Git\cmd'
     Refresh-Path
 }
-if (-not (Test-Cmd 'git')) { Fail 'Git e necessario para clonar o complemento. Instale em https://git-scm.com/download/win.' }
-Write-Ok ("Git " + (& git --version).Trim())
+if (-not (Test-Cmd 'git')) { Fail 'Git é necessário para preparar o complemento. Instale em https://git-scm.com/download/win.' }
+Write-Ok ("Git " + ((& git --version).Trim() -replace '^git version\s+', ''))
 
 $py = Get-PythonExe
 if (-not $py) {
-    Write-Aviso 'Python 3.10+ nao encontrado. Tentando instalar Python 3.12 via winget...'
+    Write-Aviso 'Python 3.10+ não encontrado. Tentando instalar Python 3.12 via winget...'
     [void](Invoke-Winget -Id 'Python.Python.3.12' -Friendly 'Python 3.12')
     $py = Get-PythonExe
 }
-if (-not $py) { Fail 'Python 3.10+ e necessario. Instale em https://www.python.org/downloads/ (marque Add python.exe to PATH) e rode novamente.' }
-Write-Ok "Python $($py.Version) ($($py.Path))"
+if (-not $py) { Fail 'Python 3.10+ é necessário. Instale em https://www.python.org/downloads/ (marque Add python.exe to PATH) e execute novamente.' }
+Write-Ok "$($py.Version) ($($py.Path))"
 $pythonExe = $py.Path
 
 $ideResources = Get-IdeResources
-if ($ideResources) { Write-Ok "Antigravity IDE encontrado: $ideResources" }
-else { Write-Aviso 'Antigravity IDE nao encontrado nos caminhos padrao. O plugin sera instalado, mas o ajuste do IDE sera pulado. Instale em https://antigravity.google/download' }
+if ($ideResources) { Write-Ok "Antigravity IDE localizado" }
+else { Write-Aviso 'Antigravity IDE não encontrado nos caminhos padrão (o ajuste do IDE será pulado). Instale em https://antigravity.google/download' }
 
-# --- 2. Complemento antigravity-add-model ----------------------------------
-Write-Step '2/10 Preparando o complemento antigravity-add-model (proxy local)'
+# --- 2/10 Complemento antigravity-add-model --------------------------------
+Write-Step -Number 2 -Total $script:TotalSteps -Title 'Preparando complemento local do proxy (antigravity-add-model)'
 if (-not $AddonPath) {
     $cands = @(
         (Join-Path $InstallDir 'addon'),
@@ -459,64 +706,58 @@ if (-not $AddonPath) {
 $addonNeedsBuild = -not (Test-Path -LiteralPath (Join-Path $AddonPath 'dist\standaloneService.js'))
 if (-not (Test-Path -LiteralPath (Join-Path $AddonPath 'scripts\desktop-service.mjs'))) {
     if (Test-Path -LiteralPath $AddonPath) {
-        Write-Info "Removendo pasta incompleta do complemento em $AddonPath ..."
+        Write-Info "Limpando pasta incompleta do complemento..."
         try { Remove-Item -LiteralPath $AddonPath -Recurse -Force -ErrorAction SilentlyContinue } catch { }
     }
-    Write-Info "Preparando o complemento local do proxy em $AddonPath ..."
     $pai = Split-Path -Parent $AddonPath
     if ($pai -and -not (Test-Path $pai)) { New-Item -ItemType Directory -Path $pai -Force | Out-Null }
-    $cloneCode = Invoke-Native -FilePath 'git' -Arguments @('clone', 'https://github.com/vahapogut/antigravity-add-model.git', $AddonPath)
-    if ($cloneCode -ne 0) { Fail 'git clone do complemento falhou. Verifique a internet e tente novamente.' }
+    $cloneCode = Invoke-Native -FilePath 'git' -Arguments @('clone', '--depth', '1', 'https://github.com/vahapogut/antigravity-add-model.git', $AddonPath) -Label 'Baixando complemento do proxy'
+    if ($cloneCode -ne 0) { Fail 'Download do complemento falhou. Verifique sua conexão e tente novamente.' }
     $addonNeedsBuild = $true
 }
 if ($Repair -or $addonNeedsBuild -or -not (Test-Path (Join-Path $AddonPath 'node_modules'))) {
-    Write-Info 'Instalando dependencias do complemento (npm ci --ignore-scripts)...'
-    $npmCode = Invoke-Native -FilePath 'npm' -Arguments @('ci', '--ignore-scripts') -WorkDir $AddonPath
+    $npmCode = Invoke-Native -FilePath 'npm' -Arguments @('ci', '--ignore-scripts', '--no-audit', '--no-fund') -WorkDir $AddonPath -Label 'Instalando dependências do complemento'
     if ($npmCode -ne 0) { Fail 'npm ci do complemento falhou.' }
-    Write-Info 'Compilando o complemento (npm run build)...'
-    $buildCode = Invoke-Native -FilePath 'npm' -Arguments @('run', 'build') -WorkDir $AddonPath
+    $buildCode = Invoke-Native -FilePath 'npm' -Arguments @('run', 'build') -WorkDir $AddonPath -Label 'Compilando complemento do proxy'
     if ($buildCode -ne 0) { Fail 'npm run build do complemento falhou.' }
 }
-if (-not (Test-Path (Join-Path $AddonPath 'dist\standaloneService.js'))) { Fail 'Compilacao do complemento ausente.' }
+if (-not (Test-Path (Join-Path $AddonPath 'dist\standaloneService.js'))) { Fail 'Compilação do complemento ausente.' }
 Write-Ok "Complemento pronto em $AddonPath"
 
-# --- 3. Parar instancias existentes ----------------------------------------
-Write-Step '3/10 Parando instancias existentes'
+# --- 3/10 Parar instancias existentes --------------------------------------
+Write-Step -Number 3 -Total $script:TotalSteps -Title 'Encerrando instâncias anteriores do plugin'
 Stop-TrayProcesses
 try {
     [void](Stop-PluginProcesses)
 } catch {
-    Fail ("Nao foi possivel encerrar o servidor do plugin antes de copiar os arquivos: " + $_.Exception.Message)
+    Fail ("Não foi possível encerrar o servidor do plugin antes de copiar os arquivos: " + $_.Exception.Message)
 }
-# encerra proxy antigo (qualquer porta) de forma limpa
 Stop-AddonService -NodeExe $nodeExe -AddonDir $AddonPath
-# remove VBS antigo de startup que fixava a porta 50999 (substituido pelo systray do plugin)
 $oldVbs = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup\Antigravity_Proxy.vbs'
-if (Test-Path -LiteralPath $oldVbs) { Remove-Item -LiteralPath $oldVbs -Force -ErrorAction SilentlyContinue; Write-Ok 'Removido VBS antigo de startup (porta fixa)' }
-Write-Ok 'Instancias anteriores encerradas'
+if (Test-Path -LiteralPath $oldVbs) {
+    Remove-Item -LiteralPath $oldVbs -Force -ErrorAction SilentlyContinue
+    Write-Ok 'Removido script antigo de inicialização (porta fixa)'
+}
+if (Test-PortInUse -PortNum $Port) {
+    Write-Aviso "A porta $Port ainda parece ocupada por outro processo; o serviço tentará assumir ou avisará na validação."
+}
+Write-Ok 'Instâncias anteriores encerradas'
 
-# --- 4. Ajuste do Antigravity IDE ------------------------------------------
-Write-Step '4/10 Aplicando ajuste do Antigravity IDE'
+# --- 4/10 Ajuste do Antigravity IDE ----------------------------------------
+Write-Step -Number 4 -Total $script:TotalSteps -Title 'Aplicando ajuste do Antigravity IDE'
 if ($ideResources) {
-    $ideProc = Get-Process -Name 'Antigravity IDE' -ErrorAction SilentlyContinue
-    if ($ideProc) { Write-Aviso 'Feche o Antigravity IDE para garantir que o ajuste seja aplicado.' }
-    Push-Location $AddonPath
-    try {
-        if ($Repair -or -not (Test-Path -LiteralPath (Join-Path $env:APPDATA 'Antigravity IDE\User\settings.json'))) {
-            Write-Info 'Executando ide.mjs apply...'
-        }
-        $checkCode = Invoke-Native -FilePath $nodeExe -Arguments @('scripts\ide.mjs', 'check') -WorkDir $AddonPath
-        if ($checkCode -ne 0) { Fail 'ide.mjs check recusou a versao instalada do Antigravity IDE.' }
-        $applyCode = Invoke-Native -FilePath $nodeExe -Arguments @('scripts\ide.mjs', 'apply', '--port', $Port) -WorkDir $AddonPath
-        if ($applyCode -ne 0) { Fail 'ide.mjs apply falhou. Feche o Antigravity IDE e rode novamente.' }
-        Write-Ok "IDE apontando para http://127.0.0.1:$Port"
-    } finally { Pop-Location }
+    [void](Close-AntigravityIdeIfRunning)
+    $checkCode = Invoke-Native -FilePath $nodeExe -Arguments @('scripts\ide.mjs', 'check') -WorkDir $AddonPath -Label 'Verificando compatibilidade do Antigravity IDE'
+    if ($checkCode -ne 0) { Fail 'ide.mjs check recusou a versão instalada do Antigravity IDE.' }
+    $applyCode = Invoke-Native -FilePath $nodeExe -Arguments @('scripts\ide.mjs', 'apply', '--port', [string]$Port) -WorkDir $AddonPath -Label ("Configurando IDE para porta $Port")
+    if ($applyCode -ne 0) { Fail 'ide.mjs apply falhou. Feche o Antigravity IDE e execute o instalador novamente.' }
+    Write-Ok "Antigravity IDE apontando para http://127.0.0.1:$Port"
 } else {
     Write-Aviso 'Antigravity IDE ausente: ajuste do IDE pulado.'
 }
 
-# --- 5. Copiar arquivos do plugin -------------------------------------------
-Write-Step '5/10 Copiando o plugin para a pasta de instalacao'
+# --- 5/10 Copiar arquivos do plugin ----------------------------------------
+Write-Step -Number 5 -Total $script:TotalSteps -Title 'Sincronizando arquivos do plugin'
 try {
     Sync-PluginDirectories -RepoRoot $RepoRoot -InstallDir $InstallDir
 } catch {
@@ -524,47 +765,43 @@ try {
 }
 $installedMain = Join-Path $InstallDir 'src\antigravity_plugin\__main__.py'
 if (-not (Test-Path -LiteralPath $installedMain)) {
-    Fail "Instalacao incompleta: arquivo ausente em $installedMain"
+    Fail "Instalação incompleta: arquivo ausente em $installedMain"
 }
-Write-Ok "Arquivos copiados para $InstallDir"
-if ($AddonPath.StartsWith($InstallDir, [System.StringComparison]::OrdinalIgnoreCase)) {
-    Write-Info "Complemento permanece em $AddonPath (dentro da instalacao)."
-}
+Write-Ok "Plugin sincronizado de forma atômica em $InstallDir"
 
-# --- 6. Inicializar banco/migracao e apontar para o instalador -------------
-Write-Step '6/10 Inicializando configuracao, migracao e tokens'
+# --- 6/10 Inicializar configuracao e banco local ---------------------------
+Write-Step -Number 6 -Total $script:TotalSteps -Title 'Inicializando banco local, migração e catálogo'
 $initArgs = @('init', '--port', [string]$Port, '--addon-path', $AddonPath, '--addon-data-dir', $AddonDataDir, '--json')
 $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs $initArgs
 if ($res.Code -ne 0) {
-    Write-Host $res.Out
-    Write-Host $res.Err -ForegroundColor Red
+    Write-Log ($res.Out + "`n" + $res.Err)
+    if ($res.Err) { Write-Host $res.Err -ForegroundColor Red }
     Fail 'Falha ao inicializar o plugin (init).'
 }
 try {
     $j = $res.Out | ConvertFrom-Json
-    Write-Ok ("Plugin inicializado (porta $($j.port)); modelos/credenciais migrados do complemento quando existiam.")
+    Write-Ok ("Configuração inicializada na porta $($j.port) (dados e credenciais preservados)")
 } catch { Write-Ok 'Plugin inicializado.' }
-# marca o commit atual do GitHub como baseline para a atualizacao automatica da systray
 try { [void](Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('update', '--mark-current', '--json')) } catch { }
 
-# --- 7. Iniciar com o Windows + atalhos + Aplicativos instalados -----------
-Write-Step '7/10 Registrando Iniciar com o Windows, atalhos e desinstalador'
+# --- 7/10 Atalhos, autoinicio e Aplicativos instalados ---------------------
+Write-Step -Number 7 -Total $script:TotalSteps -Title 'Registrando autoinício, atalhos e desinstalador'
 $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('startup', 'on', '--json')
-if ($res.Code -eq 0) { Write-Ok 'Iniciar com o Windows ativado (HKCU Run)' } else { Write-Aviso 'Nao foi possivel registrar Iniciar com o Windows.' }
+if ($res.Code -eq 0) { Write-Ok 'Iniciar com o Windows ativado (HKCU Run)' } else { Write-Aviso 'Não foi possível registrar Iniciar com o Windows.' }
 
 $trayScript = Join-Path $InstallDir 'tray\antigravity_tray.ps1'
 $iconPath = Join-Path $InstallDir 'assets\tray.ico'
 $startMenuLnk = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Antigravity plugin canalqb.lnk'
 try {
     New-Shortcut -LnkPath $startMenuLnk -Target 'powershell.exe' -Arguments ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $trayScript + '"') -WorkingDir $InstallDir -IconPath $iconPath -Description "$ProductName v$Version"
-    Write-Ok "Atalho no Menu Iniciar criado"
+    Write-Ok 'Atalho no Menu Iniciar criado'
 } catch { Write-Aviso "Falha ao criar atalho no Menu Iniciar: $($_.Exception.Message)" }
 if ($DesktopShortcut) {
     $deskLnk = Join-Path $env:USERPROFILE 'Desktop\Antigravity plugin canalqb.lnk'
     try {
         New-Shortcut -LnkPath $deskLnk -Target 'powershell.exe' -Arguments ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $trayScript + '"') -WorkingDir $InstallDir -IconPath $iconPath -Description "$ProductName v$Version"
-        Write-Ok 'Atalho na Area de Trabalho criado'
-    } catch { Write-Aviso "Falha ao criar atalho na Area de Trabalho: $($_.Exception.Message)" }
+        Write-Ok 'Atalho na Área de Trabalho criado'
+    } catch { Write-Aviso "Falha ao criar atalho na Área de Trabalho: $($_.Exception.Message)" }
 }
 
 $uninstallScript = Join-Path $InstallDir 'install\INSTALADOR.ps1'
@@ -583,11 +820,11 @@ try {
     Set-ItemProperty -Path $uninstKey -Name 'URLInfoAbout' -Value 'https://canalqb.com.br'
     Set-ItemProperty -Path $uninstKey -Name 'NoModify' -Value 1
     Set-ItemProperty -Path $uninstKey -Name 'NoRepair' -Value 1
-    Write-Ok '"Aplicativos instalados" registrado (DisplayName/DisplayVersion/UninstallString)'
+    Write-Ok 'Registrado em "Aplicativos instalados" do Windows'
 } catch { Write-Aviso "Falha ao registrar desinstalador: $($_.Exception.Message)" }
 
-# --- 8. Deteccao e escolha interativa de agentes ---------------------------
-Write-Step '8/10 Detectando agentes e escolhendo integracoes'
+# --- 8/10 Deteccao e integracao automatica de agentes ----------------------
+Write-Step -Number 8 -Total $script:TotalSteps -Title 'Detectando agentes de IA instalados'
 $claudePresent = Test-AnyPath -CandidatePaths @(
     (Join-Path $HOME '.claude\settings.json'),
     (Join-Path $env:APPDATA 'Claude\claude_desktop_config.json')
@@ -608,86 +845,110 @@ $kimiPresent = Test-AnyPath -CandidatePaths @(
     (Join-Path $env:LOCALAPPDATA 'Kimi')
 ) -Commands @('kimi')
 
-if ($Silent) {
-    $useClaude = $claudePresent
-    $useOpencode = $opencodePresent
-} else {
-    Write-Host '  Agentes detectados neste computador:' -ForegroundColor Cyan
-    Write-Host '  - Antigravity IDE (obrigatorio, selecionado por padrao)'
-    if ($claudePresent) { Write-Host '  - Claude (CLI e/ou Desktop)' }
-    if ($opencodePresent) { Write-Host '  - OpenCode' }
-    if ($workbuddyPresent) { Write-Host '  - WorkBuddy AI (sincronizacao automatica de modelos)' }
-    if ($kimiPresent) { Write-Host '  - Kimi Code (sincronizacao automatica de modelos)' }
-    if (-not ($claudePresent -or $opencodePresent -or $workbuddyPresent -or $kimiPresent)) {
-        Write-Host '  - Nenhum outro agente detectado.'
-    }
-    $useClaude = $false
-    $useOpencode = $false
-    if ($claudePresent) { $useClaude = Read-AgentChoice '  Integrar Claude (CLI e Desktop) ao gateway local?' $true }
-    if ($opencodePresent) { $useOpencode = Read-AgentChoice '  Integrar OpenCode (opencode.jsonc) ao gateway local?' $true }
-    if ($workbuddyPresent) { [void](Read-AgentChoice '  Manter WorkBuddy AI sincronizado com os modelos liberados?' $true) }
-    if ($kimiPresent) { [void](Read-AgentChoice '  Manter Kimi Code sincronizado com os modelos liberados?' $true) }
-    Show-SupportMatrix
-}
-Write-Log ("Agentes detectados: Claude=$claudePresent OpenCode=$opencodePresent WorkBuddy=$workbuddyPresent Kimi=$kimiPresent; selecionados: Claude=$useClaude OpenCode=$useOpencode")
-$sel = 'Antigravity IDE'
-if ($useClaude) { $sel += ', Claude' }
-if ($useOpencode) { $sel += ', OpenCode' }
-Write-Ok "Integracoes selecionadas: $sel"
+$agentRows = @(
+    @{ Name = 'Antigravity IDE'; Detected = [bool]$ideResources; Action = $(if ($ideResources) { 'Proxy local (padrão)' } else { 'Opcional' }) },
+    @{ Name = 'Claude CLI/Desktop'; Detected = $claudePresent; Action = $(if ($claudePresent) { 'Gateway + MCP local' } else { '—' }) },
+    @{ Name = 'OpenCode'; Detected = $opencodePresent; Action = $(if ($opencodePresent) { 'opencode.jsonc + gateway' } else { '—' }) },
+    @{ Name = 'WorkBuddy AI'; Detected = $workbuddyPresent; Action = $(if ($workbuddyPresent) { 'Sync pela aba Agentes' } else { '—' }) },
+    @{ Name = 'Kimi Code'; Detected = $kimiPresent; Action = $(if ($kimiPresent) { 'Sync pela aba Agentes' } else { '—' }) }
+)
+Show-AgentsTable -Agents $agentRows
 
-# --- 9. Iniciar o plugin ---------------------------------------------------
-Write-Step '9/10 Iniciando o plugin'
+$useClaude = $claudePresent
+$useOpencode = $opencodePresent
+if (-not $Silent -and ($claudePresent -or $opencodePresent)) {
+    $optNames = @()
+    if ($claudePresent) { $optNames += 'Claude' }
+    if ($opencodePresent) { $optNames += 'OpenCode' }
+    $integrateDetected = Read-AgentChoice ("  Integrar automaticamente " + ($optNames -join ' e ') + " ao gateway local?") $true
+    if (-not $integrateDetected) {
+        $useClaude = $false
+        $useOpencode = $false
+    }
+}
+Write-Log ("Agentes detectados: Claude=$claudePresent OpenCode=$opencodePresent WorkBuddy=$workbuddyPresent Kimi=$kimiPresent; integrados: Claude=$useClaude OpenCode=$useOpencode")
+$sel = @('Antigravity IDE')
+if ($useClaude) { $sel += 'Claude' }
+if ($useOpencode) { $sel += 'OpenCode' }
+Write-Ok ('Integrações ativas: ' + ($sel -join ', '))
+
+# --- 9/10 Iniciar servicos e aplicar integracoes ---------------------------
+Write-Step -Number 9 -Total $script:TotalSteps -Title 'Iniciando proxy, API local, integrações e systray'
 if ($NoLaunch) {
-    Write-Aviso '-NoLaunch usado: systray/servico nao foram iniciados.'
+    Write-Aviso '-NoLaunch usado: serviços e systray não foram iniciados.'
 } else {
-    # sobe o proxy na porta escolhida via CLI (systray tambem garante ao iniciar)
     $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('service', 'start', '--json')
-    if ($res.Code -eq 0) { Write-Ok "Proxy/servico iniciado na porta $Port" } else { Write-Aviso 'Proxy nao iniciou automaticamente; o systray tentara ao abrir.' }
+    if ($res.Code -eq 0) { Write-Ok "Proxy local iniciado na porta $Port" } else { Write-Aviso 'Proxy não iniciou de imediato; a systray tentará novamente.' }
+
     $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('ensure-server')
-    Write-Ok 'Interface local (Provedores e Modelos) iniciada'
+    if ($res.Code -eq 0) { Write-Ok 'Servidor da API local iniciado' } else { Write-Aviso 'Servidor local levou mais tempo para subir; validando na próxima etapa.' }
+
     if ($useClaude) {
         $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('integrate-claude', '--json')
-        if ($res.Code -eq 0) { Write-Ok 'Claude (CLI e Desktop) integrado ao gateway local' } else { Write-Aviso 'Integracao do Claude nao concluida; execute integrate-claude manualmente.' }
+        if ($res.Code -eq 0) { Write-Ok 'Claude (CLI e Desktop) integrado ao gateway local' } else { Write-Aviso 'Integração do Claude não concluída; tente depois pela interface.' }
     }
     if ($useOpencode) {
         $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('sync-opencode', '--json')
-        if ($res.Code -eq 0) { Write-Ok 'OpenCode (opencode.jsonc) validado/corrigido e integrado ao gateway local' } else { Write-Aviso 'OpenCode nao detectado ou JSONC com erro; use a aba Modelos no Antigravity para revisar.' }
+        if ($res.Code -eq 0) { Write-Ok 'OpenCode (opencode.jsonc) validado e integrado ao gateway local' } else { Write-Aviso 'OpenCode não sincronizado agora; revise na aba Modelos no Antigravity.' }
     }
     try {
         $vbs = Join-Path $InstallDir 'tray\launch_tray.vbs'
         Start-Process -FilePath 'wscript.exe' -ArgumentList ('"' + $vbs + '"')
-        Write-Ok 'Systray iniciado'
+        Write-Ok 'Ícone da systray iniciado'
     } catch { Write-Aviso "Falha ao iniciar o systray: $($_.Exception.Message)" }
 }
 
-# --- 10. Validacao final ---------------------------------------------------
-Write-Step '9/10 Validacao final'
-$res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('status', '--json')
-if ($res.Out) {
-    try {
-        $st = $res.Out | ConvertFrom-Json
-        Write-Host ("  Produto: {0} v{1}" -f $st.product, $st.version)
-        Write-Host ("  Porta: {0} | Servico: {1}" -f $st.port, $st.service.status)
-        Write-Host ("  Fornecedores: {0} | Credenciais: {1} | Modelos: {2} (ativos {3})" -f $st.counts.providers, $st.counts.credentials, $st.counts.models, $st.counts.models_active)
-    } catch { }
+# --- 10/10 Validacao final ao vivo -----------------------------------------
+Write-Step -Number 10 -Total $script:TotalSteps -Title 'Validação final ao vivo'
+$webPort = 50998
+$liveStatus = $null
+if (-not $NoLaunch) {
+    $liveStatus = Wait-LocalApiReady -WebPort $webPort -TimeoutSeconds 10
 }
+if (-not $liveStatus) {
+    $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('status', '--json')
+    if ($res.Out) { try { $liveStatus = $res.Out | ConvertFrom-Json } catch { } }
+}
+if ($liveStatus -and $liveStatus.web_port) { $webPort = [int]$liveStatus.web_port }
+
+try { Write-Progress -Id 1 -Activity $ProductName -Completed } catch { }
+
+$w = 66
+$border = '─' * $w
 Write-Host ''
-Write-Host '============================================================' -ForegroundColor Green
-Write-Host "  $ProductName v$Version instalado com sucesso." -ForegroundColor Green
-Write-Host '============================================================' -ForegroundColor Green
-Write-Host "  Instalacao : $InstallDir"
-Write-Host "  Dados      : $DataDir"
-Write-Host "  Interface  : https://antigravity.canalqb.com.br/"
-Write-Host "  Gateway IA : http://127.0.0.1:50998/v1  (OpenAI compativel: WorkBuddyAI e editores VSCode-style)" -ForegroundColor Cyan
-Write-Host "  Editores   : aba 'Editores de IA' detecta WorkBuddyAI e editores VSCode-style instalados" -ForegroundColor Cyan
-Write-Host "  Proxy IDE  : http://127.0.0.1:$Port"
-Write-Host "  LEIA-ME    : $(Join-Path $InstallDir 'LEIA-ME.txt')"
+Write-Host ('┌' + $border + '┐') -ForegroundColor Green
+$okHead = ("  $ProductName v$Version instalado com sucesso!  (" + (Get-ElapsedText) + ")")
+if ($okHead.Length -gt $w) { $okHead = $okHead.Substring(0, $w) }
+Write-Host ('│' + $okHead.PadRight($w) + '│') -ForegroundColor Green
+Write-Host ('├' + $border + '┤') -ForegroundColor Green
+$summaryRows = @(
+    @('Interface', $SiteUrl),
+    @('API / UI', "http://127.0.0.1:$webPort/"),
+    @('Gateway IA', "http://127.0.0.1:$webPort/v1  (OpenAI / Anthropic)"),
+    @('Proxy IDE', "http://127.0.0.1:$Port"),
+    @('Instalação', $InstallDir),
+    @('Dados/Logs', $DataDir)
+)
+if ($liveStatus -and $liveStatus.counts) {
+    $svcSt = if ($liveStatus.service -and $liveStatus.service.status) { [string]$liveStatus.service.status } else { 'verificando' }
+    $summaryRows = @(
+        @('Status', ("Serviço: {0} · API local: OK (porta {1})" -f $svcSt, $webPort)),
+        @('Catálogo', ("{0} fornecedores · {1} tokens · {2} modelos ativos" -f $liveStatus.counts.providers, $liveStatus.counts.credentials, $liveStatus.counts.models_active))
+    ) + $summaryRows
+}
+foreach ($row in $summaryRows) {
+    $line = ('  {0,-12}: {1}' -f $row[0], $row[1])
+    if ($line.Length -gt $w) { $line = $line.Substring(0, $w - 3) + '...' }
+    Write-Host ('│' + $line.PadRight($w) + '│') -ForegroundColor White
+}
+Write-Host ('└' + $border + '┘') -ForegroundColor Green
 Write-Host ''
-Write-Host '  O icone "Antigravity plugin canalqb" esta na area de notificacao (systray).' -ForegroundColor Cyan
-Write-Host '  Clique esquerdo abre a interface; clique direito abre o menu (porta, servico, etc.).' -ForegroundColor Cyan
-Write-Host '  Desinstalar: Configuracoes do Windows > Aplicativos instalados > Antigravity plugin canalqb' -ForegroundColor Cyan
+Write-Host '  • O ícone "Antigravity plugin canalqb" está na bandeja (ao lado do relógio).' -ForegroundColor Cyan
+Write-Host '  • Clique esquerdo abre o painel; clique direito abre o menu rápido.' -ForegroundColor Cyan
+Write-Host '  • Para desinstalar: Configurações do Windows > Aplicativos instalados.' -ForegroundColor DarkGray
 Write-Host ''
-if (-not $Silent -and -not $NoLaunch) {
-    try { Start-Process (Join-Path $InstallDir 'LEIA-ME.txt') } catch { }
+
+if (-not $Silent -and -not $NoLaunch -and -not $NoBrowser) {
+    try { Start-Process $SiteUrl } catch { }
 }
 exit 0
