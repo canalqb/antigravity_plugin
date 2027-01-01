@@ -10,7 +10,7 @@ import sys
 import urllib.request
 from typing import Any
 
-from . import agent_tools, modules, paths, providers, proxy_manager
+from . import agent_tools, le_extensions, modules, paths, providers, proxy_manager
 
 PROTOCOL_VERSION = "2024-11-05"
 MAX_PROMPT_CHARS = 20000
@@ -198,6 +198,159 @@ MODULE_MCP_TOOLS: list[tuple[tuple[str, ...], dict[str, Any]]] = [
             },
         },
     ),
+    (
+        ("reverse-api-engineer",),
+        {
+            "name": "reverse_api_import_har",
+            "description": "Importa captura HAR/HTTP de um dominio na allowlist, infere rotas/tipos e gera cliente tipado + teste unitario.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "domain": {"type": "string"},
+                    "har_data": {"description": "Objeto HAR JSON ou lista de requisicoes capturadas"},
+                    "language": {"type": "string", "enum": ["python", "typescript"], "default": "python"},
+                },
+                "required": ["domain", "har_data"],
+            },
+        },
+    ),
+    (
+        ("serena",),
+        {
+            "name": "code_edit_symbol",
+            "description": "Edita uma funcao/classe por simbolo (Serena). Sempre gera preview diff e exige confirmed=true para gravar.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "root_dir": {"type": "string"},
+                    "file_path": {"type": "string"},
+                    "symbol": {"type": "string"},
+                    "new_code": {"type": "string"},
+                    "confirmed": {"type": "boolean", "default": False},
+                },
+                "required": ["root_dir", "file_path", "symbol", "new_code"],
+            },
+        },
+    ),
+    (
+        ("graphify", "serena"),
+        {
+            "name": "code_graph_index",
+            "description": "Indexa codigo-fonte e documentos (.md) num grafo persistente e consulta impacto transitivo (graphify).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "root_dir": {"type": "string"},
+                    "target_file": {"type": "string", "default": ""},
+                },
+                "required": ["root_dir"],
+            },
+        },
+    ),
+    (
+        ("context7",),
+        {
+            "name": "docs_fetch",
+            "description": "Busca e retorna trecho real da documentacao atualizada por biblioteca e versao via Context7.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "library": {"type": "string"},
+                    "topic": {"type": "string", "default": ""},
+                    "version": {"type": "string", "default": ""},
+                },
+                "required": ["library"],
+            },
+        },
+    ),
+    (
+        ("chrome-devtools-mcp",),
+        {
+            "name": "chrome_isolated_profile",
+            "description": "Prepara perfil isolado do Chrome/Edge sem contas pessoais para inspecao via Chrome DevTools MCP.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "url": {"type": "string", "default": ""},
+                    "port": {"type": "integer", "default": 9222},
+                    "launch": {"type": "boolean", "default": False},
+                    "confirmed": {"type": "boolean", "default": False},
+                },
+            },
+        },
+    ),
+    (
+        ("spec-kit", "superpowers", "gstack"),
+        {
+            "name": "methodology_workflow",
+            "description": "Fluxo Spec Kit / Superpowers / gstack: create_spec, create_plan (TDD), qa_review (CEO/Designer/QA) ou list.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["create_spec", "create_plan", "qa_review", "list"], "default": "list"},
+                    "project": {"type": "string", "default": "default"},
+                    "title": {"type": "string", "default": ""},
+                    "content": {"type": "string", "default": ""},
+                    "steps": {"type": "array", "items": {"type": "string"}},
+                },
+            },
+        },
+    ),
+    (
+        ("oh-my-claudecode", "ruflo", "wshobson-agents"),
+        {
+            "name": "team_orchestrate",
+            "description": "Coordena papeis de equipe (Arquiteto, Implementador, Revisor, QA) sob o unico orquestrador ativo.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "objective": {"type": "string"},
+                    "roles": {"type": "array", "items": {"type": "string"}},
+                    "project": {"type": "string", "default": "default"},
+                    "execute": {"type": "boolean", "default": False},
+                },
+                "required": ["objective"],
+            },
+        },
+    ),
+    (
+        ("claude-hud",),
+        {
+            "name": "hud_daily_report",
+            "description": "Relatorio diario do Claude HUD: requisicoes, custo estimado, economia de tokens antes/depois e estado dos tokens.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"days": {"type": "integer", "default": 7}},
+            },
+        },
+    ),
+    (
+        ("cc-switch",),
+        {
+            "name": "switch_provider_profile",
+            "description": "Lista ou alterna em 1 clique o perfil de provedor/modelo padrao do gateway (CC Switch).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"profile_id": {"type": "string", "default": ""}},
+            },
+        },
+    ),
+    (
+        ("vork",),
+        {
+            "name": "vork_scene_plan",
+            "description": "Verifica GPU/Blender e gera especificacao/script Blender revisavel para cena 3D/VFX (vork).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "prompt": {"type": "string"},
+                    "output_name": {"type": "string", "default": "scene"},
+                    "engine": {"type": "string", "default": "CYCLES"},
+                },
+                "required": ["prompt"],
+            },
+        },
+    ),
 ]
 
 ORCHESTRATOR_STATUS_TOOL = {
@@ -324,10 +477,9 @@ def handle_message(msg: dict) -> dict | None:
 
 
 def _as_int(value, default: int) -> int:
-    try:
-        return int(value)
-    except (TypeError, ValueError):
+    if value is None or value == "":
         return default
+    return int(value)
 
 
 def _dispatch_tool_call(mid, name, args):
@@ -340,16 +492,16 @@ def _dispatch_tool_call(mid, name, args):
     elif name == "module_orchestrator_status":
         result = _text_result(json.dumps(agent_tools.hud_summary(), ensure_ascii=False, indent=2))
     elif name == "compact_tool_output":
-        r = agent_tools.compact_output(str(args.get("text") or ""), str(args.get("kind") or "auto"), _as_int(args.get("max_chars") or 3500))
+        r = agent_tools.compact_output(str(args.get("text") or ""), str(args.get("kind") or "auto"), _as_int(args.get("max_chars"), 3500))
         result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
     elif name == "read_sandbox_output":
-        r = agent_tools.read_sandbox_output(str(args.get("output_id") or ""), _as_int(args.get("offset") or 0), int(args.get("length") or 3000))
+        r = agent_tools.read_sandbox_output(str(args.get("output_id") or ""), _as_int(args.get("offset"), 0), _as_int(args.get("length"), 3000))
         result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
     elif name == "memory_remember":
         r = agent_tools.memory_save(str(args.get("summary") or ""), str(args.get("project") or "default"), str(args.get("tags") or ""), str(args.get("kind") or "decision"))
         result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
     elif name == "memory_recall":
-        r = agent_tools.memory_recall(str(args.get("query") or ""), str(args.get("project") or ""), _as_int(args.get("limit") or 8))
+        r = agent_tools.memory_recall(str(args.get("query") or ""), str(args.get("project") or ""), _as_int(args.get("limit"), 8))
         result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
     elif name == "task_graph":
         r = agent_tools.task_graph_action(
@@ -360,27 +512,79 @@ def _dispatch_tool_call(mid, name, args):
             depends_on=args.get("depends_on") if isinstance(args.get("depends_on"), list) else None,
             notes=str(args.get("notes") or ""),
             project=str(args.get("project") or "default"),
-            priority=int(args.get("priority") or 2),
+            priority=_as_int(args.get("priority"), 2),
         )
         result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
     elif name == "code_symbols":
-        r = agent_tools.code_search_symbols(str(args.get("root_dir") or ""), str(args.get("symbol") or ""), _as_int(args.get("limit") or 30))
+        r = agent_tools.code_search_symbols(str(args.get("root_dir") or ""), str(args.get("symbol") or ""), _as_int(args.get("limit"), 30))
+        result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
+    elif name == "code_edit_symbol":
+        r = le_extensions.code_edit_symbol(
+            str(args.get("root_dir") or ""),
+            str(args.get("file_path") or ""),
+            str(args.get("symbol") or ""),
+            str(args.get("new_code") or ""),
+            confirmed=bool(args.get("confirmed", False)),
+        )
         result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
     elif name == "code_graph":
-        r = agent_tools.code_graph(str(args.get("root_dir") or ""), str(args.get("target_file") or ""), _as_int(args.get("limit") or 60))
+        r = agent_tools.code_graph(str(args.get("root_dir") or ""), str(args.get("target_file") or ""), _as_int(args.get("limit"), 60))
+        result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
+    elif name == "code_graph_index":
+        root_dir = str(args.get("root_dir") or "")
+        target_file = str(args.get("target_file") or "")
+        r = le_extensions.code_graph_query(root_dir, target_file) if target_file else le_extensions.code_graph_index(root_dir)
         result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
     elif name == "docs_lookup":
         r = agent_tools.docs_lookup(str(args.get("library") or ""), str(args.get("topic") or ""))
         result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
+    elif name == "docs_fetch":
+        r = le_extensions.docs_fetch_content(str(args.get("library") or ""), str(args.get("topic") or ""), str(args.get("version") or ""))
+        result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
+    elif name == "chrome_isolated_profile":
+        r = le_extensions.chrome_isolated_profile(
+            url=str(args.get("url") or ""),
+            port=_as_int(args.get("port"), 9222),
+            launch=bool(args.get("launch", False)),
+            confirmed=bool(args.get("confirmed", False)),
+        )
+        result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
     elif name == "reverse_api_generate":
         r = agent_tools.reverse_api_generate(str(args.get("domain") or ""), args.get("endpoints") if isinstance(args.get("endpoints"), list) else None, str(args.get("language") or "python"))
+        result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
+    elif name == "reverse_api_import_har":
+        r = le_extensions.reverse_api_import_har(str(args.get("domain") or ""), args.get("har_data") or {}, str(args.get("language") or "python"))
+        result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
+    elif name == "methodology_workflow":
+        r = le_extensions.methodology_workflow(
+            action=str(args.get("action") or "list"),
+            project=str(args.get("project") or "default"),
+            title=str(args.get("title") or ""),
+            content=str(args.get("content") or ""),
+            steps=args.get("steps") if isinstance(args.get("steps"), list) else None,
+        )
+        result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
+    elif name == "team_orchestrate":
+        r = le_extensions.team_orchestrate(
+            objective=str(args.get("objective") or ""),
+            roles=args.get("roles") if isinstance(args.get("roles"), list) else None,
+            project=str(args.get("project") or "default"),
+            execute=bool(args.get("execute", False)),
+        )
+        result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
+    elif name == "hud_daily_report":
+        r = le_extensions.hud_daily_report(days=_as_int(args.get("days"), 7))
+        result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
+    elif name == "switch_provider_profile":
+        pid = str(args.get("profile_id") or "").strip()
+        r = le_extensions.switch_provider_profile(pid) if pid else le_extensions.list_provider_profiles()
+        result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
+    elif name == "vork_scene_plan":
+        r = le_extensions.vork_scene_plan(str(args.get("prompt") or ""), str(args.get("output_name") or "scene"), str(args.get("engine") or "CYCLES"))
         result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
     else:
         return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": "Ferramenta desconhecida"}}
     return {"jsonrpc": "2.0", "id": mid, "result": result}
-    if mid is not None:
-        return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": "Metodo nao suportado"}}
-    return None
 
 
 def _read_messages(stream):

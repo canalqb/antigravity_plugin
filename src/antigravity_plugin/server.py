@@ -936,12 +936,42 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"task_types": routing.TASK_TYPES, "preferences": routing.list_preferences()})
                 return
             if path == "/api/modules":
+                from . import le_extensions
                 data_mods = modules.list_modules()
                 data_mods["hud"] = agent_tools.hud_summary()
+                data_mods["token_savings"] = le_extensions.token_savings_report(limit=10)
+                data_mods["profiles"] = le_extensions.list_provider_profiles()
                 self._json(data_mods)
                 return
             if path == "/api/modules/hud":
                 self._json(agent_tools.hud_summary())
+                return
+            if path == "/api/modules/hud/daily":
+                from . import le_extensions
+                days = 7
+                try:
+                    days = int((qs.get("days") or ["7"])[0] or "7")
+                except ValueError:
+                    days = 7
+                self._json(le_extensions.hud_daily_report(days=days))
+                return
+            if path == "/api/modules/profiles":
+                from . import le_extensions
+                self._json(le_extensions.list_provider_profiles())
+                return
+            if path == "/api/modules/memory":
+                q_mem = (qs.get("q") or [""])[0]
+                proj_mem = (qs.get("project") or [""])[0]
+                self._json(agent_tools.memory_recall(query=q_mem, project=proj_mem, limit=30))
+                return
+            if path == "/api/modules/tasks":
+                proj_t = (qs.get("project") or ["default"])[0]
+                self._json(agent_tools.task_graph_action(action="list", project=proj_t))
+                return
+            if path == "/api/modules/workflows":
+                from . import le_extensions
+                proj_w = (qs.get("project") or ["default"])[0]
+                self._json(le_extensions.methodology_workflow(action="list", project=proj_w))
                 return
             if path == "/api/modules/tokens":
                 self._json({"ok": True, "tokens": modules.list_module_tokens()})
@@ -1567,6 +1597,23 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/modules/memory/clear" and method == "POST":
                 self._require_local_admin(data, require_confirm=True)
                 self._json(agent_tools.memory_clear(str(data.get("project") or "")))
+                return
+            if path == "/api/modules/profiles/switch" and method == "POST":
+                from . import le_extensions
+                self._require_local_admin(data, require_confirm=False)
+                res = le_extensions.switch_provider_profile(str(data.get("profile_id") or ""))
+                self._after_catalog_change()
+                self._json(res, 200 if res.get("ok") else 400)
+                return
+            if path == "/api/modules/reverse-api/har" and method == "POST":
+                from . import le_extensions
+                self._require_local_admin(data, require_confirm=False)
+                res = le_extensions.reverse_api_import_har(
+                    str(data.get("domain") or ""),
+                    data.get("har_data") or data.get("entries") or {},
+                    str(data.get("language") or "python"),
+                )
+                self._json(res, 200 if res.get("ok") else 400)
                 return
             if path == "/api/modules/tokens" and method == "POST":
                 self._require_local_admin(data, require_confirm=False)

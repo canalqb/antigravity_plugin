@@ -3372,6 +3372,7 @@ function renderModules(){
       <div class="row" style="gap:6px;align-items:center">
         <input id="mod-dom-${esc(m.id)}" style="flex:1;min-width:160px;font-size:12px" placeholder="Domínios autorizados (ex.: api.meusite.com)" value="${esc((opts.allowed_domains||[]).join(", "))}">
         <button type="button" class="btn sm sec" onclick="saveModuleDomains('${esc(m.id)}')">${ico("save")} Salvar domínios</button>
+        <button type="button" class="btn sm sec" data-tip="Importar captura HAR/HTTP de domínio autorizado para gerar cliente tipado e teste" onclick="openReverseApiHarModal()">${ico("spark")} Importar HAR</button>
       </div>` : "");
     return `<div class="card mod-card mode-${esc(mode)}${m.native?" native":""}" data-module-id="${esc(m.id)}">
       <div class="row between" style="align-items:flex-start;gap:8px">
@@ -3429,14 +3430,23 @@ function renderModules(){
       <div class="row between" style="gap:10px;align-items:center">
         <div>
           <h3 style="margin:0"><i class="fas fa-bolt" style="color:var(--verde-esc);margin-right:6px" aria-hidden="true"></i>Automação para Agentes &amp; HUD (Claude HUD)</h3>
-          <div class="small" style="margin-top:4px">Tokens economizados: <strong>${Number((d.hud&&d.hud.tokens_saved_est)||0).toLocaleString("pt-BR")}</strong> · Memórias salvas: <strong>${Number((d.hud&&d.hud.memory_entries)||0)}</strong> · Tarefas prontas: <strong>${Number((d.hud&&d.hud.tasks_ready)||0)}</strong> · Buscas de símbolo: <strong>${Number((d.hud&&d.hud.symbol_queries)||0)}</strong> · Failovers: <strong>${Number((d.hud&&d.hud.cross_failovers)||0)}</strong></div>
+          <div class="small" style="margin-top:4px">Tokens economizados: <strong>${Number((d.hud&&d.hud.tokens_saved_est)||0).toLocaleString("pt-BR")}</strong>${(d.token_savings&&d.token_savings.runs>0)?(" (<strong>"+esc(d.token_savings.avg_reduction_pct)+"%</strong> média em "+d.token_savings.runs+" execução(ões))"):""} · Memórias salvas: <strong>${Number((d.hud&&d.hud.memory_entries)||0)}</strong> · Tarefas prontas: <strong>${Number((d.hud&&d.hud.tasks_ready)||0)}</strong> · Buscas de símbolo: <strong>${Number((d.hud&&d.hud.symbol_queries)||0)}</strong> · Failovers: <strong>${Number((d.hud&&d.hud.cross_failovers)||0)}</strong></div>
         </div>
         <div class="row" style="gap:6px">
+          <button type="button" class="btn sm sec" data-tip="Abrir relatório diário de requisições, custo, economia de tokens, memórias e tarefas (Claude HUD)" onclick="openHudDailyModal()">${ico("chart")} Relatório diário</button>
           <button type="button" class="btn sm" data-tip="Ativa automaticamente o pacote seguro (Failover Cross-Provider, rtk, context-mode, claude-mem, beads, serena, graphify, context7, claude-hud) e conecta o MCP aos agentes" onclick="activateRecommendedModules()">${ico("spark")} Ativar automação para agentes</button>
           <button type="button" class="btn sm sec" data-tip="Registrar o servidor MCP antigravity-canalqb com os módulos ativos nos agentes detectados neste PC" onclick="syncModulesToAgents()">${ico("plug")} Conectar MCP aos agentes</button>
           ${(d.hud&&d.hud.memory_entries>0)?`<button type="button" class="btn sm sec" data-tip="Apagar memória local salva entre sessões (claude-mem)" onclick="clearAgentMemory()">${ico("broom")} Limpar memória</button>`:""}
         </div>
       </div>
+      ${(d.profiles&&Array.isArray(d.profiles.profiles)&&d.profiles.profiles.length)?`
+      <div class="row" style="gap:6px;margin-top:10px;padding-top:8px;border-top:1px solid var(--borda);align-items:center;flex-wrap:wrap">
+        <span class="small"><strong>${ico("power")} Troca rápida (CC Switch):</strong></span>
+        ${d.profiles.profiles.slice(0, 6).map(pr=>{
+          const act=d.profiles.active_profile===pr.id;
+          return `<button type="button" class="btn sm ${act?"":"sec"}" ${pr.available?"":"disabled"} data-tip="${esc(pr.description||pr.name)}" onclick="switchProviderProfile('${esc(pr.id)}')">${ico(act?"check":"power")} ${esc(pr.name)}</button>`;
+        }).join("")}
+      </div>`:""}
     </div>
     <div class="toolbar">
       <input class="searchbox" placeholder="Filtrar módulos por nome, categoria, licença ou gatilho..." value="${esc(modulesState.q)}" oninput="modulesState.q=this.value; renderModules()">
@@ -3564,6 +3574,73 @@ async function clearModuleLogs(id){
     toast("Logs limpos","ok");
     await openModuleLogs(id);
     await loadModules();
+  }catch(e){}
+}
+async function switchProviderProfile(profileId){
+  try{
+    const r=await api("POST","/api/modules/profiles/switch",{profile_id:profileId});
+    toast((r&&r.message)||"Perfil alternado",(r&&r.ok)?"ok":"warn");
+    await loadModules();
+  }catch(e){}
+}
+async function openHudDailyModal(){
+  try{
+    const [rep, mems, tasks] = await Promise.all([
+      api("GET","/api/modules/hud/daily?days=7"),
+      api("GET","/api/modules/memory").catch(()=>({items:[]})),
+      api("GET","/api/modules/tasks").catch(()=>({tasks:[]})),
+    ]);
+    const daysHtml=(rep.daily||[]).length ? `<table class="tbl"><thead><tr><th>Dia</th><th>Requisições</th><th>OK</th><th>Erros</th><th>Latência média</th><th>Custo est.</th></tr></thead><tbody>${(rep.daily||[]).map(r=>`<tr><td class="mono">${esc(r.day)}</td><td>${r.requests}</td><td>${r.ok_count}</td><td>${r.err_count}</td><td>${esc(r.avg_latency_ms||0)} ms</td><td>$${Number(r.estimated_cost||0).toFixed(4)}</td></tr>`).join("")}</tbody></table>` : '<div class="small">Nenhuma requisição registrada nos últimos 7 dias.</div>';
+    const sav=rep.token_savings||{};
+    const memHtml=(mems.items||[]).length ? `<ul class="small" style="margin:4px 0 0 18px;padding:0">${(mems.items||[]).slice(0,8).map(m=>`<li><strong>[${esc(m.project||"default")}]</strong> ${esc(m.summary||"")}</li>`).join("")}</ul>` : '<div class="small">Nenhuma memória salva ainda.</div>';
+    const taskHtml=(tasks.tasks||[]).length ? `<ul class="small" style="margin:4px 0 0 18px;padding:0">${(tasks.tasks||[]).slice(0,8).map(t=>`<li><span class="tag">${esc(t.status)}</span> <strong>${esc(t.id)}</strong>: ${esc(t.title||"")}</li>`).join("")}</ul>` : '<div class="small">Nenhuma tarefa registrada no grafo beads.</div>';
+    document.getElementById("modal").innerHTML=`
+      <h2>${ico("chart")} Relatório Diário — Claude HUD (últimos ${esc(rep.days||7)} dias)</h2>
+      <div class="hint">Requisições: <strong>${Number(rep.total_requests||0).toLocaleString("pt-BR")}</strong> · Custo estimado: <strong>$${Number(rep.total_estimated_cost_usd||0).toFixed(4)}</strong> · Economia de tokens (rtk/context-mode): <strong>${Number(sav.saved_tokens_est||0).toLocaleString("pt-BR")}</strong> (${esc(sav.avg_reduction_pct||0)}% média em ${sav.runs||0} execuções)</div>
+      <h3 style="margin:10px 0 6px">Uso diário</h3>
+      ${daysHtml}
+      <h3 style="margin:10px 0 6px">Memórias locais (claude-mem)</h3>
+      ${memHtml}
+      <h3 style="margin:10px 0 6px">Grafo de tarefas (beads)</h3>
+      ${taskHtml}
+      <div class="actions">
+        <button type="button" class="btn sec" onclick="openHudDailyModal()">${ico("refresh")} Atualizar</button>
+        <button type="button" class="btn" onclick="closeModal()">${ico("xmark")} Fechar</button>
+      </div>`;
+    document.getElementById("modal-bg").classList.add("open");
+  }catch(e){}
+}
+function openReverseApiHarModal(){
+  const mod=((modulesState.data&&modulesState.data.items)||[]).find(x=>x.id==="reverse-api-engineer");
+  const doms=(mod&&mod.options&&mod.options.allowed_domains)||[];
+  document.getElementById("modal").innerHTML=`
+    <h2>${ico("spark")} Importar HAR / Gerar Cliente Tipado (reverse-api-engineer)</h2>
+    <div class="small" style="margin-bottom:8px">Somente domínios presentes na lista autorizada são aceitos. Requisições de terceiros são descartadas automaticamente.</div>
+    <label>Domínio autorizado<input id="har-domain" value="${esc(doms[0]||"")}" placeholder="api.meusite.com"></label>
+    <label>Linguagem do cliente<select id="har-lang"><option value="python">Python</option><option value="typescript">TypeScript</option></select></label>
+    <label>JSON HAR ou lista de requisições HTTP<textarea id="har-json" rows="7" placeholder='{"log":{"entries":[{"request":{"method":"GET","url":"https://api.meusite.com/v1/items/123"}}]}}'></textarea></label>
+    <div id="har-out" style="margin-top:8px"></div>
+    <div class="actions">
+      <button type="button" class="btn sec" onclick="closeModal()">${ico("xmark")} Fechar</button>
+      <button type="button" class="btn" onclick="submitReverseApiHar()">${ico("spark")} Gerar cliente e teste</button>
+    </div>`;
+  document.getElementById("modal-bg").classList.add("open");
+}
+async function submitReverseApiHar(){
+  const dom=(document.getElementById("har-domain")&&document.getElementById("har-domain").value||"").trim();
+  const lang=(document.getElementById("har-lang")&&document.getElementById("har-lang").value)||"python";
+  const raw=(document.getElementById("har-json")&&document.getElementById("har-json").value||"").trim();
+  const outEl=document.getElementById("har-out");
+  if(!dom || !raw){ toast("Informe o domínio autorizado e o conteúdo HAR JSON","warn"); return; }
+  try{
+    const r=await api("POST","/api/modules/reverse-api/har",{domain:dom, language:lang, har_data:raw});
+    if(r && r.ok){
+      toast("Cliente gerado com "+r.endpoints_inferred+" endpoint(s)","ok");
+      if(outEl) outEl.innerHTML=`<div class="small">Arquivo: <span class="mono">${esc(r.file||"")}</span>${r.test_file?(" · Teste: <span class='mono'>"+esc(r.test_file)+"</span>"):""}</div><pre class="mod-log-box" style="max-height:220px">${esc(r.code||"")}</pre>`;
+      await loadModules();
+    } else {
+      toast((r&&r.message)||"Falha ao importar HAR","err");
+    }
   }catch(e){}
 }
 async function activateRecommendedModules(){

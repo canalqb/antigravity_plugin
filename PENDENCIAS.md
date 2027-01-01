@@ -7,13 +7,13 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 
 | Situação | Quantidade |
 |---|---:|
-| Concluídos | 72 |
+| Concluídos | 73 |
 | Pendentes | 0 |
-| **Total** | **72** |
+| **Total** | **73** |
 
 ---
 
-## Concluídos (72)
+## Concluídos (73)
 
 | # | Item | Evidência |
 |---|---|---|
@@ -89,6 +89,7 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 | 70 | **Módulos IA somente Ativado/Desativado (todos sem token ativados) e todos os botões da UI com ícone `fas` + legenda** | `suggested_mode` normalizado para `on` em `modules.py`, apenas `on`/`off`, todos os 161 botões de `ui.html` com ícone Font Awesome e legenda de texto visível (zero botões somente-icone); `ler.txt` atualizado com todos os pedidos; `tests/test_modules_and_failover.py` (9 OK) |
 | 71 | **Motor de direcionamento e migração de tokens baseado no fornecedor** | `src/antigravity_plugin/token_router.py`, tabela `token_migrations` em `db.py`, integração em `providers.py`, `routing.py` e `server.py` (`/api/token-router*`), painel e botões com ícone FA + texto na aba Fornecedores (`ui.html`/`site/index.html`), cálculo de expiração/cooldown/reset por fornecedor (cabeçalhos HTTP, dicas no corpo, 00:00 UTC, horário e quarentena em recarga manual/401), migração imediata em 429 com reserva e recuperação automática após `reset_at`; `tests/test_token_router.py` (6 OK) |
 | 72 | **Correção do erro `Prompt text cannot contain a NUL (U+0000) character` no OpenCode** | Sanitização recursiva de NUL (`0x00` e `\u0000`) em `routing.py` (`sanitize_nul_chars`, `sanitize_json_payload_bytes`, `apply_relay_model_payload`, `relay_upstream_open`, `_try_model_once`), `server.py` (`/v1/chat/completions`, `/v1/messages`) e `agent_tools.py`; correção do isolamento em `tests/test_agent_automation.py` e restauração do `opencode.jsonc` real; `tests/test_opencode_integration.py` (28 OK) |
+| 73 | **Conclusão integral das Fases 2 a 7 do plano `le.txt`** | `src/antigravity_plugin/le_extensions.py` + 10 novas ferramentas em `mcp_bridge.py` + rotas `/api/modules/hud/daily`, `/api/modules/profiles*`, `/api/modules/memory`, `/api/modules/tasks`, `/api/modules/workflows`, `/api/modules/reverse-api/har` em `server.py` + HUD diário, CC Switch 1-clique e modal Importar HAR em `ui.html`/`site/index.html`: medição antes/depois de economia de tokens, edição por símbolo com diff+confirmação (Serena), grafo persistente código+docs com impacto transitivo (Graphify), conteúdo real de docs (Context7), perfil isolado (Chrome DevTools), importador HAR+teste gerado (reverse-api-engineer), Spec→TDD→QA (Spec Kit/Superpowers/gstack), esquadrão sob 1 orquestrador (ruflo/oh-my-claudecode/wshobson-agents), detecção GPU/Blender + cena revisável (`vork`) e remoção de `@latest`; `tests/test_le_plan_complete.py` (8 OK) |
 
 ---
 

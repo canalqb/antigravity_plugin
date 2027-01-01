@@ -262,6 +262,11 @@ def compact_output(text: str, kind: str = "auto", max_chars: int = 3500) -> dict
     record_hud_metric("compact_runs", 1)
     if saved_tokens > 0:
         record_hud_metric("tokens_saved_est", saved_tokens)
+    try:
+        from . import le_extensions
+        le_extensions.record_token_savings(active_id, kind, orig_chars, len(compact_text))
+    except Exception:
+        pass
     modules.append_module_log(
         active_id,
         "INFO",

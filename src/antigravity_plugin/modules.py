@@ -472,7 +472,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "native": False,
         "license": "Varia por pasta (maioria Apache-2.0)",
         "license_warning": "Verifique a licença individual de cada pasta/skill antes de redistribuir.",
-        "description": "Coleção oficial de habilidades reutilizáveis para documentos, design, testes web e MCP.",
+        "description": "Coleção oficial de habilidades reutilizáveis (Anthropic Skills e templates aitmpl.com / github-official MCP) para documentos, design, testes web e MCP.",
         "suggested_mode": "on",
         "default_trigger": "tarefa corresponde a uma skill oficial disponível",
         "trigger_keywords": ["skill", "documento", "design", "mcp"],
@@ -517,7 +517,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "trigger_keywords": ["esquadrao", "paralelo", "ruflo"],
         "requires_confirmation": True,
         "repo_url": "https://github.com/ruvnet/ruflo",
-        "install_hint": "npx ruflo@latest init (fixe versão antes de usar em produção)",
+        "install_hint": "npx ruflo@3.0.0 init (versão fixada; teste primeiro numa cópia do projeto)",
         "check_commands": ["npx"],
     },
     {
@@ -756,6 +756,25 @@ def check_module_health(module_id: str) -> dict[str, Any]:
             "found_bin": "gateway:/v1",
             "summary": "Integrado nativamente ao gateway local (/v1 e /v1/messages).",
         }
+    if module_id == "vork":
+        try:
+            from . import le_extensions
+            hw = le_extensions.detect_gpu_and_blender()
+            found_vork = shutil.which("vork")
+            parts = []
+            parts.append("vork OK" if found_vork else "vork não instalado")
+            parts.append("GPU: %s" % hw["gpu_name"] if hw.get("has_gpu") else "GPU dedicada não detectada")
+            parts.append("Blender: %s" % (hw["blender_path"] if hw.get("blender_installed") else "ausente"))
+            return {
+                "installed": bool(found_vork),
+                "ready": bool(found_vork),
+                "status": "installed" if found_vork else ("prereq_only" if (hw.get("has_gpu") or hw.get("blender_installed")) else "missing"),
+                "found_bin": found_vork,
+                "hardware": hw,
+                "summary": " · ".join(parts),
+            }
+        except Exception:
+            pass
     cmds = list(spec.get("check_commands") or [])
     if not cmds:
         return {
