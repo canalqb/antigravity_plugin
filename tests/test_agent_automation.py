@@ -270,6 +270,85 @@ class AgentAutomationTests(unittest.TestCase):
         self.assertNotIn("results", res2)
         self.assertNotIn("skills_results", res2)
 
+    def test_sync_supports_antigravity_global_workspace_claude_store_and_opencode_v2_servers(self):
+        from antigravity_plugin import opencode_integration
+
+        fake_home = self.tmp / "home2"
+        fake_appdata = self.tmp / "appdata2"
+        fake_local = self.tmp / "localapp2"
+        fake_ws = self.tmp / "workspace2"
+
+        # Antigravity Global com arquivo vazio (0 bytes) — caso real no PC do usuario
+        (fake_home / ".gemini" / "config").mkdir(parents=True)
+        (fake_home / ".gemini" / "config" / "mcp_config.json").write_text("", encoding="utf-8")
+        (fake_home / ".gemini" / "antigravity").mkdir(parents=True)
+
+        # Claude Desktop instalado (LOCALAPPDATA/Claude + Windows Store MSIX)
+        (fake_local / "Claude").mkdir(parents=True)
+        msix_claude = fake_local / "Packages" / "Claude_test123" / "LocalCache" / "Roaming" / "Claude"
+        msix_claude.mkdir(parents=True)
+
+        # OpenCode Global em formato v2+ (mcp.servers) + copia em APPDATA/opencode + projeto
+        (fake_home / ".config" / "opencode").mkdir(parents=True)
+        oc_v2 = fake_home / ".config" / "opencode" / "opencode.jsonc"
+        oc_v2.write_text(
+            '// OpenCode v2+\n{\n  "$schema": "https://opencode.ai/config.json",\n  "mcp": {\n    "servers": {\n      "my-server": { "type": "remote", "url": "https://mcp.example.com/mcp" }\n    }\n  }\n}\n',
+            encoding="utf-8",
+        )
+        (fake_appdata / "opencode").mkdir(parents=True)
+        oc_appdata = fake_appdata / "opencode" / "opencode.json"
+        oc_appdata.write_text('{"$schema": "https://opencode.ai/config.json"}\n', encoding="utf-8")
+
+        fake_ws.mkdir(parents=True)
+        ws_oc = fake_ws / "opencode.json"
+        ws_oc.write_text('{"mcp": {"servers": {}}}\n', encoding="utf-8")
+
+        with mock.patch.object(os.path, "expanduser", side_effect=lambda p: str(fake_home) if p == "~" else p), \
+             mock.patch.dict(os.environ, {"APPDATA": str(fake_appdata), "LOCALAPPDATA": str(fake_local)}), \
+             mock.patch("shutil.which", return_value=None), \
+             mock.patch.object(opencode_integration, "config_path", return_value=oc_v2), \
+             mock.patch.object(opencode_integration, "detected", return_value=True):
+            res = agent_tools.sync_mcp_to_agents(workspace_dir=str(fake_ws))
+
+        self.assertTrue(res["ok"])
+        self.assertIn("Antigravity IDE (Global)", res["connected"])
+        self.assertIn("Antigravity IDE / Gemini", res["connected"])
+        self.assertIn("Antigravity IDE (Projeto .agents)", res["connected"])
+        self.assertIn("Claude Desktop", res["connected"])
+        self.assertIn("Claude Desktop (Store)", res["connected"])
+        self.assertIn("OpenCode", res["connected"])
+        self.assertIn("OpenCode (Config)", res["connected"])
+        self.assertIn("OpenCode (Projeto)", res["connected"])
+
+        # Valida conteudo real de cada arquivo gravado
+        agy_global = json.loads((fake_home / ".gemini" / "config" / "mcp_config.json").read_text(encoding="utf-8"))
+        self.assertIn("antigravity-canalqb", agy_global["mcpServers"])
+
+        agy_ws = json.loads((fake_ws / ".agents" / "mcp_config.json").read_text(encoding="utf-8"))
+        self.assertIn("antigravity-canalqb", agy_ws["mcpServers"])
+
+        claude_win = json.loads((fake_appdata / "Claude" / "claude_desktop_config.json").read_text(encoding="utf-8"))
+        self.assertIn("antigravity-canalqb", claude_win["mcpServers"])
+
+        claude_msix = json.loads((msix_claude / "claude_desktop_config.json").read_text(encoding="utf-8"))
+        self.assertIn("antigravity-canalqb", claude_msix["mcpServers"])
+
+        # OpenCode v2+ preservou comentario, my-server e inseriu dentro de mcp.servers!
+        oc_v2_txt = oc_v2.read_text(encoding="utf-8")
+        self.assertIn("// OpenCode v2+", oc_v2_txt)
+        oc_v2_parsed = opencode_integration.parse_jsonc(oc_v2_txt)
+        self.assertIn("my-server", oc_v2_parsed["mcp"]["servers"])
+        self.assertIn("antigravity-canalqb", oc_v2_parsed["mcp"]["servers"])
+        self.assertNotIn("antigravity-canalqb", {k for k in oc_v2_parsed["mcp"] if k != "servers"})
+
+        # OpenCode sem bloco mcp previo mas com $schema cria mcp.servers (v2+)
+        oc_app_parsed = json.loads(oc_appdata.read_text(encoding="utf-8"))
+        self.assertIn("antigravity-canalqb", oc_app_parsed["mcp"]["servers"])
+
+        # OpenCode por projeto
+        ws_oc_parsed = json.loads(ws_oc.read_text(encoding="utf-8"))
+        self.assertIn("antigravity-canalqb", ws_oc_parsed["mcp"]["servers"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -240,7 +240,7 @@ def _restart_desktop_app() -> dict:
 
 
 def register_mcp(restart_app: bool = True) -> dict:
-    """Registra o MCP local do gateway no Claude Desktop (funciona na conta online e no 3P)."""
+    """Registra o MCP local do gateway no Claude Desktop (Windows padrao/Store, macOS) e Claude CLI."""
     import sys
 
     python_exe = sys.executable
@@ -252,32 +252,54 @@ def register_mcp(restart_app: bool = True) -> dict:
         "args": ["-m", "antigravity_plugin.mcp_bridge"],
         "env": {"PYTHONPATH": src_dir},
     }
-    targets = [
-        Path(os.path.expandvars(r"%APPDATA%\Claude\claude_desktop_config.json")),
-        Path(os.path.expandvars(r"%USERPROFILE%\.claude.json")),
-    ]
-    chosen = None
+    if sys.platform == "darwin":
+        primary = Path(os.path.expanduser("~/Library/Application Support/Claude/claude_desktop_config.json"))
+    else:
+        primary = Path(os.path.expandvars(r"%APPDATA%\Claude\claude_desktop_config.json"))
+
+    targets: list[Path] = [primary]
+    # Pacote Windows Store (MSIX) do Claude Desktop, quando instalado
+    localapp = Path(os.environ.get("LOCALAPPDATA") or "")
+    pkg_dir = localapp / "Packages"
+    if pkg_dir.is_dir():
+        try:
+            for d in pkg_dir.glob("*Claude*"):
+                cand = d / "LocalCache" / "Roaming" / "Claude" / "claude_desktop_config.json"
+                if cand.parent.is_dir() and cand not in targets:
+                    targets.append(cand)
+        except OSError:
+            pass
+    cli_cfg = Path(os.path.expanduser("~/.claude.json"))
+    if cli_cfg.is_file() and cli_cfg not in targets:
+        targets.append(cli_cfg)
+
+    any_changed = False
+    primary_backup = ""
+    written_paths: list[str] = []
     for path in targets:
-        if path.is_file():
-            try:
-                data = json.loads(path.read_text(encoding="utf-8"))
-                if isinstance(data, dict):
-                    chosen = (path, data)
-                    break
-            except Exception:
+        existed = path.is_file()
+        try:
+            raw = path.read_text(encoding="utf-8-sig") if existed else ""
+            data = json.loads(raw) if raw.strip() else {}
+            if not isinstance(data, dict):
                 continue
-    if chosen is None:
-        chosen = (targets[0], {})
-    path, data = chosen
-    backup = _backup(path) if path.is_file() else ""
-    servers = data.setdefault("mcpServers", {})
-    if not isinstance(servers, dict):
-        servers = {}
-        data["mcpServers"] = servers
-    previous = servers.get("antigravity-canalqb")
-    servers["antigravity-canalqb"] = server
-    _write_json(path, data)
-    out = {"ok": True, "path": str(path), "backup": backup, "changed": previous != server}
+        except Exception:
+            continue
+        backup = _backup(path) if (existed and raw.strip()) else ""
+        if path == primary:
+            primary_backup = backup
+        servers = data.setdefault("mcpServers", {})
+        if not isinstance(servers, dict):
+            servers = {}
+            data["mcpServers"] = servers
+        previous = servers.get("antigravity-canalqb")
+        servers["antigravity-canalqb"] = server
+        _write_json(path, data)
+        written_paths.append(str(path))
+        if previous != server:
+            any_changed = True
+
+    out = {"ok": True, "path": str(primary), "paths": written_paths, "backup": primary_backup, "changed": any_changed}
     if restart_app and out["changed"]:
         out["restart"] = _restart_desktop_app()
     return out

@@ -827,7 +827,8 @@ def _register_mcp_in_json(path: Path, key: str = "mcpServers") -> dict[str, Any]
     entry = _mcp_server_entry()
     try:
         existed = path.is_file()
-        data = json.loads(path.read_text(encoding="utf-8-sig")) if existed else {}
+        raw_text = path.read_text(encoding="utf-8-sig") if existed else ""
+        data = json.loads(raw_text) if raw_text.strip() else {}
         if not isinstance(data, dict):
             return {"ok": False, "path": str(path), "reason": "json_not_object"}
         servers = data.get(key)
@@ -835,10 +836,10 @@ def _register_mcp_in_json(path: Path, key: str = "mcpServers") -> dict[str, Any]
             servers = {}
             data[key] = servers
         changed = servers.get("antigravity-canalqb") != entry
-        if not changed and existed:
+        if not changed and existed and raw_text.strip():
             return {"ok": True, "path": str(path), "changed": False, "backup": ""}
         backup = ""
-        if existed:
+        if existed and raw_text.strip():
             backup = str(path) + ".bak-mcp"
             shutil.copy2(path, backup)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -852,12 +853,14 @@ def _register_mcp_in_json(path: Path, key: str = "mcpServers") -> dict[str, Any]
 
 
 def _register_mcp_in_opencode(path: Path) -> dict[str, Any]:
-    """Registra o MCP no opencode.jsonc preservando comentarios e demais campos."""
+    """Registra o MCP no opencode.json / opencode.jsonc (v1 `mcp.<nome>` e v2+ `mcp.servers.<nome>`), preservando comentarios."""
     from . import opencode_integration as oc
 
     try:
         existed = path.is_file()
-        original = path.read_text(encoding="utf-8") if existed else "{\n}\n"
+        original = path.read_text(encoding="utf-8-sig") if existed else "{\n}\n"
+        if not original.strip():
+            original = "{\n}\n"
         repaired, _ = oc.repair_jsonc(original)
         eol = "\r\n" if "\r\n" in repaired else "\n"
         tokens = list(oc.iter_tokens(repaired))
@@ -866,6 +869,7 @@ def _register_mcp_in_opencode(path: Path) -> dict[str, Any]:
         entry = _opencode_mcp_entry()
         root_children = oc._object_children(tokens, repaired, 0)
         mcp_member = next((c for c in root_children if c[0] == "mcp"), None)
+        has_schema = any(c[0] == "$schema" for c in root_children)
 
         def _indent_of(pos: int) -> str:
             ls = repaired.rfind("\n", 0, pos) + 1
@@ -873,14 +877,29 @@ def _register_mcp_in_opencode(path: Path) -> dict[str, Any]:
             return prefix if prefix.strip() == "" else ""
 
         edits: list[tuple[int, int, str]] = []
+        used_v2_servers = False
         if mcp_member is not None:
             _, m_key_idx, m_val_start, m_val_end = mcp_member
             if tokens[m_val_start][0] != "{":
                 return {"ok": False, "path": str(path), "reason": "mcp_not_object"}
-            children = oc._object_children(tokens, repaired, m_val_start)
-            child_indent = _indent_of(tokens[children[0][1]][1]) if children else ""
-            if not child_indent:
-                child_indent = _indent_of(tokens[m_key_idx][1]) + "  "
+            mcp_children = oc._object_children(tokens, repaired, m_val_start)
+            servers_member = next((c for c in mcp_children if c[0] == "servers" and tokens[c[2]][0] == "{"), None)
+            if servers_member is not None:
+                # Formato OpenCode v2+: mcp.servers.<nome>
+                used_v2_servers = True
+                _, s_key_idx, s_val_start, s_val_end = servers_member
+                children = oc._object_children(tokens, repaired, s_val_start)
+                child_indent = _indent_of(tokens[children[0][1]][1]) if children else ""
+                if not child_indent:
+                    child_indent = _indent_of(tokens[s_key_idx][1]) + "  "
+                target_val_start, target_val_end = s_val_start, s_val_end
+            else:
+                # Formato OpenCode v1: mcp.<nome>
+                children = mcp_children
+                child_indent = _indent_of(tokens[children[0][1]][1]) if children else ""
+                if not child_indent:
+                    child_indent = _indent_of(tokens[m_key_idx][1]) + "  "
+                target_val_start, target_val_end = m_val_start, m_val_end
             existing = next((c for c in children if c[0] == "antigravity-canalqb"), None)
             rendered = eol.join([
                 child_indent + '"antigravity-canalqb": ' + json.dumps(entry, ensure_ascii=False, indent=2).replace("\n", eol + child_indent),
@@ -890,24 +909,38 @@ def _register_mcp_in_opencode(path: Path) -> dict[str, Any]:
                 e_val_end = tokens[existing[3]][2]
                 span_start = repaired.rfind("\n", 0, e_key_pos) + 1 if _indent_of(e_key_pos) else e_key_pos
                 if repaired[span_start:e_val_end] == rendered:
-                    return {"ok": True, "path": str(path), "changed": False, "backup": ""}
+                    return {"ok": True, "path": str(path), "changed": False, "backup": "", "schema_style": "v2" if used_v2_servers else "v1"}
                 edits.append((span_start, e_val_end, rendered))
             else:
-                edits.extend(oc._insert_member_edits(repaired, tokens, m_val_start, m_val_end, rendered, eol))
+                edits.extend(oc._insert_member_edits(repaired, tokens, target_val_start, target_val_end, rendered, eol))
         else:
             root_indent = _indent_of(tokens[root_children[0][1]][1]) if root_children else ""
             child_indent = (root_indent + "  ") if root_indent else "  "
             inner_indent = child_indent + "  "
-            rendered = eol.join([
-                child_indent + '"mcp": {',
-                inner_indent + '"antigravity-canalqb": ' + json.dumps(entry, ensure_ascii=False, indent=2).replace("\n", eol + inner_indent),
-                child_indent + "}",
-            ])
+            if has_schema:
+                used_v2_servers = True
+                srv_indent = inner_indent + "  "
+                rendered = eol.join([
+                    child_indent + '"mcp": {',
+                    inner_indent + '"servers": {',
+                    srv_indent + '"antigravity-canalqb": ' + json.dumps(entry, ensure_ascii=False, indent=2).replace("\n", eol + srv_indent),
+                    inner_indent + "}",
+                    child_indent + "}",
+                ])
+            else:
+                rendered = eol.join([
+                    child_indent + '"mcp": {',
+                    inner_indent + '"antigravity-canalqb": ' + json.dumps(entry, ensure_ascii=False, indent=2).replace("\n", eol + inner_indent),
+                    child_indent + "}",
+                ])
             edits.extend(oc._insert_member_edits(repaired, tokens, 0, len(tokens) - 1, rendered, eol))
 
         new_text = oc._apply_text_edits(repaired, edits)
         data = oc.parse_jsonc(new_text)
-        if not isinstance(data, dict) or "antigravity-canalqb" not in (data.get("mcp") or {}):
+        mcp_obj = (data.get("mcp") or {}) if isinstance(data, dict) else {}
+        ok_v1 = isinstance(mcp_obj, dict) and "antigravity-canalqb" in mcp_obj
+        ok_v2 = isinstance(mcp_obj, dict) and isinstance(mcp_obj.get("servers"), dict) and "antigravity-canalqb" in mcp_obj["servers"]
+        if not (ok_v1 or ok_v2):
             return {"ok": False, "path": str(path), "reason": "verify_failed"}
         backup = ""
         if existed:
@@ -917,7 +950,7 @@ def _register_mcp_in_opencode(path: Path) -> dict[str, Any]:
         tmp = path.with_suffix(path.suffix + ".tmp")
         tmp.write_text(new_text, encoding="utf-8")
         os.replace(str(tmp), str(path))
-        return {"ok": True, "path": str(path), "changed": True, "backup": backup}
+        return {"ok": True, "path": str(path), "changed": True, "backup": backup, "schema_style": "v2" if ok_v2 else "v1"}
     except Exception as exc:
         return {"ok": False, "path": str(path), "reason": str(exc)}
 
@@ -1044,12 +1077,24 @@ def _write_agent_skill_file(path: Path, block: str) -> dict[str, Any]:
         return {"ok": False, "path": str(path), "reason": str(exc)}
 
 
-def sync_mcp_to_agents() -> dict[str, Any]:
-    """Conecta o servidor MCP e as instrucoes/skills do Antigravity CanalQb aos agentes detectados."""
+def sync_mcp_to_agents(workspace_dir: str | None = None) -> dict[str, Any]:
+    """Conecta o servidor MCP (com todos os modulos ativos) e as instrucoes/skills aos agentes detectados.
+
+    Cobre:
+    - Antigravity IDE: global (~/.gemini/config/mcp_config.json e ~/.gemini/antigravity/mcp_config.json)
+      e espaco de trabalho (<projeto>/.agents/mcp_config.json quando informado).
+    - Claude Desktop: Windows (%APPDATA%/Claude/claude_desktop_config.json e pacotes MSIX da Store),
+      macOS (~/Library/Application Support/Claude/claude_desktop_config.json) e Claude CLI (~/.claude.json).
+    - OpenCode: global (~/.config/opencode/opencode.jsonc|.json e %APPDATA%/opencode/opencode.jsonc|.json)
+      e por projeto (<projeto>/opencode.jsonc|.json), nos formatos v1 (mcp.<nome>) e v2+ (mcp.servers.<nome>).
+    - Demais editores/agentes (Gemini CLI, Cursor, Windsurf, VS Code, Kimi, WorkBuddy, CodeBuddy, Qwen, Droid, Cline, Kilo).
+    """
+    import sys
     from . import opencode_integration
 
     home = Path(os.path.expanduser("~"))
     appdata = Path(os.environ.get("APPDATA") or str(home / "AppData" / "Roaming"))
+    localapp = Path(os.environ.get("LOCALAPPDATA") or str(home / "AppData" / "Local"))
     mcp_results: list[dict[str, Any]] = []
     seen_paths: set[str] = set()
 
@@ -1067,13 +1112,55 @@ def sync_mcp_to_agents() -> dict[str, Any]:
             "backup": r.get("backup") or "", "detail": r.get("path") or r.get("reason") or "",
         })
 
-    # 1. Claude Desktop (configuracao oficial)
-    _add_mcp("Claude Desktop", appdata / "Claude" / "claude_desktop_config.json", "mcpServers", marker_dir=appdata / "Claude")
+    def _add_opencode_file(agent: str, oc_file: Path) -> None:
+        norm = str(oc_file).lower()
+        if norm in seen_paths:
+            return
+        seen_paths.add(norm)
+        r_oc = _register_mcp_in_opencode(oc_file)
+        mcp_results.append({
+            "agent": agent, "kind": "mcp", "ok": bool(r_oc.get("ok")),
+            "path": r_oc.get("path") or str(oc_file), "changed": bool(r_oc.get("changed")),
+            "backup": r_oc.get("backup") or "", "detail": r_oc.get("path") or r_oc.get("reason") or "",
+        })
 
-    # 2. Demais agentes com MCP JSON/JSONC (detectados por arquivo, pasta de config ou CLI)
+    # 1. Claude Desktop (Windows padrao, Windows Store MSIX e macOS)
+    msix_claude_dirs: list[Path] = []
+    pkg_dir = localapp / "Packages"
+    if pkg_dir.is_dir():
+        try:
+            for d in pkg_dir.glob("*Claude*"):
+                cand = d / "LocalCache" / "Roaming" / "Claude"
+                if cand.is_dir():
+                    msix_claude_dirs.append(cand)
+        except OSError:
+            pass
+    claude_win_present = (
+        (appdata / "Claude").is_dir()
+        or (localapp / "Claude").is_dir()
+        or bool(msix_claude_dirs)
+    )
+    if claude_win_present:
+        _add_mcp("Claude Desktop", appdata / "Claude" / "claude_desktop_config.json", "mcpServers", force=True)
+        for mdir in msix_claude_dirs:
+            _add_mcp("Claude Desktop (Store)", mdir / "claude_desktop_config.json", "mcpServers", force=True)
+    if sys.platform == "darwin":
+        mac_claude = home / "Library" / "Application Support" / "Claude"
+        _add_mcp("Claude Desktop (macOS)", mac_claude / "claude_desktop_config.json", "mcpServers", marker_dir=mac_claude)
+
+    # 2. Antigravity IDE Global (~/.gemini/config/mcp_config.json e ~/.gemini/antigravity/mcp_config.json)
+    agy_present = (
+        (home / ".gemini" / "config").is_dir()
+        or (home / ".gemini" / "antigravity").is_dir()
+        or bool(shutil.which("agy"))
+    )
+    if agy_present:
+        _add_mcp("Antigravity IDE (Global)", home / ".gemini" / "config" / "mcp_config.json", "mcpServers", force=True)
+        _add_mcp("Antigravity IDE / Gemini", home / ".gemini" / "antigravity" / "mcp_config.json", "mcpServers", force=True)
+
+    # 3. Demais agentes com MCP JSON (detectados por arquivo, pasta de config ou CLI)
     candidates: list[tuple[str, Path, str, Path | None, str | None]] = [
         ("Claude CLI", home / ".claude.json", "mcpServers", home / ".claude", "claude"),
-        ("Antigravity IDE / Gemini", home / ".gemini" / "antigravity" / "mcp_config.json", "mcpServers", home / ".gemini" / "antigravity", "agy"),
         ("Gemini CLI", home / ".gemini" / "settings.json", "mcpServers", home / ".gemini", "gemini"),
         ("Cursor", home / ".cursor" / "mcp.json", "mcpServers", home / ".cursor", "cursor"),
         ("Windsurf", home / ".codeium" / "windsurf" / "mcp_config.json", "mcpServers", home / ".codeium" / "windsurf", "windsurf"),
@@ -1092,21 +1179,32 @@ def sync_mcp_to_agents() -> dict[str, Any]:
     for name, cfg_path, key, marker_dir, cli in candidates:
         _add_mcp(name, cfg_path, key, marker_dir=marker_dir, cli=cli)
 
-    # 4. OpenCode (JSONC com comentarios preservados)
+    # 4. OpenCode Global (~/.config/opencode e %APPDATA%/opencode, v1 e v2+ mcp.servers)
     try:
         oc_path = opencode_integration.config_path()
         if opencode_integration.detected() or _agent_present(oc_path, marker_dir=oc_path.parent, cli="opencode"):
-            norm = str(oc_path).lower()
-            if norm not in seen_paths:
-                seen_paths.add(norm)
-                r_oc = _register_mcp_in_opencode(oc_path)
-                mcp_results.append({
-                    "agent": "OpenCode", "kind": "mcp", "ok": bool(r_oc.get("ok")),
-                    "path": r_oc.get("path") or str(oc_path), "changed": bool(r_oc.get("changed")),
-                    "backup": r_oc.get("backup") or "", "detail": r_oc.get("path") or r_oc.get("reason") or "",
-                })
+            _add_opencode_file("OpenCode", oc_path)
+        for alt_oc in (
+            home / ".config" / "opencode" / "opencode.json",
+            appdata / "opencode" / "opencode.jsonc",
+            appdata / "opencode" / "opencode.json",
+        ):
+            if alt_oc.is_file():
+                _add_opencode_file("OpenCode (Config)", alt_oc)
     except Exception as exc:
         mcp_results.append({"agent": "OpenCode", "kind": "mcp", "ok": False, "detail": str(exc)})
+
+    # 5. Espaco de trabalho / projeto (.agents/mcp_config.json e opencode.json[c] local)
+    if workspace_dir:
+        try:
+            ws = Path(str(workspace_dir)).resolve()
+            if ws.is_dir() and not ws.is_symlink():
+                _add_mcp("Antigravity IDE (Projeto .agents)", ws / ".agents" / "mcp_config.json", "mcpServers", force=True)
+                for ws_oc in (ws / "opencode.jsonc", ws / "opencode.json"):
+                    if ws_oc.is_file():
+                        _add_opencode_file("OpenCode (Projeto)", ws_oc)
+        except Exception:
+            pass
 
     # 5. Skills / Instrucoes por agente detectado (idempotente, com marcadores e backup)
     block = _build_agent_instructions_block()

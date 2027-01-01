@@ -1592,7 +1592,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/modules/sync-agents" and method == "POST":
                 self._require_local_admin(data, require_confirm=True)
-                self._json(agent_tools.sync_mcp_to_agents())
+                ws = str(data.get("workspace_dir") or "").strip() or None
+                self._json(agent_tools.sync_mcp_to_agents(workspace_dir=ws))
                 return
             if path == "/api/modules/memory/clear" and method == "POST":
                 self._require_local_admin(data, require_confirm=True)

@@ -368,3 +368,7 @@ acontece com qualquer modelo
 ## 50. le.txt — resolva o que ainda está pendente deste arquivo
 
 @[c:\Users\Qb\Desktop\abc\nao_enviar_para_github\le.txt] resolva o que ainda está pendente deste arquivo
+
+## 51. os modulos precisam estar configurado nos agentes (Antigravity ~/.gemini/config/mcp_config.json + .agents/mcp_config.json, Claude Desktop %APPDATA%/Claude/claude_desktop_config.json + macOS, OpenCode ~/.config/opencode + %APPDATA%/opencode + projeto, v1 mcp e v2+ mcp.servers)
+
+os modulos precisam estar configurado nos agentes, exemplo do antigravity (~/.gemini/config/mcp_config.json e .agents/mcp_config.json), claude (%APPDATA%\Claude\claude_desktop_config.json e macOS) e opencode (~/.config/opencode/opencode.json[c], %APPDATA%\opencode\, por projeto e formato v2+ mcp.servers)
