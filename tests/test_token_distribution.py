@@ -83,6 +83,54 @@ class TokenDistributionTests(unittest.TestCase):
         row = providers.get_credential_row(c["id"])
         self.assertNotEqual(row["status"], "valid")
 
+    def test_chat_probe_skips_non_chat_models(self):
+        cred = providers.add_credential("nvidia", "valida", "nvapi-OK-CHAT", priority=1)
+        providers.create_custom_model("nvidia", {
+            "external_model_id": "fastino/gliner2-pii",
+            "display_name": "Gliner PII", "show_in_antigravity": 1,
+        })
+        providers.create_custom_model("nvidia", {
+            "external_model_id": "nvidia/nemotron-3-ultra-550b-a55b",
+            "display_name": "Nemotron Ultra", "show_in_antigravity": 1,
+        })
+
+        def fake_http(method, url, headers=None, body=None, timeout=None):
+            if method.upper() == "GET":
+                return 200, {"data": [{"id": "x"}]}, {}
+            sent = json.loads(body.decode("utf-8")) if isinstance(body, bytes) else json.loads(body or "{}")
+            if "gliner" in str(sent.get("model") or ""):
+                raise TimeoutError("modelo nao conversacional travou")
+            return 200, {"choices": [{"message": {"content": "ok"}}]}, {}
+
+        with mock.patch.object(providers, "http_request", side_effect=fake_http):
+            res = providers.validate_credential(cred["id"])
+        self.assertEqual(res["status"], providers.STATE_VALID, res)
+        self.assertIn("chat confirmado", res.get("message") or "")
+
+    def test_chat_probe_tries_next_model_when_first_times_out(self):
+        cred = providers.add_credential("nvidia", "valida", "nvapi-OK-MULTI", priority=1)
+        providers.create_custom_model("nvidia", {
+            "external_model_id": "minimaxai/minimax-m3.1-flash",
+            "display_name": "Minimax", "show_in_antigravity": 1,
+        })
+        providers.create_custom_model("nvidia", {
+            "external_model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+            "display_name": "Nemotron Nano", "show_in_antigravity": 1,
+        })
+
+        def fake_http(method, url, headers=None, body=None, timeout=None):
+            if method.upper() == "GET":
+                return 200, {"data": [{"id": "x"}]}, {}
+            sent = json.loads(body.decode("utf-8")) if isinstance(body, bytes) else json.loads(body or "{}")
+            if "minimax" in str(sent.get("model") or ""):
+                raise TimeoutError("modelo travado")
+            return 200, {"choices": [{"message": {"content": "ok"}}]}, {}
+
+        with mock.patch.object(providers, "http_request", side_effect=fake_http):
+            res = providers.validate_credential(cred["id"])
+        self.assertEqual(res["status"], providers.STATE_VALID, res)
+        self.assertIn("chat confirmado", res.get("message") or "")
+
     def test_relay_does_not_retry_hard_auth_error_three_times(self):
         c = providers.add_credential("tokenrouter", "sem saldo", "tr-token-4", priority=1)
         mdl = providers.create_custom_model("tokenrouter", {

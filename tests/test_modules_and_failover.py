@@ -57,51 +57,47 @@ class ModulesOrchestratorTests(unittest.TestCase):
             os.environ["ANTIGRAVITY_PLUGIN_DATA_DIR"] = self._old_data_dir
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def test_catalog_has_all_21_modules_and_defaults_to_off(self):
+    def test_catalog_has_all_21_modules_and_defaults_to_on(self):
+        self.assertEqual(modules.VALID_MODES, ("off", "on"))
         data = modules.list_modules()
         self.assertEqual(data["counts"]["total"], 21)
-        self.assertEqual(data["counts"]["off"], 21)
-        self.assertEqual(data["counts"]["manual"], 0)
-        self.assertEqual(data["counts"]["auto"], 0)
+        self.assertEqual(data["counts"]["on"], 21)
+        self.assertEqual(data["counts"]["off"], 0)
         router = next(m for m in data["items"] if m["id"] == "freellmapi-router")
         self.assertTrue(router["native"])
         self.assertTrue(router["health"]["ready"])
 
     def test_mode_persists_in_modules_json_and_enforces_single_team_orchestrator(self):
-        res = modules.set_module_mode("context7", "auto")
+        res = modules.set_module_mode("context7", "off")
         self.assertTrue(res["ok"])
-        self.assertEqual(res["mode"], "auto")
-        # Recarrega direto do arquivo modules.json
+        self.assertEqual(res["mode"], "off")
         cfg_file = self.tmp / "modules.json"
         self.assertTrue(cfg_file.is_file())
-        self.assertEqual(modules.get_module_config("context7")["mode"], "auto")
+        self.assertEqual(modules.get_module_config("context7")["mode"], "off")
+        self.assertEqual(modules.set_module_mode("context7", "on")["mode"], "on")
 
         # Regra: apenas UM orquestrador de equipe ativo por vez
-        r1 = modules.set_module_mode("oh-my-claudecode", "manual")
-        self.assertEqual(r1["auto_disabled"], [])
-        r2 = modules.set_module_mode("ruflo", "auto")
+        r1 = modules.set_module_mode("oh-my-claudecode", "on")
+        self.assertEqual(r1["auto_disabled"], ["ruflo", "wshobson-agents"])
+        r2 = modules.set_module_mode("ruflo", "on")
         self.assertEqual(r2["auto_disabled"], ["oh-my-claudecode"])
         self.assertEqual(modules.get_module_config("oh-my-claudecode")["mode"], "off")
-        self.assertEqual(modules.get_module_config("ruflo")["mode"], "auto")
+        self.assertEqual(modules.get_module_config("ruflo")["mode"], "on")
 
-    def test_trigger_rules_for_off_manual_auto_and_reverse_api_allowlist(self):
+    def test_trigger_rules_for_on_off_and_reverse_api_allowlist(self):
         # Desligado nunca roda
+        modules.set_module_mode("freellmapi-router", "off")
         self.assertFalse(modules.should_trigger("freellmapi-router", "429 quota")["allowed"])
         self.assertEqual(modules.should_trigger("freellmapi-router", "429 quota")["reason"], "module_off")
 
-        # Manual nunca dispara automaticamente
-        modules.set_module_mode("freellmapi-router", "manual")
-        self.assertFalse(modules.should_trigger("freellmapi-router", "429 quota")["allowed"])
-        self.assertEqual(modules.should_trigger("freellmapi-router", "429 quota")["reason"], "manual_only")
-
-        # Automatico dispara apenas quando o gatilho casa
-        modules.set_module_mode("freellmapi-router", "auto")
+        # Ativado dispara conforme o gatilho
+        modules.set_module_mode("freellmapi-router", "on")
         self.assertTrue(modules.should_trigger("freellmapi-router", "erro 429 cota atingida")["allowed"])
         self.assertFalse(modules.should_trigger("freellmapi-router", "ola mundo")["allowed"])
 
-        # reverse-api-engineer exige dominio autorizado quando em auto
+        # reverse-api-engineer exige dominio autorizado
         modules.set_module_mode(
-            "reverse-api-engineer", "auto", options={"allowed_domains": ["api.meusite.com"]}
+            "reverse-api-engineer", "on", options={"allowed_domains": ["api.meusite.com"]}
         )
         with mock.patch.object(modules, "check_module_health", return_value={"installed": True, "ready": True}):
             self.assertFalse(modules.should_trigger("reverse-api-engineer", domain="outro.com")["allowed"])
@@ -109,6 +105,7 @@ class ModulesOrchestratorTests(unittest.TestCase):
 
     def test_confirmation_gate_logs_and_stop_button(self):
         # Desligado bloqueia check
+        modules.set_module_mode("beads", "off")
         r_off = modules.run_module_action("beads", action="check", confirmed=True)
         self.assertFalse(r_off["ok"])
         self.assertEqual(r_off["error"], "module_off")
@@ -118,7 +115,7 @@ class ModulesOrchestratorTests(unittest.TestCase):
         self.assertFalse(r_inst["ok"])
         self.assertTrue(r_inst["requires_confirmation"])
 
-        modules.set_module_mode("reverse-api-engineer", "manual")
+        modules.set_module_mode("reverse-api-engineer", "on")
         r_purge = modules.run_module_action("reverse-api-engineer", action="purge", confirmed=False)
         self.assertFalse(r_purge["ok"])
         self.assertTrue(r_purge["requires_confirmation"])
@@ -156,14 +153,14 @@ class ModulesOrchestratorTests(unittest.TestCase):
 
             req = urllib.request.Request(
                 base + "/api/modules/freellmapi-router/mode",
-                data=json.dumps({"mode": "auto", "options": {"handoff_note": True}}).encode("utf-8"),
+                data=json.dumps({"mode": "on", "options": {"handoff_note": True}}).encode("utf-8"),
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=5) as r:
                 res = json.loads(r.read().decode("utf-8"))
             self.assertTrue(res["ok"])
-            self.assertEqual(res["mode"], "auto")
+            self.assertEqual(res["mode"], "on")
 
             with urllib.request.urlopen(base + "/api/modules/freellmapi-router/logs", timeout=5) as r:
                 log_data = json.loads(r.read().decode("utf-8"))
@@ -206,24 +203,18 @@ class ModulesOrchestratorTests(unittest.TestCase):
 
         with mock.patch.object(routing, "relay_upstream_open", side_effect=fake_relay), \
              mock.patch.object(providers, "list_gateway_models", return_value=[primary, fallback]):
-            # 1) Modulo desligado -> NAO faz failover cross-provider
+            # 1) Modulo desativado -> NAO faz failover cross-provider
+            modules.set_module_mode("freellmapi-router", "off")
             st, _h, stream, _err, used = routing.relay_gateway_chat_open(primary, raw_req, {})
             self.assertEqual(st, 429)
             self.assertIsNone(stream)
             self.assertEqual(len(captured), 1)
             self.assertEqual(used["id"], "mdl_a")
 
-            # 2) Modulo em MANUAL -> so faz failover se header X-CQb-Cross-Failover=1
+            # 2) Modulo ativado -> faz failover com nota de contexto
             captured.clear()
-            modules.set_module_mode("freellmapi-router", "manual", options={"handoff_note": True})
-            st_no, _, _, _, _ = routing.relay_gateway_chat_open(primary, raw_req, {})
-            self.assertEqual(st_no, 429)
-            self.assertEqual(len(captured), 1)
-
-            captured.clear()
-            st_yes, hdrs_yes, stream_yes, _, used_yes = routing.relay_gateway_chat_open(
-                primary, raw_req, {"X-CQb-Cross-Failover": "1"}
-            )
+            modules.set_module_mode("freellmapi-router", "on", options={"handoff_note": True})
+            st_yes, hdrs_yes, stream_yes, _, used_yes = routing.relay_gateway_chat_open(primary, raw_req, {})
             self.assertEqual(st_yes, 200)
             self.assertIsNotNone(stream_yes)
             self.assertEqual(used_yes["id"], "mdl_b")
@@ -233,9 +224,9 @@ class ModulesOrchestratorTests(unittest.TestCase):
             self.assertEqual(sent_payload["messages"][0]["role"], "system")
             self.assertIn("Transferência automática de modelo", sent_payload["messages"][0]["content"])
 
-            # 3) Modulo em AUTOMATICO sem nota de contexto -> faz failover sem inserir system message
+            # 3) Modulo ativado sem nota de contexto -> faz failover sem inserir system message
             captured.clear()
-            modules.set_module_mode("freellmapi-router", "auto", options={"handoff_note": False})
+            modules.set_module_mode("freellmapi-router", "on", options={"handoff_note": False})
             st_auto, hdrs_auto, stream_auto, _, used_auto = routing.relay_gateway_chat_open(primary, raw_req, {})
             self.assertEqual(st_auto, 200)
             self.assertIsNotNone(stream_auto)
@@ -260,11 +251,11 @@ class ModulesOrchestratorTests(unittest.TestCase):
             "function ico(n){return '<i>'+n+'</i>';}",
             "const els={'tab-modules':{innerHTML:''}};",
             "const document={getElementById:(id)=>els[id]||null};",
-            "const modulesState={q:'',category:'',modeFilter:'',error:'',data:{config_path:'modules.json',counts:{total:2,off:1,manual:0,auto:1,installed:1},categories:['Roteamento e mídia','Automação de APIs'],items:[{id:'freellmapi-router',name:'Failover Cross-Provider',category:'Roteamento e mídia',phase:7,scope:'product',native:true,mode:'auto',trigger:'429',license:'MIT',license_warning:'Uso pessoal',description:'Salta entre provedores',install_hint:'Nativo',options:{handoff_note:true,only_free:true},health:{status:'native_ready',installed:true,ready:true,summary:'Pronto'},running:false,log_count:2,can_install:false,can_check:true,supports_purge:false,repo_url:''},{id:'reverse-api-engineer',name:'reverse-api-engineer',category:'Automação de APIs',phase:4,scope:'product',native:false,mode:'off',trigger:'dominio',license:'MIT',license_warning:'Autorizado',description:'Captura API',install_hint:'uv tool install reverse-api-engineer',options:{allowed_domains:['meusite.com']},health:{status:'missing',installed:false,ready:false,summary:'Ausente'},running:true,log_count:0,can_install:true,can_check:true,supports_purge:true,repo_url:''}]}};",
+            "const modulesState={q:'',category:'',modeFilter:'',error:'',data:{config_path:'modules.json',counts:{total:2,on:1,off:1,installed:1},categories:['Roteamento e mídia','Automação de APIs'],items:[{id:'freellmapi-router',name:'Failover Cross-Provider',category:'Roteamento e mídia',phase:7,scope:'product',native:true,mode:'on',trigger:'429',license:'MIT',license_warning:'Uso pessoal',description:'Salta entre provedores',install_hint:'Nativo',options:{handoff_note:true,only_free:true},health:{status:'native_ready',installed:true,ready:true,summary:'Pronto'},running:false,log_count:2,can_install:false,can_check:true,supports_purge:false,repo_url:''},{id:'reverse-api-engineer',name:'reverse-api-engineer',category:'Automação de APIs',phase:4,scope:'product',native:false,mode:'off',trigger:'dominio',license:'MIT',license_warning:'Autorizado',description:'Captura API',install_hint:'uv tool install reverse-api-engineer',options:{allowed_domains:['meusite.com']},health:{status:'missing',installed:false,ready:false,summary:'Ausente'},running:true,log_count:0,can_install:true,can_check:true,supports_purge:true,repo_url:''}]}};",
             fn,
             "renderModules();",
             "const html=els['tab-modules'].innerHTML;",
-            "for(const needle of ['Desligado','Manual','Automático','Enviar nota de transferência de contexto','Domínios autorizados','Purge','Parar','Healthcheck']){",
+            "for(const needle of ['Ativado','Desativado','Enviar nota de transferência de contexto','Domínios autorizados','Purge','Parar','Healthcheck']){",
             "  if(!html.includes(needle)) throw new Error('ausente na aba Modulos IA: '+needle);",
             "}",
             "process.stdout.write('OK');",

@@ -6,11 +6,17 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from antigravity_plugin import mcp_bridge
+from antigravity_plugin import mcp_bridge, modules
+
+
+def _all_modules_off() -> None:
+    for spec in modules.MODULE_CATALOG:
+        modules.set_module_mode(spec["id"], "off")
 
 
 class McpBridgeTests(unittest.TestCase):
     def test_initialize_and_tools_list(self):
+        _all_modules_off()
         res = mcp_bridge.handle_message({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
         self.assertEqual(res["result"]["protocolVersion"], mcp_bridge.PROTOCOL_VERSION)
         self.assertEqual(res["result"]["serverInfo"]["name"], "antigravity-canalqb")
