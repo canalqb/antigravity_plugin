@@ -94,6 +94,19 @@ section.tab.active{display:block}
 .help-card h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:15px;color:var(--texto)}
 .help-card h3 .fas{color:var(--verde-esc)}
 .help-code{background:#18201b;color:#f4f7f5;padding:10px 12px;border-radius:8px;font-family:Consolas,"Roboto Mono",monospace;font-size:12px;overflow:auto;border-left:4px solid var(--verde);margin:6px 0;white-space:pre-wrap;word-break:break-word}
+.mod-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;margin-top:10px}
+.mod-card{display:flex;flex-direction:column;gap:8px;border-left:4px solid #cfd6d2}
+.mod-card.mode-manual{border-left-color:var(--info)}
+.mod-card.mode-auto{border-left-color:var(--verde)}
+.mod-card.native{background:#f9fdfa}
+.mod-seg{display:inline-flex;border:1px solid var(--borda);border-radius:8px;overflow:hidden;background:#f4f7f5}
+.mod-seg button{border:none;background:transparent;padding:5px 10px;font-size:12px;font-weight:600;color:var(--texto2);cursor:pointer;transition:background .12s,color .12s}
+.mod-seg button:hover{background:#e9efeb}
+.mod-seg button.active.m-off{background:#5c6660;color:#fff}
+.mod-seg button.active.m-manual{background:var(--info);color:#fff}
+.mod-seg button.active.m-auto{background:var(--verde);color:#fff}
+.mod-warn{font-size:11.5px;color:#6b5200;background:#fff8e1;border:1px solid #f0d58c;border-radius:7px;padding:6px 8px;line-height:1.4}
+.mod-log-box{background:#141b17;color:#e8f3ec;border-radius:8px;padding:10px 12px;font-family:Consolas,"Roboto Mono",monospace;font-size:11.5px;max-height:360px;overflow:auto;white-space:pre-wrap;word-break:break-word;line-height:1.45}
 .grid .card .num{line-height:1.15}
 .grid .card .small{line-height:1.3;margin-top:2px}
 .card{background:var(--card);border:1px solid var(--borda);border-radius:var(--radius);padding:14px 16px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
@@ -350,6 +363,7 @@ body.has-notif-dock #toast{bottom:86px}
   <button data-tab="agents"><i class="fas fa-robot" aria-hidden="true"></i> Agentes de IA</button>
   <button data-tab="mcps"><i class="fas fa-plug" aria-hidden="true"></i> Lista de MCPs</button>
   <button data-tab="skill"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> skill / Habilidades</button>
+  <button data-tab="modules"><i class="fas fa-cubes" aria-hidden="true"></i> Módulos IA</button>
   <button data-tab="editors" id="nav-editors" style="display:none"><i class="fas fa-code" aria-hidden="true"></i> Editores de IA</button>
   <button data-tab="notifications"><i class="fas fa-bell" aria-hidden="true"></i> Notificações</button>
   <button data-tab="settings"><i class="fas fa-gear" aria-hidden="true"></i> Configurações</button>
@@ -365,6 +379,7 @@ body.has-notif-dock #toast{bottom:86px}
   <section class="tab" id="tab-agents"></section>
   <section class="tab" id="tab-mcps"></section>
   <section class="tab" id="tab-skill"></section>
+  <section class="tab" id="tab-modules"></section>
   <section class="tab" id="tab-editors"></section>
   <section class="tab" id="tab-notifications"></section>
   <section class="tab" id="tab-settings"></section>
@@ -2846,6 +2861,210 @@ async function saveRetestInterval(){
   try{await api("POST","/api/settings",{key:"unavailable_retest_interval_min", value:document.getElementById("st-retest").value}); toast("Intervalo de re-teste automático salvo","ok");}catch(e){}
 }
 
+// ---------------- MODULOS IA (ORQUESTRADOR DESLIGADO | MANUAL | AUTOMATICO)
+const modulesState = { data:null, q:"", category:"", modeFilter:"", error:"" };
+async function loadModules(){
+  try{
+    modulesState.data = await api("GET","/api/modules");
+    modulesState.error = "";
+  }catch(e){
+    modulesState.error = (e && e.message) || "Falha ao carregar os módulos de IA.";
+  }
+  renderModules();
+}
+function renderModules(){
+  const el=document.getElementById("tab-modules");
+  if(!el) return;
+  const d=modulesState.data;
+  if(!d){
+    el.innerHTML=`<h2 class="sec">Módulos IA (Automático / Manual)</h2><div class="card"><div class="small">${esc(modulesState.error||"Carregando módulos...")}</div></div>`;
+    return;
+  }
+  const c=d.counts||{};
+  const cats=["", ...(d.categories||[])];
+  const all=Array.isArray(d.items)?d.items:[];
+  const filtered=all.filter(m=>{
+    if(modulesState.category && m.category!==modulesState.category) return false;
+    if(modulesState.modeFilter && m.mode!==modulesState.modeFilter) return false;
+    if(modulesState.q && !matchText([m.name,m.id,m.category,m.description,m.license,m.trigger,m.install_hint].join(" "), modulesState.q)) return false;
+    return true;
+  });
+  const healthBadge=(h)=>{
+    if(!h) return '<span class="tag">não verificado</span>';
+    if(h.status==="native_ready") return '<span class="tag v">nativo · pronto</span>';
+    if(h.installed) return '<span class="tag v">instalado</span>';
+    if(h.status==="prereq_only") return '<span class="tag w">pré-requisito OK · falta instalar</span>';
+    return '<span class="tag">não instalado</span>';
+  };
+  const cards=filtered.map(m=>{
+    const mode=m.mode||"off";
+    const opts=m.options||{};
+    const isNativeRouter=m.id==="freellmapi-router";
+    const isReverseApi=m.id==="reverse-api-engineer";
+    const segBtn=(val,label)=>`<button type="button" class="${mode===val?"active m-"+val:""}" aria-pressed="${mode===val?"true":"false"}" onclick="setModuleMode('${esc(m.id)}','${val}')">${label}</button>`;
+    const extraControls = isNativeRouter ? `
+      <div class="row" style="gap:12px;padding:6px 8px;background:#eef8f1;border-radius:7px;font-size:12px">
+        <label class="check"><input type="checkbox" ${opts.handoff_note!==false?"checked":""} onchange="toggleModuleOption('${esc(m.id)}','handoff_note',this.checked)"> Enviar nota de transferência de contexto</label>
+        <label class="check"><input type="checkbox" ${opts.only_free!==false?"checked":""} onchange="toggleModuleOption('${esc(m.id)}','only_free',this.checked)"> Priorizar modelos gratuitos</label>
+      </div>` : (isReverseApi ? `
+      <div class="row" style="gap:6px;align-items:center">
+        <input id="mod-dom-${esc(m.id)}" style="flex:1;min-width:160px;font-size:12px" placeholder="Domínios autorizados (ex.: api.meusite.com)" value="${esc((opts.allowed_domains||[]).join(", "))}">
+        <button type="button" class="btn sm sec" onclick="saveModuleDomains('${esc(m.id)}')">${ico("save")} Salvar domínios</button>
+      </div>` : "");
+    return `<div class="card mod-card mode-${esc(mode)}${m.native?" native":""}" data-module-id="${esc(m.id)}">
+      <div class="row between" style="align-items:flex-start;gap:8px">
+        <div style="min-width:0;flex:1">
+          <div style="font-weight:700;font-size:14px">${esc(m.name)}</div>
+          <div class="row" style="gap:4px;margin-top:4px">
+            <span class="tag b">${esc(m.category)}</span>
+            <span class="tag">Fase ${esc(m.phase)}</span>
+            ${m.scope==="dev"?'<span class="tag">desenvolvimento</span>':''}
+            ${m.exclusive_group?'<span class="tag w">1 por vez</span>':''}
+            ${healthBadge(m.health)}
+            ${m.running?'<span class="tag v">em execução</span>':''}
+          </div>
+        </div>
+        <div class="mod-seg" role="group" aria-label="Modo de ${esc(m.name)}">
+          ${segBtn("off","Desligado")}
+          ${segBtn("manual","Manual")}
+          ${segBtn("auto","Automático")}
+        </div>
+      </div>
+      <div class="small" style="color:var(--texto);line-height:1.45">${esc(m.description)}</div>
+      <div class="small"><strong>Gatilho:</strong> ${esc(m.trigger||"—")} · <strong>Licença:</strong> ${esc(m.license||"—")}</div>
+      <div class="small"><strong>Healthcheck:</strong> ${esc((m.health&&m.health.summary)||"—")}</div>
+      ${m.license_warning?`<div class="mod-warn"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ${esc(m.license_warning)}</div>`:""}
+      ${extraControls}
+      <div class="small mono" style="background:#f7f9f8;padding:5px 8px;border-radius:6px;border:1px solid var(--borda)">${esc(m.install_hint||"")}</div>
+      <div class="row between" style="gap:6px;margin-top:auto">
+        <div class="row" style="gap:5px">
+          <button type="button" class="btn sm sec" data-tip="Verificar se está instalado no PC" onclick="checkModuleHealth('${esc(m.id)}')">${ico("shield")} Healthcheck</button>
+          ${m.can_install?`<button type="button" class="btn sm" data-tip="Instalar com confirmação explícita" onclick="runModuleAction('${esc(m.id)}','install')">${ico("download")} Instalar</button>`:""}
+          ${m.can_check && !m.native?`<button type="button" class="btn sm sec" data-tip="Testar executável do módulo" onclick="runModuleAction('${esc(m.id)}','check')">${ico("play")} Testar</button>`:""}
+          ${m.supports_purge?`<button type="button" class="btn sm warn" data-tip="Apagar gravações capturadas (purge)" onclick="runModuleAction('${esc(m.id)}','purge')">${ico("broom")} Purge</button>`:""}
+          ${m.running?`<button type="button" class="btn sm danger" data-tip="Interromper processo em execução agora" onclick="stopModuleAction('${esc(m.id)}')">${ico("stop")} Parar</button>`:""}
+        </div>
+        <div class="row" style="gap:5px">
+          <button type="button" class="btn sm sec" data-tip="Ver registros de execução deste módulo" onclick="openModuleLogs('${esc(m.id)}')">${ico("eye")} Logs (${m.log_count||0})</button>
+          ${m.repo_url?`<a class="btn sm sec ico" data-tip="Abrir repositório oficial" href="${esc(m.repo_url)}" target="_blank" rel="noopener noreferrer">${ico("link")}</a>`:""}
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+  el.innerHTML=`
+    <div class="row between" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
+      <h2 class="sec" style="margin:0">Módulos IA — Controle Automático / Manual</h2>
+      <div class="row" style="gap:6px">
+        <span class="pill">${c.total||all.length} módulos</span>
+        <span class="pill ok">${c.auto||0} automático(s)</span>
+        <span class="pill">${c.manual||0} manual(is)</span>
+        <span class="pill">${c.installed||0} pronto(s)</span>
+      </div>
+    </div>
+    <div class="hint">Cada módulo começa <strong>Desligado</strong> por segurança. Escolha <strong>Manual</strong> (só roda quando você clicar) ou <strong>Automático</strong> (dispara conforme o gatilho, com log e botão Parar). O roteador <strong>Failover Cross-Provider Gratuito (FreeLLMAPI)</strong> já funciona <strong>nativamente</strong> no gateway <span class="mono">/v1</span> e <span class="mono">/v1/messages</span>. Ações de instalação ou exclusão sempre pedem confirmação e apenas <strong>um</strong> orquestrador de equipe fica ativo por vez.</div>
+    <div class="toolbar">
+      <input class="searchbox" placeholder="Filtrar módulos por nome, categoria, licença ou gatilho..." value="${esc(modulesState.q)}" oninput="modulesState.q=this.value; renderModules()">
+      <select onchange="modulesState.category=this.value; renderModules()">${cats.map(cat=>`<option value="${esc(cat)}" ${cat===modulesState.category?"selected":""}>${esc(cat||"Todas as categorias")}</option>`).join("")}</select>
+      <select onchange="modulesState.modeFilter=this.value; renderModules()">
+        <option value="" ${modulesState.modeFilter===""?"selected":""}>Todos os modos</option>
+        <option value="auto" ${modulesState.modeFilter==="auto"?"selected":""}>Automático</option>
+        <option value="manual" ${modulesState.modeFilter==="manual"?"selected":""}>Manual</option>
+        <option value="off" ${modulesState.modeFilter==="off"?"selected":""}>Desligado</option>
+      </select>
+      <button type="button" class="btn sm sec" onclick="loadModules()">${ico("refresh")} Atualizar</button>
+    </div>
+    <div class="mod-grid">${cards||'<div class="card"><div class="small">Nenhum módulo encontrado para o filtro atual.</div></div>'}</div>
+    <div class="small" style="margin-top:10px">Registro persistido em <span class="mono">${esc(d.config_path||"modules.json")}</span></div>`;
+}
+async function setModuleMode(id, mode){
+  try{
+    const r=await api("POST","/api/modules/"+encodeURIComponent(id)+"/mode",{mode});
+    const extra=(r.auto_disabled&&r.auto_disabled.length)?(" · desligado automaticamente: "+r.auto_disabled.join(", ")):"";
+    toast("Módulo "+id+" definido como "+mode.toUpperCase()+extra, "ok");
+    await loadModules();
+  }catch(e){}
+}
+async function toggleModuleOption(id, key, val){
+  const cur=((modulesState.data&&modulesState.data.items)||[]).find(x=>x.id===id);
+  const mode=(cur&&cur.mode)||"off";
+  const opts={}; opts[key]=val;
+  try{
+    await api("POST","/api/modules/"+encodeURIComponent(id)+"/mode",{mode, options:opts});
+    toast("Opção salva em "+id, "ok");
+    await loadModules();
+  }catch(e){}
+}
+async function saveModuleDomains(id){
+  const inp=document.getElementById("mod-dom-"+id);
+  const raw=(inp&&inp.value)||"";
+  const list=raw.split(/[\s,;]+/).map(s=>s.trim()).filter(Boolean);
+  const cur=((modulesState.data&&modulesState.data.items)||[]).find(x=>x.id===id);
+  const mode=(cur&&cur.mode)||"off";
+  try{
+    await api("POST","/api/modules/"+encodeURIComponent(id)+"/mode",{mode, options:{allowed_domains:list}});
+    toast("Domínios autorizados salvos ("+list.length+")", "ok");
+    await loadModules();
+  }catch(e){}
+}
+async function checkModuleHealth(id){
+  try{
+    const r=await api("POST","/api/modules/"+encodeURIComponent(id)+"/health",{});
+    const h=r.health||{};
+    toast((h.summary||"Healthcheck concluído"), h.ready?"ok":"warn");
+    await loadModules();
+  }catch(e){}
+}
+async function runModuleAction(id, action){
+  try{
+    let r=await api("POST","/api/modules/"+encodeURIComponent(id)+"/run",{action, confirmed:false});
+    if(r && r.requires_confirmation){
+      const ok=await uiConfirm({
+        title:"Confirmar ação no módulo ("+action+")",
+        message:(r.message||"Confirmar execução?")+(r.command_preview?("\n\nComando: "+r.command_preview):""),
+        confirmText:"Confirmar e executar",
+        warn:action!=="purge",
+        danger:action==="purge",
+      });
+      if(!ok) return;
+      r=await api("POST","/api/modules/"+encodeURIComponent(id)+"/run",{action, confirmed:true});
+    }
+    toast(r.message||"Ação processada", r.ok?"ok":"warn");
+    await loadModules();
+  }catch(e){}
+}
+async function stopModuleAction(id){
+  try{
+    const r=await api("POST","/api/modules/"+encodeURIComponent(id)+"/stop",{});
+    toast(r.message||"Interrompido", "warn");
+    await loadModules();
+  }catch(e){}
+}
+async function openModuleLogs(id){
+  try{
+    const r=await api("GET","/api/modules/"+encodeURIComponent(id)+"/logs?limit=120");
+    const lines=(r.lines||[]).join("\n")||"Nenhum evento registrado ainda para este módulo.";
+    document.getElementById("modal").innerHTML=`
+      <h2>Logs do módulo — ${esc(r.name||id)}</h2>
+      <div class="small" style="margin-bottom:8px">Estado: <strong>${r.running?"em execução":"ocioso"}</strong></div>
+      <div class="mod-log-box">${esc(lines)}</div>
+      <div class="actions">
+        ${r.running?`<button type="button" class="btn danger" onclick="stopModuleAction('${esc(id)}');closeModal()">${ico("stop")} Parar</button>`:""}
+        <button type="button" class="btn sec" onclick="clearModuleLogs('${esc(id)}')">${ico("trash")} Limpar logs</button>
+        <button type="button" class="btn sec" onclick="openModuleLogs('${esc(id)}')">${ico("refresh")} Atualizar</button>
+        <button type="button" class="btn" onclick="closeModal()">Fechar</button>
+      </div>`;
+    document.getElementById("modal-bg").classList.add("open");
+  }catch(e){}
+}
+async function clearModuleLogs(id){
+  try{
+    await api("POST","/api/modules/"+encodeURIComponent(id)+"/logs/clear",{});
+    toast("Logs limpos","ok");
+    await openModuleLogs(id);
+    await loadModules();
+  }catch(e){}
+}
+
 // ---------------- HELP / AJUDA E OLLAMA
 function renderHelp(){
   const el=document.getElementById("tab-help");
@@ -2933,7 +3152,7 @@ function renderHelp(){
 }
 
 // ---------------- TABS
-const VALID_TABS = ["overview", "providers", "models", "antigravity", "agents", "mcps", "skill", "editors", "notifications", "settings", "help"];
+const VALID_TABS = ["overview", "providers", "models", "antigravity", "agents", "mcps", "skill", "modules", "editors", "notifications", "settings", "help"];
 function resolveInitialTab(){
   try{
     const qtab=(new URLSearchParams(location.search).get("tab")||"").toLowerCase();
@@ -2965,6 +3184,7 @@ function showTab(name, updateHash){
   else if(name==="agents") refreshAll(loadAgents);
   else if(name==="mcps") refreshAll(loadMcps);
   else if(name==="skill") refreshAll(loadSkill);
+  else if(name==="modules") refreshAll(loadModules);
   else if(name==="editors") refreshAll(loadEditors);
   else if(name==="notifications") refreshAll(loadNotifications);
   else if(name==="settings") refreshAll(loadSettings);

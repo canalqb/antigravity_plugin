@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from . import anthropic_bridge, db, notifications, paths, presence, probe_support, providers, proxy_manager, routing, startup, user_reports
+from . import anthropic_bridge, db, modules, notifications, paths, presence, probe_support, providers, proxy_manager, routing, startup, user_reports
 
 UI_FILE = Path(__file__).resolve().parent / "ui.html"
 MCPS_FILE = Path(__file__).resolve().parent / "mcps_catalog.json"
@@ -224,15 +224,8 @@ class Handler(BaseHTTPRequestHandler):
         return hdrs
 
     # ------------------------------------------------------------------ RELAY (multi-token failover)
-    def _relay_reply(self, provider_id: str, subpath: str, method: str,
-                     raw_body: bytes | None, timeout: float = 180.0,
-                     extra_headers: dict[str, str] | None = None) -> None:
-        incoming = {k: v for k, v in self.headers.items()}
-        if extra_headers:
-            incoming.update(extra_headers)
-        status, resp_hdrs, stream_resp, err_body = routing.relay_upstream_open(
-            provider_id, subpath, method, raw_body, incoming, timeout=timeout
-        )
+    def _send_stream_reply(self, status: int, resp_hdrs: dict[str, str],
+                           stream_resp: Any, err_body: bytes | None) -> None:
         skip_resp = {"transfer-encoding", "connection", "keep-alive", "content-encoding"}
         if stream_resp is not None:
             try:
@@ -270,6 +263,17 @@ class Handler(BaseHTTPRequestHandler):
                     ct = v
                     break
             self._send(status, body, ct)
+
+    def _relay_reply(self, provider_id: str, subpath: str, method: str,
+                     raw_body: bytes | None, timeout: float = 180.0,
+                     extra_headers: dict[str, str] | None = None) -> None:
+        incoming = {k: v for k, v in self.headers.items()}
+        if extra_headers:
+            incoming.update(extra_headers)
+        status, resp_hdrs, stream_resp, err_body = routing.relay_upstream_open(
+            provider_id, subpath, method, raw_body, incoming, timeout=timeout
+        )
+        self._send_stream_reply(status, resp_hdrs, stream_resp, err_body)
 
     def _handle_relay(self, method: str) -> None:
         parsed = urllib.parse.urlparse(self.path)
@@ -346,8 +350,11 @@ class Handler(BaseHTTPRequestHandler):
             merged = dict(body)
             merged.update(providers.THINKING_DISABLE_PAYLOAD)
             raw_body = json.dumps(merged, ensure_ascii=False).encode("utf-8")
-        self._relay_reply(m["provider_id"], "chat/completions", "POST", raw_body, timeout=600.0,
-                          extra_headers={"X-CQb-Model-Id": m["id"]})
+        incoming = {k: v for k, v in self.headers.items()}
+        status, resp_hdrs, stream_resp, err_body, _used = routing.relay_gateway_chat_open(
+            m, raw_body, incoming, timeout=600.0
+        )
+        self._send_stream_reply(status, resp_hdrs, stream_resp, err_body)
 
     def _anthropic_error(self, status: int, message: str, err_type: str = "invalid_request_error") -> None:
         self._json({"type": "error", "error": {"type": err_type, "message": message}}, status)
@@ -380,9 +387,10 @@ class Handler(BaseHTTPRequestHandler):
         incoming = {k: v for k, v in self.headers.items()}
         incoming["X-CQb-Model-Id"] = m["id"]
         incoming.pop("Content-Length", None)
-        status, resp_hdrs, stream_resp, err_body = routing.relay_upstream_open(
-            m["provider_id"], "chat/completions", "POST", converted, incoming, timeout=600.0
+        status, resp_hdrs, stream_resp, err_body, used_model = routing.relay_gateway_chat_open(
+            m, converted, incoming, timeout=600.0
         )
+        m = used_model or m
         ctype = ""
         for k, v in resp_hdrs.items():
             if k.lower() == "content-type":
@@ -640,6 +648,26 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/preferences":
                 self._json({"task_types": routing.TASK_TYPES, "preferences": routing.list_preferences()})
+                return
+            if path == "/api/modules":
+                self._json(modules.list_modules())
+                return
+            if path.startswith("/api/modules/") and path.endswith("/logs"):
+                mid = self._seg(path, 2)
+                try:
+                    limit = int((qs.get("limit") or ["120"])[0])
+                except ValueError:
+                    limit = 120
+                try:
+                    mod = modules.get_module(mid)
+                except KeyError as exc:
+                    raise ApiError(404, str(exc))
+                self._json({
+                    "id": mid,
+                    "name": mod["name"],
+                    "running": mod["running"],
+                    "lines": modules.read_module_logs(mid, limit=limit),
+                })
                 return
             if path == "/api/notifications":
                 unread = (qs.get("unread") or ["0"])[0] in ("1", "true", "yes")
@@ -1107,6 +1135,48 @@ class Handler(BaseHTTPRequestHandler):
                 if not ok:
                     raise ApiError(404, "Notificacao nao encontrada")
                 self._json({"ok": True, "id": nid})
+                return
+            if len(seg) == 4 and seg[:2] == ["api", "modules"] and method == "POST":
+                mid = seg[2]
+                sub = seg[3]
+                try:
+                    if sub == "mode":
+                        res = modules.set_module_mode(
+                            mid,
+                            str(data.get("mode") or ""),
+                            trigger=data.get("trigger") if "trigger" in data else None,
+                            options=data.get("options") if isinstance(data.get("options"), dict) else None,
+                        )
+                        self._json(res)
+                        return
+                    if sub == "health":
+                        health = modules.check_module_health(mid)
+                        self._json({"ok": True, "id": mid, "health": health, "module": modules.get_module(mid)})
+                        return
+                    if sub == "run":
+                        res = modules.run_module_action(
+                            mid,
+                            action=str(data.get("action") or "check"),
+                            confirmed=bool(data.get("confirmed")),
+                        )
+                        self._json(res)
+                        return
+                    if sub == "stop":
+                        res = modules.stop_module(mid)
+                        self._json(res)
+                        return
+                except KeyError as exc:
+                    raise ApiError(404, str(exc))
+                except ValueError as exc:
+                    raise ApiError(400, str(exc))
+            if len(seg) == 5 and seg[:2] == ["api", "modules"] and seg[3] == "logs" and seg[4] == "clear" and method == "POST":
+                mid = seg[2]
+                try:
+                    modules.get_module(mid)
+                except KeyError as exc:
+                    raise ApiError(404, str(exc))
+                modules.clear_module_logs(mid)
+                self._json({"ok": True, "id": mid})
                 return
             if path == "/api/port" and method == "POST":
                 res = proxy_manager.set_port(int(data.get("port") or 0), origin="ui")

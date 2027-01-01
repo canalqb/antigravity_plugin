@@ -824,3 +824,193 @@ def relay_upstream_open(
         return last_status, last_headers, None, last_body
 
     return last_status, last_headers, None, last_body
+
+
+CROSS_PROVIDER_FAILOVER_STATUSES = {401, 402, 403, 408, 425, 429, 500, 502, 503, 504}
+
+
+def build_handoff_payload(
+    raw_body: bytes | None,
+    target_model_id: str,
+    from_model_label: str,
+    from_provider_label: str,
+    include_handoff_note: bool = True,
+) -> bytes:
+    """Prepara payload JSON para failover cross-provider com nota opcional de transferencia de contexto."""
+    try:
+        body = json.loads((raw_body or b"{}").decode("utf-8"))
+    except Exception:
+        return raw_body or b"{}"
+    if not isinstance(body, dict):
+        return raw_body or b"{}"
+    merged = dict(body)
+    merged["model"] = target_model_id
+    if include_handoff_note and isinstance(merged.get("messages"), list):
+        note_text = (
+            "[Transferência automática de modelo] A conversa foi continuada a partir de %s (%s) "
+            "devido a limite de cota/taxa. Continue exatamente de onde parou, preservando idioma, "
+            "estilo e objetivo do usuário sem mencionar a troca técnica, salvo se perguntado."
+            % (from_model_label, from_provider_label)
+        )
+        msgs = list(merged["messages"])
+        already = any(
+            isinstance(m, dict) and "[Transferência automática de modelo]" in str(m.get("content") or "")
+            for m in msgs
+        )
+        if not already:
+            msgs.insert(0, {"role": "system", "content": note_text})
+        merged["messages"] = msgs
+    return json.dumps(merged, ensure_ascii=False).encode("utf-8")
+
+
+def _select_cross_provider_candidates(
+    primary_model: dict[str, Any],
+    only_free: bool = True,
+    max_candidates: int = 3,
+) -> list[dict[str, Any]]:
+    """Seleciona modelos alternativos saudaveis de outros fornecedores com token ativo."""
+    primary_id = str(primary_model.get("id") or "")
+    primary_pid = str(primary_model.get("provider_id") or "")
+    pool = providers.list_gateway_models() or []
+    picked: list[dict[str, Any]] = []
+    seen_provs = {primary_pid}
+
+    def _is_candidate(m: dict[str, Any], require_free: bool) -> bool:
+        if not isinstance(m, dict):
+            return False
+        if str(m.get("id") or "") == primary_id:
+            return False
+        pid = str(m.get("provider_id") or "")
+        if not pid or pid in seen_provs:
+            return False
+        if m.get("availability_status") == "unavailable":
+            return False
+        if m.get("chat_compatible") is False:
+            return False
+        if require_free and not m.get("is_free"):
+            return False
+        return True
+
+    # 1a passada: prioriza modelos gratuitos de provedores distintos
+    for m in pool:
+        if len(picked) >= max_candidates:
+            break
+        if _is_candidate(m, require_free=True):
+            seen_provs.add(str(m.get("provider_id") or ""))
+            picked.append(m)
+    # 2a passada: se only_free=False e ainda ha vagas, completa com outros provedores ativos
+    if not only_free and len(picked) < max_candidates:
+        for m in pool:
+            if len(picked) >= max_candidates:
+                break
+            if _is_candidate(m, require_free=False):
+                seen_provs.add(str(m.get("provider_id") or ""))
+                picked.append(m)
+    return picked
+
+
+def relay_gateway_chat_open(
+    primary_model: dict[str, Any],
+    raw_body: bytes | None,
+    incoming_headers: dict[str, str],
+    timeout: float = 600.0,
+) -> tuple[int, dict[str, str], Any, bytes | None, dict[str, Any]]:
+    """Executa relay de chat do gateway com failover cross-provider opcional (modulo freellmapi-router)."""
+    from . import modules
+
+    headers = dict(incoming_headers or {})
+    headers["X-CQb-Model-Id"] = str(primary_model.get("id") or "")
+    status, resp_hdrs, stream_resp, err_body = relay_upstream_open(
+        str(primary_model.get("provider_id") or ""),
+        "chat/completions",
+        "POST",
+        raw_body,
+        headers,
+        timeout=timeout,
+    )
+    if 200 <= int(status) < 300 and stream_resp is not None:
+        return status, resp_hdrs, stream_resp, err_body, primary_model
+
+    if int(status) not in CROSS_PROVIDER_FAILOVER_STATUSES:
+        return status, resp_hdrs, stream_resp, err_body, primary_model
+
+    cfg = modules.cross_provider_router_settings()
+    mode = cfg.get("mode", "off")
+    manual_hdr = ""
+    for hk, hv in headers.items():
+        if hk.lower() == "x-cqb-cross-failover":
+            manual_hdr = str(hv or "").strip().lower()
+            break
+    allow_cross = (mode == "auto") or (mode == "manual" and manual_hdr in ("1", "true", "yes"))
+    if not allow_cross:
+        return status, resp_hdrs, stream_resp, err_body, primary_model
+
+    candidates = _select_cross_provider_candidates(
+        primary_model,
+        only_free=bool(cfg.get("only_free", True)),
+        max_candidates=int(cfg.get("max_fallbacks", 3)),
+    )
+    if not candidates:
+        modules.append_module_log(
+            "freellmapi-router",
+            "WARN",
+            "Failover cross-provider acionado apos HTTP %s em %s, mas nao ha outro fornecedor disponivel."
+            % (status, primary_model.get("external_model_id") or primary_model.get("id")),
+        )
+        return status, resp_hdrs, stream_resp, err_body, primary_model
+
+    from_model_label = str(primary_model.get("external_model_id") or primary_model.get("id") or "")
+    from_prov_label = str(primary_model.get("provider_name") or primary_model.get("provider_id") or "")
+    handoff = bool(cfg.get("handoff_note", True))
+
+    for cand in candidates:
+        cand_ext = str(cand.get("external_model_id") or cand.get("id") or "")
+        fb_body = build_handoff_payload(
+            raw_body,
+            target_model_id=cand_ext,
+            from_model_label=from_model_label,
+            from_provider_label=from_prov_label,
+            include_handoff_note=handoff,
+        )
+        fb_headers = dict(headers)
+        fb_headers["X-CQb-Model-Id"] = str(cand.get("id") or "")
+        fb_status, fb_hdrs, fb_stream, fb_err = relay_upstream_open(
+            str(cand.get("provider_id") or ""),
+            "chat/completions",
+            "POST",
+            fb_body,
+            fb_headers,
+            timeout=timeout,
+        )
+        if 200 <= int(fb_status) < 300 and fb_stream is not None:
+            out_hdrs = dict(fb_hdrs or {})
+            out_hdrs["X-CQb-Failover-From"] = from_model_label
+            out_hdrs["X-CQb-Failover-Model"] = cand_ext
+            modules.append_module_log(
+                "freellmapi-router",
+                "INFO",
+                "Failover cross-provider: %s (%s, HTTP %s) -> %s (%s)%s." % (
+                    from_model_label, from_prov_label, status,
+                    cand_ext, cand.get("provider_name") or cand.get("provider_id"),
+                    " [com nota de contexto]" if handoff else "",
+                ),
+            )
+            notifications.notify(
+                title="Failover automático entre fornecedores",
+                message_safe="%s (%s) atingiu HTTP %s; sessão transferida automaticamente para %s (%s)." % (
+                    from_model_label, from_prov_label, status,
+                    cand_ext, cand.get("provider_name") or cand.get("provider_id"),
+                ),
+                severity="info",
+                provider_id=cand.get("provider_id"),
+                model_id=cand.get("id"),
+            )
+            return fb_status, out_hdrs, fb_stream, fb_err, cand
+
+    modules.append_module_log(
+        "freellmapi-router",
+        "WARN",
+        "Failover cross-provider tentou %d alternativa(s) apos HTTP %s em %s, sem sucesso."
+        % (len(candidates), status, from_model_label),
+    )
+    return status, resp_hdrs, stream_resp, err_body, primary_model
