@@ -2933,8 +2933,10 @@ function renderModules(){
       ${m.license_warning?`<div class="mod-warn"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ${esc(m.license_warning)}</div>`:""}
       ${extraControls}
       <div class="small mono" style="background:#f7f9f8;padding:5px 8px;border-radius:6px;border:1px solid var(--borda)">${esc(m.install_hint||"")}</div>
+      ${(m.tokens||[]).length?`<div class="small">Tokens do módulo: ${(m.tokens||[]).map(t=>`<span class="tag">${esc(t.env_name)} = ${esc(t.mask)} <button type="button" class="btn sm sec" style="padding:0 4px" aria-label="Remover token ${esc(t.env_name)}" onclick="removeModuleToken('${esc(t.id)}')">×</button></span>`).join(" ")}</div>`:""}
       <div class="row between" style="gap:6px;margin-top:auto">
         <div class="row" style="gap:5px">
+          ${m.native?'':`<button type="button" class="btn sm sec" data-tip="Cadastrar token de ambiente para este módulo" onclick="registerModuleToken('${esc(m.id)}')">${ico("key")} Token${(m.tokens||[]).length?" ("+m.tokens.length+")":""}</button>`}
           <button type="button" class="btn sm sec" data-tip="Verificar se está instalado no PC" onclick="checkModuleHealth('${esc(m.id)}')">${ico("shield")} Healthcheck</button>
           ${m.can_install?`<button type="button" class="btn sm" data-tip="Instalar com confirmação explícita" onclick="runModuleAction('${esc(m.id)}','install')">${ico("download")} Instalar</button>`:""}
           ${m.can_check && !m.native?`<button type="button" class="btn sm sec" data-tip="Testar executável do módulo" onclick="runModuleAction('${esc(m.id)}','check')">${ico("play")} Testar</button>`:""}
@@ -2992,6 +2994,33 @@ async function setModuleMode(id, mode){
     toast("Módulo "+id+" "+(mode==="off"?"desativado":"ativado")+extra, "ok");
     await loadModules();
   }catch(e){}
+}
+async function registerModuleToken(id){
+  const sugerido="TOKEN_"+String(id||"").toUpperCase().replace(/[^A-Z0-9]+/g,"_");
+  const envName=await uiPrompt({
+    title:"Cadastrar token do módulo",
+    message:"Informe o nome da variável de ambiente que o módulo "+id+" utiliza (ex.: OPENROUTER_API_KEY). O valor será guardado no cofre local do plugin e injetado apenas ao executar este módulo.",
+    label:"Nome da variável",
+    value:sugerido,
+    placeholder:"OPENROUTER_API_KEY",
+    required:true,
+  });
+  if(!envName) return;
+  const valor=await uiPrompt({
+    title:"Token para "+envName,
+    message:"O token nunca é exibido nem gravado em texto puro; fica protegido no cofre local do Windows.",
+    label:"Token", inputType:"password", required:true,
+  });
+  if(!valor) return;
+  try{
+    const r=await api("POST","/api/modules/tokens",{module_id:id, env_name:envName, value:valor});
+    if(r && r.ok){ toast("Token "+r.env_name+" salvo ("+r.mask+")","ok"); await loadModules(); }
+    else toast((r&&r.message)||"Não foi possível salvar o token","err");
+  }catch(e){}
+}
+async function removeModuleToken(tid){
+  if(!await uiConfirm({title:"Remover token",message:"Remover este token do cofre local do módulo?",confirmText:"Remover",danger:true})) return;
+  try{ await api("DELETE","/api/modules/tokens/"+encodeURIComponent(tid)); await loadModules(); }catch(e){}
 }
 async function toggleModuleOption(id, key, val){
   const cur=((modulesState.data&&modulesState.data.items)||[]).find(x=>x.id===id);

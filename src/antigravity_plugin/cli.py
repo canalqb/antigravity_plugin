@@ -7,7 +7,7 @@ import os
 import sys
 import webbrowser
 
-from . import claude_integration, db, notifications, opencode_integration, paths, probe_support, providers, proxy_manager, routing, server, startup, updater
+from . import claude_integration, db, modules, notifications, opencode_integration, paths, probe_support, providers, proxy_manager, routing, server, startup, updater
 
 
 def _out(obj, as_json: bool) -> None:
@@ -156,6 +156,22 @@ def cmd_about(args) -> int:
         "addon_data_dir": str(proxy_manager._addon_data_dir()),
     }
     _out(info, args.json)
+    return 0
+
+
+def cmd_install_modules(args) -> int:
+    _out(modules.install_enabled_modules(), args.json if hasattr(args, "json") else False)
+    return 0
+
+
+def cmd_sync_agents(args) -> int:
+    from . import agent_tools
+    _out(agent_tools.sync_mcp_to_agents(), args.json if hasattr(args, "json") else False)
+    return 0
+
+
+def cmd_set_module_token(args) -> int:
+    _out(modules.save_module_token(args.module, args.env, args.value), args.json if hasattr(args, "json") else False)
     return 0
 
 
@@ -334,6 +350,21 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("about")
     s.add_argument("--json", action="store_true", default=False)
     s.set_defaults(func=cmd_about)
+
+    s = sub.add_parser("install-modules")
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_install_modules)
+
+    s = sub.add_parser("sync-agents")
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_sync_agents)
+
+    s = sub.add_parser("set-module-token")
+    s.add_argument("module")
+    s.add_argument("env")
+    s.add_argument("value")
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_set_module_token)
 
     s = sub.add_parser("serve")
     s.add_argument("--port", type=int)

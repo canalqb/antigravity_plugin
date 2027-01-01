@@ -657,6 +657,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/modules/hud":
                 self._json(agent_tools.hud_summary())
                 return
+            if path == "/api/modules/tokens":
+                self._json({"ok": True, "tokens": modules.list_module_tokens()})
+                return
             if path.startswith("/api/modules/") and path.endswith("/logs"):
                 mid = self._seg(path, 2)
                 try:
@@ -1166,6 +1169,22 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/modules/memory/clear" and method == "POST":
                 self._require_local_admin(data, require_confirm=True)
                 self._json(agent_tools.memory_clear(str(data.get("project") or "")))
+                return
+            if path == "/api/modules/tokens" and method == "POST":
+                self._require_local_admin(data, require_confirm=False)
+                try:
+                    res = modules.save_module_token(
+                        str(data.get("module_id") or ""),
+                        str(data.get("env_name") or ""),
+                        str(data.get("value") or ""),
+                    )
+                except KeyError as exc:
+                    raise ApiError(404, str(exc))
+                self._json(res)
+                return
+            if path.startswith("/api/modules/tokens/") and method == "DELETE":
+                self._require_local_admin({}, require_confirm=False)
+                self._json(modules.delete_module_token(self._seg(path, 3)))
                 return
             if len(seg) == 4 and seg[:2] == ["api", "modules"] and method == "POST":
                 mid = seg[2]

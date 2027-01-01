@@ -3,6 +3,15 @@
 Todas as mudanças relevantes do projeto são registradas aqui.
 Formato baseado em Keep a Changelog; versão em `VERSION` (fonte única).
 
+## [Não lançado] - 03/01/2027
+
+### Adicionado
+- **Instalação dos módulos ativados pelo instalador e cofre de tokens por módulo**: `install/INSTALADOR.ps1` ganhou `-SkipModules` e a etapa que executa `install-modules` (comandos estáticos e pinados do catálogo, sem scripts remotos via shell), instalando os pré-requisitos dos módulos ativados e conectando MCP/skills aos agentes detectados (Antigravity IDE, OpenCode, Claude Desktop/CLI e demais); novos comandos `install-modules`, `sync-agents` e `set-module-token`; tabela `module_tokens` com segredos protegidos por DPAPI/chave local (`modules.save_module_token`, `list_module_tokens`, `delete_module_token`, `module_token_env`), rotas `GET/POST /api/modules/tokens` e `DELETE /api/modules/tokens/<id>`, botão **Token** na aba Módulos IA para cadastrar/remover variáveis de ambiente por módulo e injeção automática no ambiente ao executar cada módulo; `tests/test_module_tokens.py`.
+- **Sincronização de agentes sem expor caminhos locais**: `sync_mcp_to_agents()` passou a devolver apenas nomes e contagens de agentes conectados, sem caminhos absolutos nem detalhes de erro; testes atualizados.
+
+### Corrigido
+- **Isolamento de dados nos testes de portabilidade**: `tests/test_linux_portability.py` fixa o diretório de dados durante a execução, eliminando a falha intermitente de chave local na suíte completa.
+
 ## [Não lançado] - 02/01/2027
 
 ### Alterado

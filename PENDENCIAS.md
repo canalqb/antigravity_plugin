@@ -1,19 +1,19 @@
 # Pendências e Concluídos — Antigravity CanalQb
 
-Atualizado em: 02/01/2027
+Atualizado em: 03/01/2027
 Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 
 ## Resumo
 
 | Situação | Quantidade |
 |---|---:|
-| Concluídos | 62 |
+| Concluídos | 65 |
 | Pendentes | 0 |
-| **Total** | **62** |
+| **Total** | **65** |
 
 ---
 
-## Concluídos (62)
+## Concluídos (65)
 
 | # | Item | Evidência |
 |---|---|---|
@@ -78,6 +78,9 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 | 59 | **Módulos IA com Ativado/Desativado e todos ativados por padrão** | `VALID_MODES=("off","on")` com migração automática de `manual`/`auto` para `on`, padrão da instalação `on` para os 21 módulos, interface com alternância de dois estados, filtros e contagens atualizados; regra de orquestrador único de equipe e confirmações de ações de risco preservadas; `tests/test_modules_and_failover.py`, `tests/test_agent_automation.py` e `tests/test_mcp_bridge.py` |
 | 60 | **Validação real de tokens e distribuição sem modelos quebrados** | Sondagem de chat em até 6 modelos compatíveis por credencial, detecção de saldo zero/cota esgotada (HTTP 403 «Insufficient balance»), bloqueio de credenciais esgotadas em `pick_credential()` e redistribuição de apenas modelos com token utilizável; `tests/test_token_distribution.py` (6 OK) |
 | 61 | **Endurecimento de segurança da automação de agentes** | Auditoria com correções de injeção no cliente gerado, raízes de código autorizadas, proteção de origem local e confirmação no servidor, memória local como dado não confiável sem repasse no failover, exigência de módulo ativo para limpar memória e ler sandbox, redação de segredos com expiração de 24 h e resposta segura a argumentos malformados no servidor MCP; `tests/test_agent_security.py` (6 OK); suíte completa com 287 testes OK (3 pulados) |
+| 62 | **Instalação dos módulos ativados pelo instalador** | `install/INSTALADOR.ps1` com `-SkipModules` e etapa `install-modules` (comandos estáticos e pinados do catálogo, sem scripts remotos via shell), comandos `install-modules`, `sync-agents` e `set-module-token` em `cli.py`, `modules.install_enabled_modules()` com injeção de tokens do cofre e sincronização de MCP/skills em Antigravity IDE, OpenCode, Claude Desktop/CLI e demais agentes; `tests/test_module_tokens.py` |
+| 63 | **Cofre de tokens por módulo e botão na interface** | Tabela `module_tokens` protegida por DPAPI/chave local, rotas `GET/POST /api/modules/tokens` e `DELETE /api/modules/tokens/<id>`, botão **Token** na aba Módulos IA para cadastrar/remover variáveis de ambiente por módulo e injeção automática no ambiente ao executar cada módulo; nenhum segredo é exibido nem gravado em texto puro |
+| 64 | **Sincronização de agentes sem caminhos locais e isolamento de testes** | `sync_mcp_to_agents()` devolve apenas nomes e contagens; `tests/test_mcp_bridge.py` e `tests/test_linux_portability.py` isolam a pasta de dados, impedindo alterações na configuração real do usuário e falha intermitente de chave local; suíte completa com 290 testes OK (3 pulados) |
 
 ---
 

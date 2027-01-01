@@ -63,6 +63,7 @@ param(
     [switch]$NoDeps,
     [switch]$NoLaunch,
     [switch]$NoBrowser,
+    [switch]$SkipModules,
     [switch]$VerboseLog,
     [switch]$Uninstall,
     [switch]$RemoveData,
@@ -871,6 +872,17 @@ $sel = @('Antigravity IDE')
 if ($useClaude) { $sel += 'Claude' }
 if ($useOpencode) { $sel += 'OpenCode' }
 Write-Ok ('Integrações ativas: ' + ($sel -join ', '))
+
+# --- 8.1/10 Instalar modulos ativados e conectar MCP/skills ----------------
+if (-not $NoLaunch -and -not $SkipModules) {
+    Write-Info 'Instalando pre-requisitos dos módulos ativados e conectando MCP + skills aos agentes (Antigravity, OpenCode, Claude Desktop)...'
+    $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('install-modules', '--json')
+    if ($res.Code -eq 0) {
+        Write-Ok 'Módulos ativados processados; configurações de MCP e skills dos agentes conectadas'
+    } else {
+        Write-Aviso 'Instalação automática de alguns módulos não concluída; use o botão "Token" e "Instalar" na aba Módulos IA da interface.'
+    }
+}
 
 # --- 9/10 Iniciar servicos e aplicar integracoes ---------------------------
 Write-Step -Number 9 -Total $script:TotalSteps -Title 'Iniciando proxy, API local, integrações e systray'

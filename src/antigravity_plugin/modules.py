@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import db, paths
+from . import db, paths, security
 
 VALID_MODES = ("off", "on")
 DEFAULT_MODE = "on"
@@ -45,6 +45,93 @@ _RUNNING_PROCS: dict[str, dict[str, Any]] = {}
 
 def _now_iso() -> str:
     return db.now_iso()
+
+
+def _tokens_conn():
+    c = db.connect()
+    c.execute(
+        """CREATE TABLE IF NOT EXISTS module_tokens (
+           id TEXT PRIMARY KEY,
+           module_id TEXT NOT NULL,
+           env_name TEXT NOT NULL,
+           secret TEXT NOT NULL,
+           mask TEXT NOT NULL,
+           created_at TEXT NOT NULL,
+           updated_at TEXT NOT NULL,
+           UNIQUE(module_id, env_name)
+        )"""
+    )
+    return c
+
+
+def save_module_token(module_id: str, env_name: str, value: str) -> dict[str, Any]:
+    """Guarda um token de modulo no cofre local (DPAPI/chave local), nunca em texto puro."""
+    if module_id not in _CATALOG_BY_ID:
+        raise KeyError("Modulo desconhecido: %s" % module_id)
+    name = str(env_name or "").strip().upper()
+    if not re.match(r"^[A-Z][A-Z0-9_]{1,63}$", name):
+        return {"ok": False, "error": "invalid_env_name", "message": "Nome de variavel de ambiente invalido."}
+    plain = str(value or "").strip()
+    if not plain:
+        return {"ok": False, "error": "empty_token", "message": "Informe o token."}
+    protected = security.protect(plain)
+    mask = security.mask_secret(plain)
+    ts = _now_iso()
+    c = _tokens_conn()
+    try:
+        row = c.execute("SELECT id FROM module_tokens WHERE module_id=? AND env_name=?", (module_id, name)).fetchone()
+        tid = row["id"] if row else db.new_id("mtk")
+        if row:
+            c.execute(
+                "UPDATE module_tokens SET secret=?, mask=?, updated_at=? WHERE id=?",
+                (protected, mask, ts, tid),
+            )
+        else:
+            c.execute(
+                "INSERT INTO module_tokens(id, module_id, env_name, secret, mask, created_at, updated_at) VALUES(?,?,?,?,?,?,?)",
+                (tid, module_id, name, protected, mask, ts, ts),
+            )
+        c.commit()
+    finally:
+        c.close()
+    append_module_log(module_id, "INFO", "Token de ambiente %s cadastrado (%s)." % (name, mask))
+    return {"ok": True, "id": tid, "module_id": module_id, "env_name": name, "mask": mask}
+
+
+def list_module_tokens() -> list[dict[str, Any]]:
+    c = _tokens_conn()
+    try:
+        rows = c.execute("SELECT id, module_id, env_name, mask, updated_at FROM module_tokens ORDER BY module_id, env_name").fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        c.close()
+
+
+def delete_module_token(token_id: str) -> dict[str, Any]:
+    c = _tokens_conn()
+    try:
+        cur = c.execute("DELETE FROM module_tokens WHERE id=?", (str(token_id or ""),))
+        c.commit()
+        return {"ok": True, "deleted": int(cur.rowcount)}
+    finally:
+        c.close()
+
+
+def module_token_env(module_id: str) -> dict[str, str]:
+    c = _tokens_conn()
+    try:
+        rows = c.execute("SELECT env_name, secret FROM module_tokens WHERE module_id=?", (module_id,)).fetchall()
+    finally:
+        c.close()
+    out: dict[str, str] = {}
+    for r in rows:
+        try:
+            plain = security.unprotect(r["secret"]).strip()
+            if plain:
+                out[str(r["env_name"])] = plain
+        except Exception:
+            continue
+    return out
 
 
 def modules_config_path() -> Path:
@@ -797,6 +884,7 @@ def run_module_action(module_id: str, action: str = "check", confirmed: bool = F
             encoding="utf-8",
             errors="replace",
             creationflags=creation_flags,
+            env={**os.environ, **module_token_env(module_id)},
         )
     except Exception as exc:
         msg = "Falha ao iniciar processo (%s): %s" % (argv[0], exc)
@@ -908,6 +996,7 @@ def get_module(module_id: str) -> dict[str, Any]:
         "updated_at": cfg["updated_at"],
         "health": health,
         "running": is_module_running(module_id),
+        "tokens": [t for t in list_module_tokens() if t["module_id"] == module_id],
         "log_count": len(read_module_logs(module_id, limit=200)),
     }
 
@@ -929,6 +1018,62 @@ def list_modules() -> dict[str, Any]:
         "counts": counts,
         "categories": categories,
         "items": items,
+    }
+
+
+def install_enabled_modules() -> dict[str, Any]:
+    """Instala os pre-requisitos dos modulos ativados e conecta MCP/skills aos agentes.
+
+    Executa somente comandos estaticos do catalogo (nunca entrada do usuario nem
+    scripts remotos via shell), com ambiente enriquecido pelos tokens do cofre.
+    """
+    installed: list[str] = []
+    skipped: list[dict[str, str]] = []
+    failed: list[dict[str, str]] = []
+    creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+    for spec in MODULE_CATALOG:
+        mid = spec["id"]
+        if get_module_config(mid)["mode"] == "off":
+            continue
+        argv = (spec.get("run_commands") or {}).get("install")
+        if not argv:
+            skipped.append({"id": mid, "reason": "instalacao guiada: %s" % (spec.get("install_hint") or "")})
+            continue
+        exe = shutil.which(argv[0])
+        if not exe:
+            skipped.append({"id": mid, "reason": "pre-requisito ausente: %s" % argv[0]})
+            continue
+        try:
+            proc = subprocess.run(
+                [exe, *list(argv[1:])],
+                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                timeout=90, creationflags=creation_flags,
+                env={**os.environ, **module_token_env(mid)},
+            )
+            if proc.returncode == 0:
+                installed.append(mid)
+                append_module_log(mid, "INFO", "Instalação concluída pelo instalador local (%s)." % " ".join(argv))
+            else:
+                detail = (proc.stderr or proc.stdout or "").strip()[:200]
+                failed.append({"id": mid, "code": str(proc.returncode), "error": detail})
+                append_module_log(mid, "WARN", "Instalação retornou %s: %s" % (proc.returncode, detail))
+        except Exception as exc:
+            failed.append({"id": mid, "error": type(exc).__name__})
+            append_module_log(mid, "WARN", "Instalação falhou (%s)." % type(exc).__name__)
+    from . import agent_tools
+    sync = agent_tools.sync_mcp_to_agents()
+    append_module_log("installer", "INFO", "Pacote de módulos ativados: %d instalado(s), %d guiado(s), %d falha(s); agentes MCP: %d." % (
+        len(installed), len(skipped), len(failed), sync.get("connected_count", 0),
+    ))
+    return {
+        "ok": True,
+        "installed": installed,
+        "installed_count": len(installed),
+        "skipped_count": len(skipped),
+        "skipped": skipped,
+        "failed_count": len(failed),
+        "failed": failed,
+        "agents": sync,
     }
 
 

@@ -1166,13 +1166,12 @@ def sync_mcp_to_agents() -> dict[str, Any]:
 
     connected = [x["agent"] for x in mcp_results if x.get("ok")]
     skills_connected = [x["agent"] for x in skill_results if x.get("ok")]
+    # Nunca devolve caminhos absolutos nem detalhes de erro ao chamante HTTP.
     return {
         "ok": True,
         "connected_count": len(connected),
         "connected": connected,
-        "results": mcp_results,
         "skills_count": len(skills_connected),
         "skills_connected": skills_connected,
-        "skills_results": skill_results,
         "total_connected": len(connected) + len(skills_connected),
     }
