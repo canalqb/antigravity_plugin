@@ -2402,5 +2402,102 @@ class McpsRatingAndLogoTests(PluginTestBase):
         ))
 
 
+class FloatingNotifDockTests(unittest.TestCase):
+    """Icone circular flutuante de notificacoes de problemas na lateral direita."""
+
+    def _ui_text(self):
+        return (ROOT / "src" / "antigravity_plugin" / "ui.html").read_text(encoding="utf-8", errors="replace")
+
+    def _extract_func(self, text, name):
+        start = text.find("function %s(" % name)
+        self.assertGreaterEqual(start, 0, "funcao JS %s ausente em ui.html" % name)
+        if start >= 6 and text[start - 6:start] == "async ":
+            start -= 6
+        end = text.find("\n}\n", start)
+        self.assertGreaterEqual(end, 0, "fim da funcao JS %s ausente em ui.html" % name)
+        return text[start:end + 3]
+
+    def test_floating_notif_dock_lifecycle_and_navigation(self):
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node ausente para validar o script da interface")
+        text = self._ui_text()
+        self.assertIn('id="notif-dock"', text)
+        self.assertIn(".notif-dock-fab", text)
+        self.assertIn("fa-bell", text)
+        self.assertIn("fa-chevron-down", text)
+
+        funcs = [
+            "buildNotifExplanation",
+            "isProblemNotifItem",
+            "getProblemNotifications",
+            "resolveNotifTarget",
+            "expandNotifDock",
+            "collapseNotifDock",
+            "goToNotifFix",
+            "renderNotifDock",
+        ]
+        extracted = "\n".join(self._extract_func(text, fn) for fn in funcs)
+        script = "\n".join([
+            "function esc(s){return String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));}",
+            "function fmtDate(s){return String(s||'');}",
+            "const ICONS={bell:'fa-bell',chevronDown:'fa-chevron-down',arrowRight:'fa-arrow-right',refresh:'fa-rotate',info:'fa-circle-info',trash:'fa-trash'};",
+            "function ico(name){return '<i class=\"fas '+(ICONS[name]||'fa-circle-info')+'\" aria-hidden=\"true\"></i>';}",
+            "function makeClassList(){const s=new Set(['hidden']);return {add(c){s.add(c);},remove(c){s.delete(c);},toggle(c,f){if(f)s.add(c);else s.delete(c);},contains(c){return s.has(c);}};}",
+            "const dock={innerHTML:'',classList:makeClassList()};",
+            "const body={classList:makeClassList()};",
+            "const els={'notif-dock':dock,onboarding:{style:{display:'none'}}};",
+            "const document={body,getElementById:(id)=>els[id]||null,querySelector:()=>null};",
+            "function setTimeout(fn){return 0;}",
+            "const tabCalls=[];",
+            "function showTab(t){tabCalls.push(t);}",
+            "const state={notifications:[],providers:[{id:'tokenrouter',name:'TokenRouter'}],models:[{id:'mdl_1',external_model_id:'deepseek/deepseek-v4',display_name:'DeepSeek V4'}],provSearch:'',openProviderCreds:null,notifSearch:'',filters:{q:'',provider:''}};",
+            "const notifDockState={expanded:false,loading:false};",
+            extracted,
+            # 1) Sem problemas (somente info/success/resolvida) -> invisivel
+            "state.notifications=[{id:1,severity:'info',title:'Failover ok',message_safe:'ok',action_required:0,resolved_at:null},{id:2,severity:'success',title:'Modelo recuperado',message_safe:'ok',action_required:0,resolved_at:null},{id:3,severity:'error',title:'Ja resolvida',message_safe:'401',action_required:1,resolved_at:'2027-01-01'}];",
+            "renderNotifDock();",
+            "if(!dock.classList.contains('hidden')) throw new Error('dock deveria ficar invisivel sem problemas');",
+            "if(dock.innerHTML!=='') throw new Error('dock deveria ficar vazio sem problemas');",
+            # 2) Com problemas -> icone circular colapsado com fa-bell e contagem exata (2)
+            "state.notifications.push({id:10,provider_id:'tokenrouter',credential_id:'cred_1',severity:'error',title:'Token invalido',message_safe:'HTTP 401 unauthorized',action_required:1,auto_revalidate:1,resolved_at:null,created_at:'2027-01-01'});",
+            "state.notifications.push({id:11,provider_id:'openrouter',model_id:'mdl_1',severity:'warning',title:'Modelo indisponivel: deepseek/deepseek-v4',message_safe:'HTTP 503 maintenance',action_required:0,auto_revalidate:0,resolved_at:null,created_at:'2027-01-01'});",
+            "renderNotifDock();",
+            "if(dock.classList.contains('hidden')) throw new Error('dock nao ficou visivel com problemas');",
+            "if(!dock.innerHTML.includes('notif-dock-fab')) throw new Error('botao circular ausente');",
+            "if(!dock.innerHTML.includes('fa-bell')) throw new Error('icone fa-bell ausente');",
+            "if(!dock.innerHTML.includes('>2<')) throw new Error('contagem de problemas incorreta: '+dock.innerHTML);",
+            # 3) Expandir -> mostra painel com head e seta para baixo (fa-chevron-down)
+            "expandNotifDock();",
+            "if(!notifDockState.expanded) throw new Error('dock nao expandiu');",
+            "if(!dock.innerHTML.includes('notif-dock-panel')) throw new Error('painel expandido ausente');",
+            "if(!dock.innerHTML.includes('notif-dock-head')) throw new Error('head do painel ausente');",
+            "if(!dock.innerHTML.includes('fa-chevron-down')) throw new Error('icone seta para baixo ausente');",
+            # 4) Clique na notificacao direciona para o local de correcao SEM colapsar
+            "goToNotifFix(10);",
+            "if(tabCalls[0]!=='providers') throw new Error('nao direcionou para providers: '+tabCalls[0]);",
+            "if(state.provSearch!=='TokenRouter') throw new Error('provSearch nao preenchido: '+state.provSearch);",
+            "if(state.openProviderCreds!=='tokenrouter') throw new Error('tokens do fornecedor nao expandidos');",
+            "if(!notifDockState.expanded) throw new Error('painel colapsou indevidamente ao clicar em notificacao');",
+            "goToNotifFix(11);",
+            "if(tabCalls[1]!=='models') throw new Error('nao direcionou para models: '+tabCalls[1]);",
+            "if(state.filters.q!=='deepseek/deepseek-v4') throw new Error('filtro do modelo incorreto: '+state.filters.q);",
+            "if(!notifDockState.expanded) throw new Error('painel colapsou indevidamente ao ir para modelos');",
+            # 5) Colapsar somente pelo head/seta para baixo
+            "collapseNotifDock();",
+            "if(notifDockState.expanded) throw new Error('painel nao colapsou ao acionar collapseNotifDock');",
+            "if(!dock.innerHTML.includes('notif-dock-fab')) throw new Error('nao voltou ao icone circular');",
+            # 6) Quando todos os problemas sao resolvidos -> some automaticamente
+            "state.notifications=[];",
+            "renderNotifDock();",
+            "if(!dock.classList.contains('hidden')) throw new Error('dock nao sumiu ao zerar problemas');",
+            "process.stdout.write('OK');",
+        ])
+        cp = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=30, encoding="utf-8", errors="replace")
+        self.assertEqual(cp.returncode, 0, "FloatingNotifDockTests falhou: %s%s" % (cp.stdout, cp.stderr))
+        self.assertEqual(cp.stdout, "OK")
+
+
 if __name__ == "__main__":
     unittest.main()

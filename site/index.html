@@ -259,6 +259,38 @@ a.btn{display:inline-block;text-decoration:none}
 .flexcol{display:flex;flex-direction:column;gap:8px}
 footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);font-size:12px;color:var(--texto2);text-align:center}
 .foot-cafe{margin-top:6px;font-size:12px;color:var(--texto2);line-height:1.55}
+body.has-notif-dock #toast{bottom:86px}
+.notif-dock{position:fixed;right:20px;bottom:20px;z-index:85;display:flex;flex-direction:column;align-items:flex-end;pointer-events:none}
+.notif-dock>*{pointer-events:auto}
+.notif-dock-fab{position:relative;width:54px;height:54px;border-radius:50%;border:none;background:var(--erro);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 8px 24px rgba(211,47,47,.36);transition:transform .16s ease,box-shadow .16s ease,background .16s ease}
+.notif-dock-fab.warn{background:#c78700;box-shadow:0 8px 24px rgba(199,135,0,.36)}
+.notif-dock-fab:hover{transform:scale(1.06);box-shadow:0 10px 28px rgba(0,0,0,.28)}
+.notif-dock-fab:focus-visible{outline:3px solid rgba(40,167,69,.45);outline-offset:2px}
+.notif-dock-badge{position:absolute;top:-5px;right:-5px;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:#1c2520;color:#fff;border:2px solid #fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
+.notif-dock-panel{width:min(360px, calc(100vw - 28px));max-height:min(68vh, 540px);background:#fff;border:1px solid var(--borda);border-radius:14px;box-shadow:0 14px 40px rgba(15,23,20,.22);display:flex;flex-direction:column;overflow:hidden;animation:dlgIn .16s ease-out}
+.notif-dock-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;background:#fdf6f6;border-bottom:1px solid var(--borda);cursor:pointer;user-select:none}
+.notif-dock-head.warn{background:#fffaf0}
+.notif-dock-head:hover{background:#faeaea}
+.notif-dock-head.warn:hover{background:#fff3d6}
+.notif-dock-head-main{display:flex;align-items:center;gap:9px;min-width:0}
+.notif-dock-head-ico{width:30px;height:30px;border-radius:50%;background:var(--erro);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.notif-dock-head.warn .notif-dock-head-ico{background:#c78700}
+.notif-dock-head-title{font-weight:700;font-size:13.5px;color:var(--texto);line-height:1.2}
+.notif-dock-head-sub{font-size:11px;color:var(--texto2);line-height:1.25}
+.notif-dock-collapse{width:30px;height:30px;border-radius:50%;border:1px solid var(--borda);background:#fff;color:var(--texto);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .12s ease}
+.notif-dock-collapse:hover{background:#eef1f0}
+.notif-dock-list{overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:8px;flex:1;min-height:80px}
+.notif-dock-item{border:1px solid var(--borda);border-left:4px solid var(--erro);border-radius:9px;padding:9px 10px;background:#fff;cursor:pointer;transition:border-color .14s ease,background .14s ease,box-shadow .14s ease}
+.notif-dock-item.warning{border-left-color:var(--aviso)}
+.notif-dock-item:hover{background:#f7fbf8;border-color:#9bdcae;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.notif-dock-item-top{display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
+.notif-dock-item-title{font-weight:600;font-size:12.5px;color:var(--texto);line-height:1.3;word-break:break-word}
+.notif-dock-item-msg{font-size:11.5px;color:var(--texto2);margin:4px 0 6px;line-height:1.38;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.notif-dock-item-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.notif-dock-go{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;color:var(--verde-esc);background:#e9f7ee;padding:2px 7px;border-radius:999px}
+.notif-dock-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-top:1px solid var(--borda);background:#fafcfb;font-size:12px}
+.notif-dock-foot a{color:var(--verde-esc);font-weight:600;text-decoration:none}
+.notif-dock-foot a:hover{text-decoration:underline}
 </style>
   <meta name="google-adsense-account" content="ca-pub-3614622181047762">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3614622181047762" crossorigin="anonymous"></script>
@@ -318,6 +350,7 @@ footer.foot{margin-top:26px;padding-top:12px;border-top:1px solid var(--borda);f
     <div class="small">Clique fora deste modal ou no X para fechar.</div>
   </div>
 </div>
+<aside id="notif-dock" class="notif-dock hidden" aria-label="Notificações de problemas"></aside>
 <div id="onboarding"></div>
 <div id="toast" aria-live="polite"></div>
 <div id="ui-tip" role="tooltip"></div>
@@ -383,6 +416,8 @@ const ICONS = {
   copy:'fa-copy',
   download:'fa-download',
   folder:'fa-folder-open',
+  bell:'fa-bell',
+  chevronDown:'fa-chevron-down',
 };
 function ico(name){
   const cls=ICONS[name]||"fa-circle-info";
@@ -554,6 +589,7 @@ async function refreshAll(render){
     state.status=await api("GET","/api/status");
     renderHeader();
     if(render) await render();
+    if(render!==loadNotifications) syncNotifDock();
   }catch(e){}
 }
 function renderHeader(){
@@ -845,7 +881,7 @@ function filterProviders(){
     if(ok && q){
       const anyCred=[...creds].some(cr=>matchText(cr.getAttribute("data-search")||"", q));
       creds.forEach(cr=>{ cr.style.display=(anyCred? matchText(cr.getAttribute("data-search")||"", q) : true)?"":"none"; });
-      if(list) list.classList.toggle("collapsed", !anyCred);
+      if(list) list.classList.toggle("collapsed", !anyCred && state.openProviderCreds !== card.getAttribute("data-provider-id"));
     } else if(ok){
       creds.forEach(cr=>{ cr.style.display=""; });
       if(list) list.classList.toggle("collapsed", state.openProviderCreds !== card.getAttribute("data-provider-id"));
@@ -946,6 +982,7 @@ async function addCred(pid){
     const dup=r.credential&&r.credential.duplicates_removed>0?" · duplicidade removida":"";
     toast("Token salvo (prioridade #"+(r.credential?r.credential.priority:"auto")+dup+")"+(v?(" — "+v.status+": "+v.message):""), (!v || v.status==="valid")?"ok":"err");
     await loadProviders(true);
+    syncNotifDock();
   }catch(e){}
 }
 async function validateCred(cid, pid){
@@ -961,7 +998,7 @@ async function validateAllProblemCreds(){
     await refreshAll();
   }catch(e){}
 }
-async function toggleCred(cid, enabled, pid){try{await api("PATCH","/api/credentials/"+encodeURIComponent(cid),{enabled:!!enabled}); await loadProviders(true);}catch(e){}}
+async function toggleCred(cid, enabled, pid){try{await api("PATCH","/api/credentials/"+encodeURIComponent(cid),{enabled:!!enabled}); await loadProviders(true); syncNotifDock();}catch(e){}}
 async function replaceCred(cid, pid){
   const p=state.providers.find(x=>x.id===pid);
   let credential=(state.creds&&state.creds[pid]?state.creds[pid]:[]).find(c=>String(c.id)===String(cid));
@@ -992,6 +1029,7 @@ async function replaceCred(cid, pid){
     const dup=r && r.credential && r.credential.duplicates_removed>0?" (duplicidade removida)":"";
     toast("Token substituído"+dup+(v?(" — "+v.status+": "+v.message):""), (!v || v.status==="valid")?"ok":"err");
     await loadProviders(true);
+    syncNotifDock();
   }catch(e){}
 }
 async function deleteCred(cid, pid){
@@ -1002,7 +1040,7 @@ async function deleteCred(cid, pid){
     danger:true,
   });
   if(!ok) return;
-  try{await api("DELETE","/api/credentials/"+encodeURIComponent(cid)); toast("Token excluído","ok"); await loadProviders(true);}catch(e){}
+  try{await api("DELETE","/api/credentials/"+encodeURIComponent(cid)); toast("Token excluído","ok"); await loadProviders(true); syncNotifDock();}catch(e){}
 }
 function openCustomModelModal(pid){ openAddModelModal(pid); }
 async function openAddModelModal(pid){
@@ -1621,6 +1659,7 @@ function renderNotifications(){
     <div class="toolbar"><input id="notif-search" class="searchbox" placeholder="Filtrar notificações (título, mensagem, gravidade, data...)" value="${esc(state.notifSearch)}" oninput="state.notifSearch=this.value; filterNotifications()"><span class="small" id="notif-count"></span></div>
     <div class="list-scroll" id="notif-list">${items||'<div class="small">Nenhuma notificação.</div>'}</div>`;
   filterNotifications();
+  renderNotifDock();
 }
 function filterNotifications(){
   const q=state.notifSearch||"";
@@ -1768,9 +1807,150 @@ function explainNotif(id){
     document.getElementById("dlg-reval").onclick=()=>{ closeDialog(null); revalidateNotif(n.id); };
   }
   if(exp.targetTab){
-    document.getElementById("dlg-go").onclick=()=>{ closeDialog(null); showTab(exp.targetTab); };
+    document.getElementById("dlg-go").onclick=()=>{ closeDialog(null); goToNotifFix(n.id); };
   }
   document.getElementById("dialog-bg").classList.add("open");
+}
+
+// ---------------- FLOATING PROBLEM NOTIFICATIONS DOCK
+const notifDockState = { expanded: false, loading: false };
+function isProblemNotifItem(n){
+  if(!n || n.resolved_at) return false;
+  const sev=String(n.severity||"").toLowerCase();
+  return sev==="error" || sev==="warning" || !!n.action_required;
+}
+function getProblemNotifications(){
+  return (state.notifications||[]).filter(isProblemNotifItem);
+}
+function resolveNotifTarget(n){
+  const exp=buildNotifExplanation(n||{});
+  let tab=exp.targetTab||"";
+  let label=exp.targetLabel||"";
+  if(!tab){
+    if(n && (n.credential_id || n.provider_id)){ tab="providers"; label="Ir para Fornecedores"; }
+    else if(n && n.model_id){ tab="models"; label="Ir para Modelos"; }
+    else { tab="notifications"; label="Ver em Notificações"; }
+  }
+  return {tab, label: label || "Corrigir"};
+}
+function expandNotifDock(){
+  notifDockState.expanded = true;
+  renderNotifDock();
+}
+function collapseNotifDock(){
+  notifDockState.expanded = false;
+  renderNotifDock();
+}
+function goToNotifFix(id){
+  const n=(state.notifications||[]).find(x=>String(x.id)===String(id));
+  if(!n) return;
+  const target=resolveNotifTarget(n);
+  if(target.tab==="providers"){
+    const prov=(state.providers||[]).find(p=>p.id===n.provider_id);
+    const searchTerm=(prov&&prov.name) || n.provider_id || "";
+    if(searchTerm) state.provSearch=searchTerm;
+    if(n.provider_id) state.openProviderCreds=n.provider_id;
+    showTab("providers");
+    setTimeout(()=>{
+      const wrap=document.querySelector(".providers-wrap");
+      if(wrap) wrap.scrollTop=0;
+    }, 120);
+  } else if(target.tab==="models"){
+    const mdl=(state.models||[]).find(m=>m.id===n.model_id);
+    let q=(mdl&&(mdl.external_model_id||mdl.display_name)) || "";
+    if(!q && n.title && n.title.indexOf(":")>=0){
+      q=n.title.slice(n.title.indexOf(":")+1).trim();
+    }
+    state.filters.provider=n.provider_id||"";
+    state.filters.q=q;
+    showTab("models");
+  } else if(target.tab==="notifications"){
+    state.notifSearch=n.title||"";
+    showTab("notifications");
+  } else {
+    showTab(target.tab);
+  }
+}
+function renderNotifDock(){
+  const dock=document.getElementById("notif-dock");
+  if(!dock) return;
+  const ob=document.getElementById("onboarding");
+  const obVisible=!!(ob && ob.style && ob.style.display==="block");
+  const problems=getProblemNotifications();
+  const hasProblems=!obVisible && problems.length>0;
+  if(document.body && document.body.classList){
+    document.body.classList.toggle("has-notif-dock", hasProblems);
+  }
+  if(!hasProblems){
+    dock.classList.add("hidden");
+    dock.innerHTML="";
+    return;
+  }
+  dock.classList.remove("hidden");
+  const count=problems.length;
+  const badgeText=count>99?"99+":String(count);
+  const hasError=problems.some(n=>String(n.severity||"").toLowerCase()==="error");
+  const tone=hasError?"":" warn";
+  if(!notifDockState.expanded){
+    const tip=count+" notificação(ões) de problema — clique para expandir";
+    dock.innerHTML=`<button type="button" id="notif-dock-fab" class="notif-dock-fab${tone}" data-tip="${esc(tip)}" aria-label="${esc(tip)}" aria-expanded="false" onclick="expandNotifDock()">${ico("bell")}<span class="notif-dock-badge" id="notif-dock-badge">${esc(badgeText)}</span></button>`;
+    return;
+  }
+  const hasReval=problems.some(n=>!!n.auto_revalidate && !n.resolved_at);
+  const itemsHtml=problems.map(n=>{
+    const target=resolveNotifTarget(n);
+    const sev=String(n.severity||"warning").toLowerCase()==="error"?"error":"warning";
+    const canReval=!!n.auto_revalidate && !n.resolved_at;
+    return `<div class="notif-dock-item ${sev}" role="button" tabindex="0" data-notif-id="${esc(n.id)}" onclick="goToNotifFix(${n.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goToNotifFix(${n.id})}">
+      <div class="notif-dock-item-top">
+        <div class="notif-dock-item-title">${esc(n.title||"Problema detectado")}</div>
+        <span class="small" style="white-space:nowrap">${fmtDate(n.created_at)}</span>
+      </div>
+      <div class="notif-dock-item-msg">${esc(n.message_safe||"")}</div>
+      <div class="notif-dock-item-foot">
+        <span class="notif-dock-go">${ico("arrowRight")} ${esc(target.label)}</span>
+        <div class="row" style="gap:4px">
+          ${canReval?`<button type="button" class="btn sm sec ico" data-tip="Revalidar token agora" aria-label="Revalidar token" onclick="event.stopPropagation();revalidateNotif(${n.id})">${ico("refresh")}</button>`:""}
+          <button type="button" class="btn sm sec ico" data-tip="Explicar notificação" aria-label="Explicar notificação" onclick="event.stopPropagation();explainNotif(${n.id})">${ico("info")}</button>
+          <button type="button" class="btn sm danger ico" data-tip="Excluir notificação" aria-label="Excluir notificação" onclick="event.stopPropagation();deleteNotif(${n.id})">${ico("trash")}</button>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+  dock.innerHTML=`<div class="notif-dock-panel" id="notif-dock-panel" role="region" aria-label="Notificações de problemas">
+    <div class="notif-dock-head${tone}" id="notif-dock-head" role="button" tabindex="0" data-tip="Clique para recolher o painel de notificações" aria-label="Recolher notificações de problemas" aria-expanded="true" onclick="collapseNotifDock()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();collapseNotifDock()}">
+      <div class="notif-dock-head-main">
+        <span class="notif-dock-head-ico">${ico("bell")}</span>
+        <div>
+          <div class="notif-dock-head-title">Problemas (${count})</div>
+          <div class="notif-dock-head-sub">Clique em um item para ir corrigir</div>
+        </div>
+      </div>
+      <button type="button" class="notif-dock-collapse" id="notif-dock-collapse" data-tip="Recolher painel" aria-label="Recolher painel" onclick="event.stopPropagation();collapseNotifDock()">${ico("chevronDown")}</button>
+    </div>
+    <div class="notif-dock-list" id="notif-dock-list">${itemsHtml}</div>
+    <div class="notif-dock-foot">
+      <a href="#" onclick="showTab('notifications');return false;">Central de notificações</a>
+      ${hasReval?`<button type="button" class="btn sm sec" data-tip="Revalidar todas as notificações pendentes" onclick="revalidateAllNotifs()">${ico("refresh")} Revalidar todas</button>`:""}
+    </div>
+  </div>`;
+}
+async function syncNotifDock(){
+  if(notifDockState.loading) return;
+  notifDockState.loading = true;
+  try{
+    const opt={method:"GET", cache:"no-store"};
+    if(!LOCAL_HOST){ opt.mode="cors"; opt.targetAddressSpace="loopback"; }
+    const r=await fetch(API_BASE + "/api/notifications", opt);
+    if(r && r.ok){
+      const list=await r.json();
+      if(Array.isArray(list)){
+        state.notifications=list;
+        renderNotifDock();
+      }
+    }
+  }catch(e){}
+  finally{ notifDockState.loading = false; }
 }
 
 // ---------------- MCP CATALOG
@@ -2552,6 +2732,8 @@ function showOnboarding(autoRetry){
     <div class="small" style="margin-top:10px">A página tenta conectar em <span class="mono">${esc(API_BASE||"http://127.0.0.1:50998")}</span> (API local do plugin). Se você usa outra porta para a interface na systray, passe <code>?api_port=PORTA</code> na URL ou defina em <code>localStorage.apc_api_base</code>.</div>
   </div></div>`;
   el.style.display = "block";
+  const dock=document.getElementById("notif-dock");
+  if(dock && dock.classList) dock.classList.add("hidden");
   clearInterval(window.__obTimer);
   window.__obTimer = null;
   if(!auto) return;
@@ -2669,7 +2851,7 @@ async function initApp(){
     await refreshAll();
     showTab(initialTab);
   }catch(e){}
-  setInterval(async()=>{try{state.status=await api("GET","/api/status"); renderHeader();}catch(e){}}, 15000);
+  setInterval(async()=>{try{state.status=await api("GET","/api/status"); renderHeader(); syncNotifDock();}catch(e){}}, 15000);
 }
 initApp();
 </script>
