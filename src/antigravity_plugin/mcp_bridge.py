@@ -351,6 +351,50 @@ MODULE_MCP_TOOLS: list[tuple[tuple[str, ...], dict[str, Any]]] = [
             },
         },
     ),
+    (
+        ("freellmapi-router",),
+        {
+            "name": "failover_router_control",
+            "description": "Consulta ou ajusta o roteador nativo cross-provider gratuito (FreeLLMAPI): status, update ou suggest.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["status", "update", "suggest"], "default": "status"},
+                    "handoff_note": {"type": "boolean"},
+                    "only_free": {"type": "boolean"},
+                    "max_fallbacks": {"type": "integer", "default": 3},
+                },
+            },
+        },
+    ),
+    (
+        ("happy",),
+        {
+            "name": "happy_remote_session",
+            "description": "Status e preparo do Happy (sessoes criptografadas no celular) sem iniciar tunel automaticamente.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["status", "prepare", "health"], "default": "status"},
+                    "session_label": {"type": "string", "default": ""},
+                },
+            },
+        },
+    ),
+    (
+        ("agent-skills",),
+        {
+            "name": "agent_skills_search",
+            "description": "Busca no catalogo local de skills oficiais (Agent Skills) por nome, descricao ou url.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "default": ""},
+                    "limit": {"type": "integer", "default": 10},
+                },
+            },
+        },
+    ),
 ]
 
 ORCHESTRATOR_STATUS_TOOL = {
@@ -581,6 +625,26 @@ def _dispatch_tool_call(mid, name, args):
         result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
     elif name == "vork_scene_plan":
         r = le_extensions.vork_scene_plan(str(args.get("prompt") or ""), str(args.get("output_name") or "scene"), str(args.get("engine") or "CYCLES"))
+        result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
+    elif name == "failover_router_control":
+        r = le_extensions.failover_router_control(
+            action=str(args.get("action") or "status"),
+            handoff_note=args.get("handoff_note") if isinstance(args.get("handoff_note"), bool) else None,
+            only_free=args.get("only_free") if isinstance(args.get("only_free"), bool) else None,
+            max_fallbacks=_as_int(args.get("max_fallbacks"), 0) or None,
+        )
+        result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
+    elif name == "happy_remote_session":
+        r = le_extensions.happy_remote_session(
+            action=str(args.get("action") or "status"),
+            session_label=str(args.get("session_label") or ""),
+        )
+        result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
+    elif name == "agent_skills_search":
+        r = le_extensions.agent_skills_search(
+            query=str(args.get("query") or ""),
+            limit=_as_int(args.get("limit"), 10),
+        )
         result = _text_result(json.dumps(r, ensure_ascii=False, indent=2), not r.get("ok"))
     else:
         return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": "Ferramenta desconhecida"}}

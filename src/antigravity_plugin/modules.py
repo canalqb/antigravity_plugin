@@ -17,6 +17,8 @@ import shutil
 import subprocess
 import threading
 import time
+import urllib.request
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -622,6 +624,501 @@ MODULE_CATALOG: list[dict[str, Any]] = [
 
 _CATALOG_BY_ID: dict[str, dict[str, Any]] = {m["id"]: m for m in MODULE_CATALOG}
 
+# ---------------------------------------------------------------------------
+# Planos de instalacao verificados para os 21 modulos (fontes oficiais)
+# ---------------------------------------------------------------------------
+_CLAUDE_PLUGIN_HELP = "Requer Claude Code CLI (claude) instalado; baixa o plugin pelo marketplace oficial."
+
+_MODULE_INSTALL_PLANS: dict[str, list[dict[str, Any]]] = {
+    "freellmapi-router": [
+        {"kind": "native", "description": "Integrado nativamente ao gateway local (/v1 e /v1/messages); nao requer download."},
+    ],
+    "rtk": [
+        {
+            "kind": "release",
+            "url": "https://github.com/rtk-ai/rtk/releases/download/v1.4.0/rtk-oss-x86_64-pc-windows-msvc.zip",
+            "binaries": ["rtk.exe"],
+            "description": "Baixa e extrai o binario rtk (edicao oss, Apache-2.0) para a pasta de dados do usuario.",
+        },
+    ],
+    "claude-mem": [
+        {"kind": "npm", "package": "claude-mem", "description": "Instala o CLI claude-mem via npm global no prefixo do usuario."},
+    ],
+    "beads": [
+        {"kind": "npm", "package": "@beads/bd", "description": "Instala o CLI bd (beads) via npm global no prefixo do usuario."},
+    ],
+    "context-mode": [
+        {"kind": "npm", "package": "context-mode", "description": "Instala o CLI context-mode via npm global no prefixo do usuario."},
+    ],
+    "graphify": [
+        {"kind": "uv", "package": "graphifyy", "description": "Instala o pacote graphifyy (com dois 'y') via uv tool."},
+    ],
+    "serena": [
+        {"kind": "uv", "package": "serena-agent", "python": "3.13", "description": "Instala serena-agent em Python 3.13 via uv tool."},
+    ],
+    "context7": [
+        {"kind": "npm", "package": "ctx7", "description": "Instala o CLI ctx7 (Context7) via npm global no prefixo do usuario."},
+    ],
+    "chrome-devtools-mcp": [
+        {"kind": "npm", "package": "chrome-devtools-mcp", "description": "Instala o servidor Chrome DevTools MCP via npm global no prefixo do usuario."},
+    ],
+    "reverse-api-engineer": [
+        {"kind": "uv", "package": "reverse-api-engineer", "description": "Instala reverse-api-engineer via uv tool."},
+    ],
+    "superpowers": [
+        {
+            "kind": "claude_plugin",
+            "plugin": "superpowers",
+            "marketplace": "obra/superpowers",
+            "description": "Instala o plugin superpowers no Claude Code (" + _CLAUDE_PLUGIN_HELP + ")",
+        },
+    ],
+    "spec-kit": [
+        {"kind": "uv", "package": "specify-cli", "description": "Instala o CLI specify (Spec Kit) via uv tool."},
+    ],
+    "gstack": [
+        {
+            "kind": "claude_plugin",
+            "plugin": "gstack",
+            "marketplace": "garrytan/gstack",
+            "description": "Instala o plugin gstack no Claude Code (" + _CLAUDE_PLUGIN_HELP + ")",
+        },
+    ],
+    "agent-skills": [
+        {
+            "kind": "claude_plugin",
+            "plugin": "example-skills",
+            "marketplace": "anthropics/skills",
+            "description": "Instala o plugin example-skills (Anthropic Skills) no Claude Code (" + _CLAUDE_PLUGIN_HELP + ")",
+        },
+    ],
+    "oh-my-claudecode": [
+        {
+            "kind": "claude_plugin",
+            "plugin": "oh-my-claudecode",
+            "marketplace": "Yeachan-Heo/oh-my-claudecode",
+            "description": "Instala o plugin oh-my-claudecode no Claude Code (" + _CLAUDE_PLUGIN_HELP + ")",
+        },
+    ],
+    "ruflo": [
+        {"kind": "npm", "package": "ruflo", "description": "Instala o CLI ruflo via npm global no prefixo do usuario."},
+    ],
+    "wshobson-agents": [
+        {
+            "kind": "claude_plugin",
+            "plugin": "python-development",
+            "marketplace": "wshobson/agents",
+            "description": "Instala o plugin python-development do marketplace wshobson/agents no Claude Code (" + _CLAUDE_PLUGIN_HELP + ")",
+        },
+    ],
+    "happy": [
+        {"kind": "npm", "package": "happy", "description": "Instala o CLI happy via npm global no prefixo do usuario."},
+    ],
+    "cc-switch": [
+        {
+            "kind": "release",
+            "url": "https://github.com/farion1231/cc-switch/releases/download/v4.0.67/CC-Switch-v4.0.67-Windows-Portable.zip",
+            "binaries": ["cc-switch.exe"],
+            "description": "Baixa e extrai o CC Switch portatil para a pasta de dados do usuario.",
+        },
+    ],
+    "claude-hud": [
+        {
+            "kind": "claude_plugin",
+            "plugin": "claude-hud",
+            "marketplace": "jarrodwatts/claude-hud",
+            "description": "Instala o plugin claude-hud no Claude Code (" + _CLAUDE_PLUGIN_HELP + ")",
+        },
+    ],
+    "vork": [
+        {"kind": "npm", "package": "@voyager-so/vork", "description": "Instala o CLI vork via npm global no prefixo do usuario."},
+    ],
+}
+
+_INSTALL_HINT_OVERRIDES: dict[str, str] = {
+    "freellmapi-router": "Integrado nativamente ao gateway local do Antigravity CanalQb — basta manter o módulo ativado.",
+    "rtk": "Instalador automático baixa o binário rtk (edição oss) e valida com `rtk --version`.",
+    "claude-mem": "npm install -g claude-mem",
+    "beads": "npm install -g @beads/bd",
+    "context-mode": "npm install -g context-mode",
+    "graphify": "uv tool install graphifyy",
+    "serena": "uv tool install -p 3.13 serena-agent",
+    "context7": "npm install -g ctx7",
+    "chrome-devtools-mcp": "npm install -g chrome-devtools-mcp",
+    "reverse-api-engineer": "uv tool install reverse-api-engineer",
+    "superpowers": "claude plugin install superpowers --marketplace obra/superpowers -y",
+    "spec-kit": "uv tool install specify-cli",
+    "gstack": "claude plugin install gstack --marketplace garrytan/gstack -y",
+    "agent-skills": "claude plugin install example-skills --marketplace anthropics/skills -y",
+    "oh-my-claudecode": "claude plugin install oh-my-claudecode --marketplace Yeachan-Heo/oh-my-claudecode -y",
+    "ruflo": "npm install -g ruflo",
+    "wshobson-agents": "claude plugin install python-development --marketplace wshobson/agents -y",
+    "happy": "npm install -g happy",
+    "cc-switch": "Instalador automático baixa o CC Switch portátil (v4.0.67) para a pasta de dados do usuário.",
+    "claude-hud": "claude plugin install claude-hud --marketplace jarrodwatts/claude-hud -y",
+    "vork": "npm install -g @voyager-so/vork",
+}
+
+_CHECK_COMMANDS_OVERRIDES: dict[str, list[str]] = {
+    "rtk": ["rtk"],
+    "claude-mem": ["claude-mem"],
+    "beads": ["bd"],
+    "context-mode": ["context-mode", "claude"],
+    "graphify": ["graphify", "uv"],
+    "serena": ["serena-agent", "uv"],
+    "context7": ["ctx7", "npx"],
+    "chrome-devtools-mcp": ["chrome-devtools-mcp", "npx"],
+    "reverse-api-engineer": ["reverse-api-engineer", "uv"],
+    "superpowers": ["claude"],
+    "spec-kit": ["specify", "uv"],
+    "gstack": ["claude"],
+    "agent-skills": ["claude"],
+    "oh-my-claudecode": ["claude"],
+    "ruflo": ["ruflo", "npx"],
+    "wshobson-agents": ["claude"],
+    "happy": ["happy"],
+    "cc-switch": ["cc-switch"],
+    "claude-hud": ["claude", "node"],
+    "vork": ["vork"],
+}
+
+
+def _apply_catalog_install_metadata() -> None:
+    """Anexa requisitos, plano, dica e comandos de verificacao a cada modulo do catalogo."""
+    for spec in MODULE_CATALOG:
+        mid = spec["id"]
+        plan = _MODULE_INSTALL_PLANS.get(mid) or []
+        if mid in _INSTALL_HINT_OVERRIDES:
+            spec["install_hint"] = _INSTALL_HINT_OVERRIDES[mid]
+        if mid in _CHECK_COMMANDS_OVERRIDES:
+            spec["check_commands"] = list(_CHECK_COMMANDS_OVERRIDES[mid])
+        spec["requirements"] = [
+            {"kind": step.get("kind"), "description": step.get("description") or ""}
+            for step in plan
+        ]
+        plugin_step = next((s for s in plan if s.get("kind") == "claude_plugin"), None)
+        if plugin_step:
+            spec["plugin"] = {
+                "plugin": plugin_step.get("plugin"),
+                "marketplace": plugin_step.get("marketplace"),
+            }
+        release_step = next((s for s in plan if s.get("kind") == "release"), None)
+        if release_step:
+            spec["release_binaries"] = list(release_step.get("binaries") or [])
+
+
+_apply_catalog_install_metadata()
+
+
+def module_install_plan(module_id: str) -> list[dict[str, Any]]:
+    """Retorna o plano de instalacao estatico e auditavel do modulo."""
+    if module_id not in _CATALOG_BY_ID:
+        raise KeyError("Modulo desconhecido: %s" % module_id)
+    plan = _MODULE_INSTALL_PLANS.get(module_id) or []
+    out: list[dict[str, Any]] = []
+    for step in plan:
+        item = dict(step)
+        if "binaries" in item and isinstance(item["binaries"], list):
+            item["binaries"] = list(item["binaries"])
+        item["module_id"] = module_id
+        out.append(item)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Resolucao de executaveis, ambiente npm/uv, marcadores e download seguro
+# ---------------------------------------------------------------------------
+def _win_exe_candidates(name: str) -> list[str]:
+    clean = str(name or "").strip()
+    if not clean:
+        return []
+    if os.name == "nt":
+        if Path(clean).suffix:
+            return [clean]
+        return [clean + ".cmd", clean + ".exe", clean + ".bat", clean]
+    return [clean]
+
+
+def _resolve_executable(name: str) -> str | None:
+    """Resolve executaveis inclusive shims .cmd/.exe do Windows (npm.cmd etc.)."""
+    for cand in _win_exe_candidates(name):
+        found = shutil.which(cand)
+        if found:
+            return found
+    return None
+
+
+def _find_binary(name: str) -> str | None:
+    return _resolve_executable(name)
+
+
+def _installed_markers_path() -> Path:
+    return paths.data_dir() / "installed_modules.json"
+
+
+def _read_installed_markers() -> dict[str, Any]:
+    p = _installed_markers_path()
+    if not p.exists():
+        return {}
+    try:
+        raw = json.loads(p.read_text(encoding="utf-8"))
+        return raw if isinstance(raw, dict) else {}
+    except Exception:
+        return {}
+
+
+def _module_install_marker(module_id: str) -> dict[str, Any] | None:
+    entry = _read_installed_markers().get(module_id)
+    return entry if isinstance(entry, dict) else None
+
+
+def _mark_module_installed(module_id: str, detail: str = "") -> dict[str, Any]:
+    with _STATE_LOCK:
+        data = _read_installed_markers()
+        data[module_id] = {"detail": str(detail)[:300], "at": _now_iso()}
+        p = _installed_markers_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(str(tmp), str(p))
+    return data[module_id]
+
+
+def _find_local_tool(module_id: str, name: str) -> str | None:
+    """Procura binario instalado nas pastas de dados do usuario (tools/npm/uv)."""
+    names = []
+    for cand in _win_exe_candidates(name):
+        names.append(cand)
+    if os.name == "nt" and not Path(str(name)).suffix:
+        names.extend([str(name) + ".exe", str(name) + ".cmd", str(name) + ".bat"])
+    bases = [
+        paths.data_dir() / "tools" / module_id,
+        paths.data_dir() / "npm_global",
+        paths.data_dir() / "npm_global" / "bin",
+        paths.data_dir() / "uv_tools" / "bin",
+    ]
+    seen: set[str] = set()
+    for base in bases:
+        key = str(base).lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        if not base.is_dir():
+            continue
+        for cand in names:
+            p = base / cand
+            if p.is_file():
+                return str(p)
+    return None
+
+
+def _module_install_env(module_id: str) -> dict[str, str]:
+    """Ambiente de instalacao com prefixo npm/uv na pasta de dados e tokens do cofre."""
+    data_dir = paths.data_dir()
+    npm_prefix = data_dir / "npm_global"
+    uv_bin = data_dir / "uv_tools" / "bin"
+    uv_tools = data_dir / "uv_tools" / "tools"
+    for d in (npm_prefix, uv_bin, uv_tools):
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
+    env = {**os.environ, **module_token_env(module_id)}
+    env["npm_config_prefix"] = str(npm_prefix)
+    env["UV_TOOL_BIN_DIR"] = str(uv_bin)
+    env["UV_TOOL_DIR"] = str(uv_tools)
+    extra = [str(npm_prefix), str(uv_bin)]
+    old_path = env.get("PATH", "")
+    env["PATH"] = os.pathsep.join(extra + ([old_path] if old_path else []))
+    return env
+
+
+def _download_file(url: str, dest: Path, timeout: int = 120) -> None:
+    """Baixa arquivo https para dest com limite de tamanho (sem executar nada)."""
+    req = urllib.request.Request(url, headers={"User-Agent": "Antigravity-CanalQb-Installer"})
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    max_bytes = 300 * 1024 * 1024
+    total = 0
+    with urllib.request.urlopen(req, timeout=timeout) as resp, open(dest, "wb") as fh:
+        while True:
+            chunk = resp.read(65536)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                raise ValueError("arquivo excede o limite de 300MB")
+            fh.write(chunk)
+
+
+def _install_release_archive(module_id: str, url: str, binaries: list[str]) -> dict[str, Any]:
+    """Extrai somente binarios esperados de um zip https, bloqueando path traversal."""
+    clean_url = str(url or "").strip()
+    if not clean_url.lower().startswith("https://"):
+        return {"ok": False, "detail": "URL insegura: somente https e permitido para download."}
+    wanted: list[str] = []
+    for item in binaries or []:
+        base = Path(str(item or "")).name
+        if base and base not in wanted:
+            wanted.append(base)
+    if not wanted:
+        return {"ok": False, "detail": "Nenhum binario esperado informado para extracao."}
+    tools_dir = paths.data_dir() / "tools" / str(module_id)
+    tools_dir.mkdir(parents=True, exist_ok=True)
+    archive = tools_dir / (wanted[0] + ".download.zip")
+    try:
+        _download_file(clean_url, archive)
+        extracted: list[str] = []
+        with zipfile.ZipFile(archive, "r") as zf:
+            entries = {}
+            for info in zf.infolist():
+                if info.is_dir():
+                    continue
+                entries[Path(info.filename.replace("\\", "/")).name.lower()] = info
+            for base in wanted:
+                info = entries.get(base.lower())
+                if info is None:
+                    return {"ok": False, "detail": "Binario esperado nao encontrado no pacote: %s" % base}
+                target = tools_dir / Path(base).name
+                if target.resolve().parent != tools_dir.resolve():
+                    return {"ok": False, "detail": "Caminho de extracao recusado."}
+                target.write_bytes(zf.read(info))
+                if os.name != "nt":
+                    try:
+                        target.chmod(0o755)
+                    except OSError:
+                        pass
+                extracted.append(str(target))
+        return {"ok": True, "path": extracted[0], "binaries": extracted, "detail": "binario extraido: %s" % Path(extracted[0]).name}
+    except Exception as exc:
+        return {"ok": False, "detail": "falha ao baixar/extrair pacote: %s" % type(exc).__name__}
+    finally:
+        try:
+            if archive.exists():
+                archive.unlink()
+        except OSError:
+            pass
+
+
+def _run_install_step(step: dict[str, Any], env: dict[str, str], timeout: int = 900) -> dict[str, Any]:
+    """Executa uma etapa estatica do plano de instalacao (sem shell)."""
+    kind = str(step.get("kind") or "").strip().lower()
+    if kind == "native":
+        return {"ok": True, "detail": "modulo nativo"}
+    if kind == "release":
+        return _install_release_archive(
+            str(step.get("module_id") or ""),
+            str(step.get("url") or ""),
+            list(step.get("binaries") or []),
+        )
+    argv: list[str] = []
+    if kind == "npm":
+        exe = _resolve_executable("npm")
+        if not exe:
+            return {"ok": False, "detail": "npm nao encontrado no PATH."}
+        argv = [exe, "install", "-g", str(step.get("package") or "")]
+    elif kind == "uv":
+        exe = _resolve_executable("uv")
+        if not exe:
+            return {"ok": False, "detail": "uv nao encontrado no PATH."}
+        argv = [exe, "tool", "install"]
+        if step.get("python"):
+            argv.extend(["-p", str(step.get("python"))])
+        argv.append(str(step.get("package") or ""))
+    elif kind == "claude_plugin":
+        exe = _resolve_executable("claude")
+        if not exe:
+            return {"ok": False, "detail": "Claude Code CLI (claude) nao encontrado no PATH."}
+        argv = [
+            exe, "plugin", "install", str(step.get("plugin") or ""),
+            "--marketplace", str(step.get("marketplace") or ""),
+            "-y", "--json",
+        ]
+    elif kind == "command":
+        raw = list(step.get("argv") or step.get("command") or [])
+        if not raw:
+            return {"ok": False, "detail": "comando vazio"}
+        exe = _resolve_executable(str(raw[0]))
+        if not exe:
+            return {"ok": False, "detail": "executavel nao encontrado: %s" % raw[0]}
+        argv = [exe] + [str(x) for x in raw[1:]]
+    else:
+        return {"ok": False, "detail": "tipo de etapa nao suportado: %s" % kind}
+    if any(not str(a).strip() for a in argv):
+        return {"ok": False, "detail": "etapa com argumento vazio"}
+    creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+    try:
+        proc = subprocess.run(
+            argv,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            creationflags=creation_flags,
+            env=env,
+        )
+    except Exception as exc:
+        return {"ok": False, "detail": "falha ao executar %s: %s" % (kind, type(exc).__name__), "command": argv}
+    if proc.returncode == 0:
+        return {"ok": True, "detail": (proc.stdout or "ok").strip()[:300], "command": argv}
+    detail = (proc.stderr or proc.stdout or "").strip()[:400] or ("codigo %s" % proc.returncode)
+    return {"ok": False, "code": str(proc.returncode), "detail": detail, "command": argv}
+
+
+_PLUGIN_CACHE: dict[str, Any] = {"at": 0.0, "ids": []}
+
+
+def _claude_plugin_ids() -> list[str]:
+    now = time.time()
+    if now - float(_PLUGIN_CACHE.get("at") or 0.0) < 30.0:
+        return list(_PLUGIN_CACHE.get("ids") or [])
+    ids: list[str] = []
+    try:
+        exe = _resolve_executable("claude")
+        if exe:
+            creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+            cp = subprocess.run(
+                [exe, "plugin", "list", "--json"],
+                capture_output=True,
+                timeout=20,
+                creationflags=creation_flags,
+            )
+            raw = cp.stdout or b""
+            text = None
+            if isinstance(raw, bytes):
+                for enc in ("utf-8", "utf-16", "utf-16-le"):
+                    try:
+                        cand = raw.decode(enc)
+                        if cand.strip():
+                            text = cand
+                            break
+                    except Exception:
+                        continue
+            elif isinstance(raw, str) and raw.strip():
+                text = raw
+            if text:
+                data = json.loads(text.lstrip("\ufeff").strip())
+                if isinstance(data, list):
+                    for item in data:
+                        if isinstance(item, dict) and item.get("id"):
+                            ids.append(str(item["id"]))
+    except Exception:
+        ids = []
+    _PLUGIN_CACHE["at"] = now
+    _PLUGIN_CACHE["ids"] = ids
+    return list(ids)
+
+
+def _claude_plugin_present(plugin: str, marketplace: str = "") -> bool:
+    name = str(plugin or "").strip().lower()
+    if not name:
+        return False
+    for pid in _claude_plugin_ids():
+        low = pid.lower()
+        if low == name or low.startswith(name + "@"):
+            return True
+    return False
+
 
 def _load_saved_config() -> dict[str, dict[str, Any]]:
     p = modules_config_path()
@@ -756,11 +1253,16 @@ def check_module_health(module_id: str) -> dict[str, Any]:
             "found_bin": "gateway:/v1",
             "summary": "Integrado nativamente ao gateway local (/v1 e /v1/messages).",
         }
+    cmds = list(spec.get("check_commands") or [])
+    primary = cmds[0] if cmds else ""
+    marker = _module_install_marker(module_id)
     if module_id == "vork":
         try:
             from . import le_extensions
             hw = le_extensions.detect_gpu_and_blender()
-            found_vork = shutil.which("vork")
+            found_vork = _find_binary("vork") or _find_local_tool("vork", "vork")
+            if not found_vork and marker:
+                found_vork = str(marker.get("detail") or "installed")
             parts = []
             parts.append("vork OK" if found_vork else "vork não instalado")
             parts.append("GPU: %s" % hw["gpu_name"] if hw.get("has_gpu") else "GPU dedicada não detectada")
@@ -775,7 +1277,48 @@ def check_module_health(module_id: str) -> dict[str, Any]:
             }
         except Exception:
             pass
-    cmds = list(spec.get("check_commands") or [])
+    if marker:
+        found_marker_bin = None
+        if primary:
+            found_marker_bin = _find_binary(primary) or _find_local_tool(module_id, primary)
+        if not found_marker_bin:
+            found_marker_bin = str(marker.get("detail") or "installed")
+        return {
+            "installed": True,
+            "ready": True,
+            "status": "installed",
+            "found_bin": found_marker_bin,
+            "summary": "Instalado pelo instalador local (%s)." % Path(found_marker_bin).name,
+        }
+    plugin = spec.get("plugin") or {}
+    if plugin:
+        plugin_name = str(plugin.get("plugin") or "")
+        marketplace = str(plugin.get("marketplace") or "")
+        if _claude_plugin_present(plugin_name, marketplace):
+            found_claude = _find_binary("claude")
+            return {
+                "installed": True,
+                "ready": True,
+                "status": "installed",
+                "found_bin": found_claude or ("plugin:" + plugin_name),
+                "summary": "Plugin %s instalado no Claude Code." % plugin_name,
+            }
+        claude_bin = _find_binary("claude")
+        if claude_bin:
+            return {
+                "installed": False,
+                "ready": False,
+                "status": "prereq_only",
+                "found_bin": claude_bin,
+                "summary": "Plugin %s ausente; Claude Code CLI disponível." % plugin_name,
+            }
+        return {
+            "installed": False,
+            "ready": False,
+            "status": "missing",
+            "found_bin": None,
+            "summary": "Plugin %s não instalado e Claude Code CLI ausente." % plugin_name,
+        }
     if not cmds:
         return {
             "installed": False,
@@ -784,8 +1327,7 @@ def check_module_health(module_id: str) -> dict[str, Any]:
             "found_bin": None,
             "summary": "Ferramenta externa opcional — siga o guia de instalação.",
         }
-    primary = cmds[0]
-    found_primary = shutil.which(primary)
+    found_primary = _find_binary(primary) or _find_local_tool(module_id, primary)
     if found_primary:
         return {
             "installed": True,
@@ -796,7 +1338,7 @@ def check_module_health(module_id: str) -> dict[str, Any]:
         }
     prereq_found = None
     for alt in cmds[1:]:
-        p = shutil.which(alt)
+        p = _find_binary(alt) or _find_local_tool(module_id, alt)
         if p:
             prereq_found = p
             break
@@ -813,7 +1355,7 @@ def check_module_health(module_id: str) -> dict[str, Any]:
         "ready": False,
         "status": "missing",
         "found_bin": None,
-        "summary": "Não instalado (%s não encontrado no PATH)." % primary,
+        "summary": "Não instalado (%s não encontrado no PATH)." % (primary or module_id),
     }
 
 
@@ -1004,6 +1546,9 @@ def get_module(module_id: str) -> dict[str, Any]:
     cfg = get_module_config(module_id)
     health = check_module_health(module_id)
     run_cmds = spec.get("run_commands") or {}
+    plan = module_install_plan(module_id)
+    plan_items = [dict(s) for s in plan]
+    requirements = [dict(r) for r in (spec.get("requirements") or [])]
     return {
         "id": spec["id"],
         "name": spec["name"],
@@ -1018,8 +1563,10 @@ def get_module(module_id: str) -> dict[str, Any]:
         "suggested_mode": _normalize_mode(spec.get("suggested_mode") or DEFAULT_MODE),
         "requires_confirmation": bool(spec.get("requires_confirmation", True)),
         "supports_purge": bool(spec.get("supports_purge", False)),
-        "can_install": "install" in run_cmds,
+        "can_install": bool(plan_items) and not bool(spec.get("native")),
         "can_check": "check" in run_cmds or bool(spec.get("native")),
+        "requirements": requirements,
+        "install_plan": plan_items,
         "repo_url": spec.get("repo_url") or "",
         "install_hint": spec.get("install_hint") or "",
         "mode": cfg["mode"],
@@ -1054,65 +1601,171 @@ def list_modules() -> dict[str, Any]:
 
 
 def install_enabled_modules() -> dict[str, Any]:
-    """Instala os pre-requisitos dos modulos ativados e conecta MCP/skills aos agentes.
+    """Instala os requisitos de TODOS os modulos ativados e conecta MCP/skills aos agentes.
 
-    Executa somente comandos estaticos do catalogo (nunca entrada do usuario nem
-    scripts remotos via shell), com ambiente enriquecido pelos tokens do cofre.
+    Cada modulo tem plano estatico auditavel (npm/uv/plugin/release); a falha de um
+    modulo e isolada e nao interrompe os demais. Nenhum script remoto e executado
+    via shell; binarios extraidos sao apenas os esperados de zips https.
     """
     installed: list[str] = []
-    skipped: list[dict[str, str]] = []
-    failed: list[dict[str, str]] = []
-    creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
-    npm_prefix = paths.data_dir() / "npm_global"
+    skipped: list[dict[str, Any]] = []
+    failed: list[dict[str, Any]] = []
+    modules_report: list[dict[str, Any]] = []
     for spec in MODULE_CATALOG:
         mid = spec["id"]
-        if get_module_config(mid)["mode"] == "off":
+        if spec.get("native"):
+            installed.append(mid)
+            modules_report.append({
+                "id": mid, "name": spec.get("name") or mid, "ok": True,
+                "status": "native", "detail": "Integrado nativamente ao gateway local.",
+                "steps": [],
+            })
             continue
-        argv = (spec.get("run_commands") or {}).get("install")
-        if not argv:
-            skipped.append({"id": mid, "reason": "instalacao guiada: %s" % (spec.get("install_hint") or "")})
+        plan = module_install_plan(mid)
+        if not plan:
+            skipped.append({"id": mid, "reason": "sem plano de instalacao"})
+            modules_report.append({
+                "id": mid, "name": spec.get("name") or mid, "ok": False,
+                "status": "skipped", "detail": "sem plano de instalacao", "steps": [],
+            })
             continue
-        exe = shutil.which(argv[0])
-        if not exe:
-            skipped.append({"id": mid, "reason": "pre-requisito ausente: %s" % argv[0]})
+        health = check_module_health(mid)
+        if health.get("ready"):
+            installed.append(mid)
+            modules_report.append({
+                "id": mid, "name": spec.get("name") or mid, "ok": True,
+                "status": "already_installed",
+                "detail": str(health.get("summary") or "ja instalado"),
+                "steps": [],
+            })
             continue
-        env = {**os.environ, **module_token_env(mid)}
-        if argv[0] in ("npm", "npx"):
-            # Node costuma estar em Program Files (sem permissao de escrita):
-            # instala pacotes globais na pasta de dados do usuario, sem admin.
-            npm_prefix.mkdir(parents=True, exist_ok=True)
-            env["npm_config_prefix"] = str(npm_prefix)
-            env["PATH"] = str(npm_prefix) + os.pathsep + env.get("PATH", "")
-        try:
-            proc = subprocess.run(
-                [exe, *list(argv[1:])],
-                capture_output=True, text=True, encoding="utf-8", errors="replace",
-                timeout=180, creationflags=creation_flags, env=env,
-            )
-            if proc.returncode == 0:
-                installed.append(mid)
-                append_module_log(mid, "INFO", "Instalação concluída pelo instalador local (%s)." % " ".join(argv))
-            else:
-                detail = (proc.stderr or proc.stdout or "").strip()[:200]
-                failed.append({"id": mid, "code": str(proc.returncode), "error": detail})
-                append_module_log(mid, "WARN", "Instalação retornou %s: %s" % (proc.returncode, detail))
-        except Exception as exc:
-            failed.append({"id": mid, "error": type(exc).__name__})
-            append_module_log(mid, "WARN", "Instalação falhou (%s)." % type(exc).__name__)
+        env = _module_install_env(mid)
+        step_results: list[dict[str, Any]] = []
+        module_ok = True
+        failure_detail = ""
+        for step in plan:
+            kind = str(step.get("kind") or "")
+            append_module_log(mid, "INFO", "Executando requisito (%s): %s" % (kind, step.get("description") or ""))
+            res = _run_install_step(step, env)
+            entry = {
+                "kind": kind,
+                "ok": bool(res.get("ok")),
+                "detail": str(res.get("detail") or "")[:300],
+            }
+            step_results.append(entry)
+            if not res.get("ok"):
+                module_ok = False
+                failure_detail = entry["detail"] or "falha na etapa %s" % kind
+                break
+        if module_ok:
+            installed.append(mid)
+            detail = step_results[-1]["detail"] if step_results else "instalado"
+            _mark_module_installed(mid, detail=detail or "instalado")
+            append_module_log(mid, "INFO", "Instalação concluída pelo instalador local (%s)." % ", ".join(s["kind"] for s in step_results))
+            modules_report.append({
+                "id": mid, "name": spec.get("name") or mid, "ok": True,
+                "status": "installed", "detail": detail, "steps": step_results,
+            })
+        else:
+            failed_entry: dict[str, Any] = {"id": mid, "error": failure_detail}
+            failed.append(failed_entry)
+            append_module_log(mid, "WARN", "Instalação falhou: %s" % failure_detail)
+            modules_report.append({
+                "id": mid, "name": spec.get("name") or mid, "ok": False,
+                "status": "failed", "detail": failure_detail, "steps": step_results,
+            })
     from . import agent_tools
     sync = agent_tools.sync_mcp_to_agents()
-    append_module_log("installer", "INFO", "Pacote de módulos ativados: %d instalado(s), %d guiado(s), %d falha(s); agentes MCP: %d." % (
+    all_ok = len(failed) == 0
+    append_module_log("installer", "INFO" if all_ok else "WARN", "Pacote de módulos ativados: %d instalado(s), %d ignorado(s), %d falha(s); agentes MCP: %d." % (
         len(installed), len(skipped), len(failed), sync.get("connected_count", 0),
     ))
     return {
-        "ok": True,
+        "ok": all_ok,
         "installed": installed,
         "installed_count": len(installed),
         "skipped_count": len(skipped),
         "skipped": skipped,
         "failed_count": len(failed),
         "failed": failed,
+        "modules": modules_report,
         "agents": sync,
+    }
+
+
+def test_enabled_modules() -> dict[str, Any]:
+    """Valida cada modulo ativado: saude, executavel e ferramenta MCP correspondente."""
+    from . import mcp_bridge
+
+    tools_by_module: dict[str, list[str]] = {}
+    for req_ids, tool_def in mcp_bridge.MODULE_MCP_TOOLS:
+        tname = str(tool_def.get("name") or "")
+        for rid in req_ids:
+            if tname and tname not in tools_by_module.setdefault(rid, []):
+                tools_by_module[rid].append(tname)
+
+    items: list[dict[str, Any]] = []
+    passed = 0
+    failed = 0
+    creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+    for spec in MODULE_CATALOG:
+        mid = spec["id"]
+        tools = tools_by_module.get(mid, [])
+        health = check_module_health(mid)
+        ready = bool(health.get("ready"))
+        probe_ok = True
+        detail = str(health.get("summary") or "")
+        if not spec.get("native") and ready:
+            cmds = list(spec.get("check_commands") or [])
+            primary = cmds[0] if cmds else ""
+            if primary:
+                exe = _resolve_executable(primary)
+                if not exe:
+                    probe_ok = False
+                    detail = "executável ausente: %s" % primary
+                elif mid != "cc-switch":
+                    try:
+                        cp = subprocess.run(
+                            [exe, "--version"],
+                            capture_output=True, text=True, encoding="utf-8", errors="replace",
+                            timeout=20, creationflags=creation_flags,
+                        )
+                        if cp.returncode != 0:
+                            cp2 = subprocess.run(
+                                [exe, "--help"],
+                                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                timeout=20, creationflags=creation_flags,
+                            )
+                            if cp2.returncode != 0:
+                                probe_ok = False
+                                detail = "executável respondeu código %s" % cp.returncode
+                    except Exception as exc:
+                        probe_ok = False
+                        detail = "falha ao testar executável (%s)" % type(exc).__name__
+        tools_ok = bool(tools)
+        if not tools_ok:
+            detail = (detail + " | sem ferramenta MCP").strip(" |")
+        ok = bool(ready and probe_ok and tools_ok)
+        if ok:
+            passed += 1
+        else:
+            failed += 1
+        items.append({
+            "id": mid,
+            "name": spec.get("name") or mid,
+            "ok": ok,
+            "ready": ready,
+            "probe_ok": probe_ok,
+            "tools": tools,
+            "detail": detail,
+        })
+    append_module_log("installer", "INFO" if failed == 0 else "WARN", "Teste dos módulos: %d ok, %d falha(s)." % (passed, failed))
+    return {
+        "ok": failed == 0,
+        "total": len(items),
+        "passed": passed,
+        "failed": failed,
+        "items": items,
     }
 
 

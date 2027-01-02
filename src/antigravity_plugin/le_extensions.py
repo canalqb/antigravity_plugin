@@ -1151,6 +1151,177 @@ def switch_provider_profile(profile_id: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 # Fase 7: vork — deteccao de GPU/Blender e geracao segura de cena revisavel
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Fase 7: FreeLLMAPI (controle do failover nativo), Happy e Agent Skills
+# ---------------------------------------------------------------------------
+def failover_router_control(
+    action: str = "status",
+    handoff_note: bool | None = None,
+    only_free: bool | None = None,
+    max_fallbacks: int | None = None,
+) -> dict[str, Any]:
+    """Consulta/ajusta o roteador nativo cross-provider gratuito (FreeLLMAPI)."""
+    ok, _ = _require_enabled(("freellmapi-router",))
+    if not ok:
+        return {"ok": False, "error": "module_off", "message": "Ative o módulo freellmapi-router (Ativado)."}
+    act = str(action or "status").strip().lower()
+    cfg = modules.get_module_config("freellmapi-router")
+    if act == "update":
+        opts: dict[str, Any] = {}
+        if handoff_note is not None:
+            opts["handoff_note"] = bool(handoff_note)
+        if only_free is not None:
+            opts["only_free"] = bool(only_free)
+        if max_fallbacks is not None:
+            opts["max_fallbacks"] = max(1, min(int(max_fallbacks), 5))
+        if not opts:
+            return {"ok": False, "error": "empty_update", "message": "Informe handoff_note, only_free ou max_fallbacks."}
+        modules.set_module_mode("freellmapi-router", cfg["mode"], options=opts)
+        modules.append_module_log("freellmapi-router", "INFO", "Configuração atualizada: %s" % json.dumps(opts, ensure_ascii=False))
+        cfg = modules.get_module_config("freellmapi-router")
+        act = "status"
+    if act not in ("status", "suggest"):
+        return {"ok": False, "error": "invalid_action", "message": "Use status, update ou suggest."}
+
+    settings = modules.cross_provider_router_settings()
+    try:
+        gw_models = providers.list_gateway_models() or []
+    except Exception:
+        gw_models = []
+    free_models = [m for m in gw_models if providers.is_free_model(m)]
+    by_provider: dict[str, int] = {}
+    for m in gw_models:
+        pid = str(m.get("provider_id") or "")
+        if pid:
+            by_provider[pid] = by_provider.get(pid, 0) + 1
+    free_providers = sorted({
+        str(m.get("provider_id") or "") for m in free_models if m.get("provider_id")
+    })
+    suggestions = []
+    if act == "suggest":
+        eligible = []
+        for m in free_models:
+            pid = str(m.get("provider_id") or "")
+            if pid not in eligible:
+                eligible.append(pid)
+        for idx, pid in enumerate(eligible[:5]):
+            first = next((m for m in free_models if str(m.get("provider_id") or "") == pid), None)
+            suggestions.append({
+                "order": idx + 1,
+                "provider_id": pid,
+                "provider_name": (first or {}).get("provider_name") or pid,
+                "model": (first or {}).get("external_model_id") or "",
+            })
+    return {
+        "ok": True,
+        "action": act,
+        "settings": settings,
+        "gateway_models": len(gw_models),
+        "free_models": len(free_models),
+        "free_providers": free_providers,
+        "providers_models": by_provider,
+        "suggestions": suggestions,
+        "endpoints": ["/v1/chat/completions", "/v1/messages"],
+        "note": "Failover local 100% em 127.0.0.1; a nota de transferência é opcional.",
+    }
+
+
+def happy_remote_session(action: str = "status", session_label: str = "") -> dict[str, Any]:
+    """Status/preparo do Happy (sessões criptografadas no celular), sem iniciar túnel automático."""
+    ok, _ = _require_enabled(("happy",))
+    if not ok:
+        return {"ok": False, "error": "module_off", "message": "Ative o módulo happy (Ativado)."}
+    act = str(action or "status").strip().lower()
+    if act not in ("status", "prepare", "health"):
+        return {"ok": False, "error": "invalid_action", "message": "Use status, prepare ou health."}
+    exe = shutil.which("happy") or modules._find_local_tool("happy", "happy")
+    version_info = ""
+    if exe and act == "health":
+        try:
+            cp = subprocess.run(
+                [exe, "--version"],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0,
+            )
+            version_info = ((cp.stdout or cp.stderr or "").strip() or "")[:200]
+        except Exception as exc:
+            version_info = "falha (%s)" % type(exc).__name__
+    label = str(session_label or "").replace("\x00", "").strip()[:80]
+    if exe:
+        modules.append_module_log("happy", "INFO", "Happy consultado (%s) - binário disponível." % act)
+    return {
+        "ok": True,
+        "action": act,
+        "installed": bool(exe),
+        "binary": Path(exe).name if exe else "",
+        "version": version_info,
+        "session_label": label,
+        "encrypted": True,
+        "manual_activation_required": True,
+        "prepare_command": "happy" if exe else "npm install -g happy",
+        "message": (
+            "Happy disponível. Inicie a sessão manualmente no terminal para parear o celular."
+            if exe else "Happy não instalado; use o instalador automático do módulo para instalar via npm."
+        ),
+    }
+
+
+def happy_status() -> dict[str, Any]:
+    """Alias de status para o módulo Happy."""
+    return happy_remote_session(action="status")
+
+
+def agent_skills_search(query: str = "", limit: int = 10) -> dict[str, Any]:
+    """Busca no catálogo local de skills oficiais (Agent Skills), sem acesso externo."""
+    ok, _ = _require_enabled(("agent-skills",))
+    if not ok:
+        return {"ok": False, "error": "module_off", "message": "Ative o módulo agent-skills (Ativado)."}
+    q = str(query or "").replace("\x00", "").strip().lower()[:120]
+    try:
+        lim = max(1, min(int(limit or 10), 50))
+    except (TypeError, ValueError):
+        lim = 10
+    catalog_path = Path(__file__).with_name("skills_catalog.json")
+    try:
+        data = json.loads(catalog_path.read_text(encoding="utf-8"))
+        all_items = data.get("items") if isinstance(data, dict) else data
+        if not isinstance(all_items, list):
+            all_items = []
+    except Exception:
+        all_items = []
+    tokens = [t for t in re.split(r"\s+", q) if t]
+    matches: list[dict[str, Any]] = []
+    for item in all_items:
+        if not isinstance(item, dict):
+            continue
+        hay = " ".join([
+            str(item.get("name") or ""),
+            str(item.get("slug") or ""),
+            str(item.get("description") or ""),
+            str(item.get("url") or ""),
+        ]).lower()
+        if tokens and not all(t in hay for t in tokens):
+            continue
+        sources = item.get("sources")
+        matches.append({
+            "name": str(item.get("name") or ""),
+            "slug": str(item.get("slug") or ""),
+            "url": str(item.get("url") or ""),
+            "description": str(item.get("description") or "")[:240],
+            "sources": sources if isinstance(sources, list) else [],
+        })
+        if len(matches) >= lim:
+            break
+    return {
+        "ok": True,
+        "query": q,
+        "limit": lim,
+        "count": len(matches),
+        "total_catalog": len(all_items),
+        "items": matches,
+    }
+
+
 def detect_gpu_and_blender() -> dict[str, Any]:
     """Verifica presenca de GPU e Blender localmente sem executar scripts externos."""
     blender_bin = shutil.which("blender")

@@ -160,8 +160,15 @@ def cmd_about(args) -> int:
 
 
 def cmd_install_modules(args) -> int:
-    _out(modules.install_enabled_modules(), args.json if hasattr(args, "json") else False)
-    return 0
+    res = modules.install_enabled_modules()
+    _out(res, args.json if hasattr(args, "json") else False)
+    return 0 if res.get("ok") else 2
+
+
+def cmd_test_modules(args) -> int:
+    res = modules.test_enabled_modules()
+    _out(res, args.json if hasattr(args, "json") else False)
+    return 0 if res.get("ok") else 2
 
 
 def cmd_sync_agents(args) -> int:
@@ -355,6 +362,10 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("install-modules")
     s.add_argument("--json", action="store_true", default=False)
     s.set_defaults(func=cmd_install_modules)
+
+    s = sub.add_parser("test-modules")
+    s.add_argument("--json", action="store_true", default=False)
+    s.set_defaults(func=cmd_test_modules)
 
     s = sub.add_parser("sync-agents")
     s.add_argument("--workspace", default="", help="Pasta de projeto para gravar .agents/mcp_config.json e opencode.json[c]")

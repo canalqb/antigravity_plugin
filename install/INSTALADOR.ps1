@@ -412,8 +412,60 @@ function Get-PythonExe {
     return $null
 }
 
+function Ensure-Uv {
+    if (Test-Cmd 'uv') {
+        $uvExe = (Get-Command uv -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+        $uvVer = ''
+        try { $uvVer = ((& $uvExe --version 2>&1 | Out-String).Trim() -replace '^uv\s+', '') } catch { }
+        Write-Ok ("uv " + $uvVer)
+        return $true
+    }
+    Write-Info 'uv ausente. Instalando Astral uv (gerenciador de ferramentas Python dos modulos)...'
+    [void](Invoke-Winget -Id 'astral-sh.uv' -Friendly 'Astral uv')
+    if (-not (Test-Cmd 'uv')) {
+        try {
+            $uvDir = Join-Path $DataDir 'tools\uv'
+            if (-not (Test-Path -LiteralPath $uvDir)) { New-Item -ItemType Directory -Path $uvDir -Force | Out-Null }
+            $uvZip = Join-Path $uvDir 'uv.zip'
+            $uvUrl = 'https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip'
+            $prevProg = $ProgressPreference
+            $ProgressPreference = 'SilentlyContinue'
+            try { Invoke-WebRequest -Uri $uvUrl -OutFile $uvZip -UseBasicParsing -TimeoutSec 120 } finally { $ProgressPreference = $prevProg }
+            Expand-Archive -LiteralPath $uvZip -DestinationPath $uvDir -Force
+            Remove-Item -LiteralPath $uvZip -Force -ErrorAction SilentlyContinue
+            $uvCand = Get-ChildItem -LiteralPath $uvDir -Filter 'uv.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($uvCand) {
+                Add-UserPath $uvCand.DirectoryName
+                Refresh-Path
+            }
+        } catch { Write-Aviso ("Download do uv falhou: " + $_.Exception.Message) }
+    }
+    if (Test-Cmd 'uv') { Write-Ok 'uv instalado'; return $true }
+    Write-Aviso 'uv nao esta disponivel; modulos baseados em uv serao reportados na instalacao automatica.'
+    return $false
+}
+
+function Ensure-ClaudeCli {
+    if (Test-Cmd 'claude') {
+        Write-Ok 'Claude Code CLI disponivel'
+        return $true
+    }
+    Write-Info 'Claude Code CLI ausente. Instalando @anthropic-ai/claude-code via npm...'
+    try {
+        $npmCmd = Get-Command npm -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($npmCmd) {
+            [void](Invoke-Native -FilePath $npmCmd.Source -Arguments @('install', '-g', '@anthropic-ai/claude-code') -Label 'Instalando Claude Code CLI')
+            Add-UserPath (Join-Path $env:APPDATA 'npm')
+            Refresh-Path
+        }
+    } catch { }
+    if (Test-Cmd 'claude') { Write-Ok 'Claude Code CLI instalado'; return $true }
+    Write-Aviso 'Claude Code CLI nao instalado automaticamente; modulos de plugin serao reportados na instalacao automatica.'
+    return $false
+}
+
 function Invoke-PluginCli {
-    param([string]$PythonExe, [string]$SourceRoot, [string]$DataDirectory, [string[]]$CliArgs)
+    param([string]$PythonExe, [string]$SourceRoot, [string]$DataDirectory, [string[]]$CliArgs, [int]$TimeoutMs = 180000)
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $PythonExe
     $all = @('-m', 'antigravity_plugin') + $CliArgs
@@ -434,7 +486,7 @@ function Invoke-PluginCli {
     [void]$p.Start()
     $out = $p.StandardOutput.ReadToEnd()
     $err = $p.StandardError.ReadToEnd()
-    [void]$p.WaitForExit(180000)
+    [void]$p.WaitForExit($TimeoutMs)
     return @{ Code = $p.ExitCode; Out = $out; Err = $err }
 }
 
@@ -694,6 +746,9 @@ $ideResources = Get-IdeResources
 if ($ideResources) { Write-Ok "Antigravity IDE localizado" }
 else { Write-Aviso 'Antigravity IDE não encontrado nos caminhos padrão (o ajuste do IDE será pulado). Instale em https://antigravity.google/download' }
 
+[void](Ensure-Uv)
+[void](Ensure-ClaudeCli)
+
 # --- 2/10 Complemento antigravity-add-model --------------------------------
 Write-Step -Number 2 -Total $script:TotalSteps -Title 'Preparando complemento local do proxy (antigravity-add-model)'
 if (-not $AddonPath) {
@@ -868,12 +923,38 @@ Write-Ok ('Integrações ativas: ' + ($sel -join ', '))
 
 # --- 8.1/10 Instalar modulos ativados e conectar MCP/skills ----------------
 if (-not $NoLaunch -and -not $SkipModules) {
-    Write-Info 'Instalando pre-requisitos dos módulos ativados e conectando MCP + skills aos agentes (Antigravity, OpenCode, Claude Desktop)...'
-    $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('install-modules', '--json')
-    if ($res.Code -eq 0) {
+    Write-Info 'Instalando requisitos de TODOS os módulos ativados e conectando MCP + skills aos agentes (Antigravity, OpenCode, Claude Desktop)...'
+    $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('install-modules', '--json') -TimeoutMs 1800000
+    $instSummary = $null
+    try { $instSummary = $res.Out | ConvertFrom-Json } catch { }
+    if ($instSummary -and $null -ne $instSummary.installed_count) {
+        Write-Ok ("Módulos instalados: {0} · falhas: {1} · ignorados: {2}" -f $instSummary.installed_count, $instSummary.failed_count, $instSummary.skipped_count)
+        foreach ($m in @($instSummary.modules)) {
+            if ($m.ok) { Write-Ok ("  [{0}] {1} — {2}" -f $m.status, $m.id, $m.detail) }
+            else { Write-Aviso ("  [{0}] {1} — {2}" -f $m.status, $m.id, $m.detail) }
+        }
+    } elseif ($res.Code -eq 0) {
         Write-Ok 'Módulos ativados processados; configurações de MCP e skills dos agentes conectadas'
     } else {
         Write-Aviso 'Instalação automática de alguns módulos não concluída; use o botão "Token" e "Instalar" na aba Módulos IA da interface.'
+    }
+    Write-Info 'Testando cada módulo ativado (saúde, executável e ferramenta MCP)...'
+    $resT = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('test-modules', '--json') -TimeoutMs 600000
+    $testSummary = $null
+    try { $testSummary = $resT.Out | ConvertFrom-Json } catch { }
+    if ($testSummary) {
+        if ($testSummary.ok) {
+            Write-Ok ("Todos os {0} módulos ativados passaram no teste" -f $testSummary.total)
+        } else {
+            Write-Aviso ("Teste dos módulos: {0} ok · {1} falha(s)" -f $testSummary.passed, $testSummary.failed)
+            foreach ($t in @($testSummary.items)) {
+                if (-not $t.ok) { Write-Aviso ("  [{0}] {1} — {2}" -f $t.id, $t.detail, (@($t.tools) -join ', ')) }
+            }
+        }
+    } elseif ($resT.Code -eq 0) {
+        Write-Ok 'Módulos ativados testados'
+    } else {
+        Write-Aviso 'Não foi possível testar todos os módulos agora; veja a aba Módulos IA.'
     }
 }
 
