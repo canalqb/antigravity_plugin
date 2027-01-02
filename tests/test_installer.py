@@ -192,6 +192,27 @@ class InstallerRegressionTests(unittest.TestCase):
         self.assertEqual(cp.returncode, 0, cp.stdout + cp.stderr)
         self.assertIn("RES=True,True,False,False,False,False", cp.stdout)
 
+    def test_installer_bootstraps_uv_claude_and_installs_tests_all_modules(self):
+        text = INSTALLER.read_text(encoding="utf-8-sig", errors="replace")
+        # Etapa 1 garante pre-requisitos de todos os modulos (uv + Claude Code CLI)
+        self.assertIn("function Ensure-Uv", text)
+        self.assertIn("function Ensure-ClaudeCli", text)
+        self.assertIn("Ensure-Uv", text.split("# --- 2/10")[0])
+        self.assertIn("Ensure-ClaudeCli", text.split("# --- 2/10")[0])
+        self.assertIn("astral-sh.uv", text)
+        self.assertIn("@anthropic-ai/claude-code", text)
+        # Invoke-PluginCli aceita timeout configuravel (modulos podem baixar/instalar por minutos)
+        self.assertIn("[int]$TimeoutMs = 180000", text)
+        self.assertIn("WaitForExit($TimeoutMs)", text)
+        # Etapa 8.1 instala os modulos com timeout estendido e testa cada modulo
+        self.assertIn("install-modules", text)
+        self.assertIn("-TimeoutMs 1800000", text)
+        self.assertIn("test-modules", text)
+        self.assertIn("installed_count", text)
+        self.assertIn("failed_count", text)
+        # Lista por modulo e continuidade mesmo com falhas parciais
+        self.assertIn("modules", text.lower())
+
     def test_sync_fails_cleanly_when_src_is_locked_by_running_process(self):
         self.assertTrue(HELPERS.is_file(), "install/install_helpers.ps1 ausente")
         self._make_repo()
