@@ -1011,6 +1011,9 @@ function providerSearchText(p){
     (p.credential_count||0)+" tokens",(p.model_count||0)+" modelos",
     creds.map(c=>[c.label,c.secret_mask,c.status,c.last_error_message_safe||""].join(" ")).join(" ")].join(" ");
 }
+const FAVICON_HOST_ALIASES = {
+  "aionlabs.ai": "www.aionlabs.ai",
+};
 function providerLogoUrl(p){
   const cands=[p&&p.logo, p&&p.token_url, p&&p.docs_url, p&&p.base_url];
   for(const raw of cands){
@@ -1022,9 +1025,10 @@ function providerLogoUrl(p){
       if(!host || host==="127.0.0.1" || host==="localhost" || !host.includes(".")) continue;
       if(raw===p.logo) return s;
       const parts=host.split(".");
-      const rootHost=parts.length>2 && /^(api|router|inference|integrate|models|gateway|open|console|platform|build|cloud|ai|docs|developers)$/.test(parts[0])
+      const stripped=parts.length>2 && /^(www|studio|api|router|inference|integrate|models|gateway|open|console|platform|build|cloud|ai|docs|developers)$/.test(parts[0])
         ? parts.slice(1).join(".")
         : host;
+      const rootHost=FAVICON_HOST_ALIASES[stripped] || FAVICON_HOST_ALIASES[host] || stripped;
       return "https://www.google.com/s2/favicons?domain="+encodeURIComponent(rootHost)+"&sz=64";
     }catch(e){}
   }
