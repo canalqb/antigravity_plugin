@@ -1916,8 +1916,16 @@ function renderEditors(){
   const appsHtml=apps.length?`
     <h2 class="sec">Editores VSCode-style detectados (${apps.length})</h2>
     <div class="card"><div class="small" style="margin-bottom:8px">Use o endpoint local OpenAI compatível nos editores/plugins de IA que aceitam provedor customizado: <span class="mono">${esc(gw)}</span> <button class="btn sm sec" data-tip="Copiar endpoint OpenAI compatível" aria-label="Copiar endpoint" onclick="copyText('${esc(gw)}',this)">${ico("copy")} Copiar</button></div>
-      <div class="table-scroll"><table class="tbl"><thead><tr><th>Editor</th><th>Executável</th><th>Status</th></tr></thead><tbody>${apps.map(a=>`<tr><td><strong>${esc(a.name)}</strong></td><td class="small mono">${esc(a.exe)}</td><td>${a.supported?'<span class="tag v">configuração automática</span>':'<span class="tag w">use endpoint /v1</span>'}</td></tr>`).join("")}</tbody></table></div></div>`:"";
+      <div class="toolbar" style="margin-bottom:8px"><input class="searchbox" id="editors-q" type="search" placeholder="Filtrar editores por qualquer coluna..." aria-label="Filtrar editores detectados" oninput="filterEditorsTable(this.value)"></div>
+      <div class="table-scroll"><table class="tbl" id="editors-tbl"><thead><tr><th>Editor</th><th>Executável</th><th>Status</th></tr></thead><tbody>${apps.map(a=>`<tr><td><strong>${esc(a.name)}</strong></td><td class="small mono">${esc(a.exe)}</td><td>${a.supported?'<span class="tag v">configuração automática</span>':'<span class="tag w">use endpoint /v1</span>'}</td></tr>`).join("")}</tbody></table></div></div>`:"";
   el.innerHTML=wbHtml+appsHtml+`<div class="small" style="margin-top:10px">Modelos disponíveis no gateway: <span class="mono">${esc(gw)}/models</span>. A lista de editores cobre os top 100 estilos VSCode; só são exibidos os que existem neste computador.</div>`;
+}
+function filterEditorsTable(q){
+  const tbl=document.getElementById("editors-tbl"); if(!tbl) return;
+  const term=String(q||"").trim().toLowerCase();
+  tbl.querySelectorAll("tbody tr").forEach(tr=>{
+    tr.style.display=!term||tr.textContent.toLowerCase().includes(term)?"":"none";
+  });
 }
 function shortConfigPath(path, max){
   const s=String(path||"");
@@ -2522,6 +2530,13 @@ function skillsLogoHtml(it){
   }
   return `<span class="agent-logo-fallback" style="display:flex">${initials}</span>`;
 }
+function filterSkillHubs(q){
+  const tbl=document.getElementById("skill-hubs-tbl"); if(!tbl) return;
+  const term=String(q||"").trim().toLowerCase();
+  tbl.querySelectorAll("tbody tr").forEach(tr=>{
+    tr.style.display=!term||tr.textContent.toLowerCase().includes(term)?"":"none";
+  });
+}
 function renderSkill(){
   const el=document.getElementById("tab-skill");
   if(!el) return;
@@ -2536,15 +2551,30 @@ function renderSkill(){
   }
   if(!document.getElementById("skills-shell")){
     const srcOpts=["", ...(d.sources||[])].map(k=>`<option value="${esc(k)}" ${k.toLowerCase()===skillsState.source?"selected":""}>${esc(k||"Todas as fontes")}</option>`).join("");
+    const hubs=Array.isArray(d.hubs)?d.hubs:[];
+    const hubsHtml=hubs.length?`
+      <details class="card" id="skills-hubs-box" style="margin-bottom:10px">
+        <summary style="cursor:pointer;font-weight:600">${ico("globe")} Diretórios e Hubs oficiais de Skills, Plugins &amp; MCP (${hubs.length})</summary>
+        <div class="toolbar" style="margin-top:10px;margin-bottom:8px">
+          <input class="searchbox" type="search" placeholder="Filtrar hubs por nome, tipo ou URL..." aria-label="Filtrar hubs de skills" oninput="filterSkillHubs(this.value)">
+        </div>
+        <div class="table-scroll"><table class="tbl" id="skill-hubs-tbl"><thead><tr><th>Hub</th><th>Tipo</th><th>Descrição</th><th>Link</th></tr></thead><tbody>
+          ${hubs.map(h=>{
+            const u=skillsSafeUrl(h.url);
+            return `<tr><td><strong>${esc(h.name||"")}</strong></td><td><span class="tag">${esc(h.kind||"Skills")}</span></td><td class="small">${esc(h.note||"")}</td><td>${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" class="small mono">${esc(u)}</a>`:""}</td></tr>`;
+          }).join("")}
+        </tbody></table></div>
+      </details>`:"";
     el.innerHTML=`<h2 class="sec">skill / Habilidades</h2>
       <div class="card" id="skills-shell">
         <div class="small">Catálogo com <strong>${Number(d.catalog_total||d.total||0).toLocaleString("pt-BR")}</strong> habilidades de ${esc(String((d.sources||[]).length))} fontes, com nome, logo, descrição em português e link para a página original.</div>
         <div class="toolbar" style="margin-top:10px;margin-bottom:0">
           <input class="searchbox" id="skills-q" type="search" placeholder="Procurar habilidade" aria-label="Procurar habilidade" value="${esc(skillsState.q||"")}" oninput="onSkillsQuery(this.value)">
           <label class="f" style="max-width:240px">Fonte<select onchange="setSkillsFilter('source', this.value)">${srcOpts}</select></label>
-          <button type="button" class="btn sec sm" onclick="if(skillsState.timer)clearTimeout(skillsState.timer);skillsState.q='';skillsState.source='';skillsState.page=1;document.getElementById('skills-shell').remove();renderSkill();loadSkill()">${ico("broom")} Limpar filtros</button>
+          <button type="button" class="btn sec sm" onclick="if(skillsState.timer)clearTimeout(skillsState.timer);skillsState.q='';skillsState.source='';skillsState.page=1;document.getElementById('skills-shell').remove();const hb=document.getElementById('skills-hubs-box');if(hb)hb.remove();renderSkill();loadSkill()">${ico("broom")} Limpar filtros</button>
         </div>
       </div>
+      ${hubsHtml}
       <div id="skills-body" role="status" aria-live="polite"></div>`;
   }
   const body=document.getElementById("skills-body");

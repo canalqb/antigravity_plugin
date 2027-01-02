@@ -47,6 +47,31 @@ def _load_mcps_catalog() -> dict[str, Any]:
         return data
 
 
+SKILL_HUBS: list[dict[str, str]] = [
+    {"name": "Skills.sh", "url": "https://skills.sh/", "kind": "Skills", "note": "Diretorio aberto de skills para agentes de IA"},
+    {"name": "SkillsMP", "url": "https://skillsmp.com/", "kind": "Skills", "note": "Marketplace comunitario de skills"},
+    {"name": "LobeHub Skills", "url": "https://lobehub.com/skills", "kind": "Skills", "note": "Catalogo de skills e agentes do ecossistema LobeHub"},
+    {"name": "FindSkills", "url": "https://www.findskills.org/", "kind": "Skills", "note": "Buscador de skills e integracoes"},
+    {"name": "ClawHub", "url": "https://clawhub.ai/", "kind": "Skills", "note": "Hub de skills e fluxos para agentes"},
+    {"name": "AgenticSkills", "url": "https://agenticskills.io/", "kind": "Skills", "note": "Colecao curada de habilidades agenticas"},
+    {"name": "Smithery", "url": "https://smithery.ai/", "kind": "MCP", "note": "Registro popular de servidores MCP"},
+    {"name": "Claude Skills", "url": "https://claude.com/skills", "kind": "Skills", "note": "Pagina oficial de skills do Claude"},
+    {"name": "Anthropic Skills", "url": "https://github.com/anthropics/skills", "kind": "Skills", "note": "Repositorio oficial da Anthropic com skills reutilizaveis"},
+    {"name": "Awesome Agent Skills", "url": "https://github.com/VoltAgent/awesome-agent-skills", "kind": "Skills", "note": "Lista curada de skills para agentes"},
+    {"name": "Awesome Copilot", "url": "https://github.com/github/awesome-copilot", "kind": "Skills", "note": "Prompts, instrucoes e skills para Copilot e agentes"},
+    {"name": "Claude Plugins", "url": "https://claude-plugins.dev/", "kind": "Plugins", "note": "Diretorio de plugins para Claude Code"},
+    {"name": "Agensi", "url": "https://www.agensi.io/", "kind": "Skills", "note": "Diretorio de skills e fluxos para agentes"},
+    {"name": "SkillHub", "url": "https://skillhub.club/", "kind": "Skills", "note": "Comunidade e repositorio de skills"},
+    {"name": "Agent Skills Hub", "url": "https://agentskillshub.top/", "kind": "Skills", "note": "Hub categorizado de agent skills"},
+    {"name": "Skills Playground", "url": "https://skillsplayground.com/", "kind": "Skills", "note": "Ambiente para explorar e testar skills"},
+    {"name": "AI Skills", "url": "https://aiskills.one/", "kind": "Skills", "note": "Catalogo unificado de skills de IA"},
+    {"name": "SkillMD", "url": "https://skillmd.com/", "kind": "Skills", "note": "Diretorio de arquivos SKILL.md prontos"},
+    {"name": "MCP Market", "url": "https://mcpmarket.com/", "kind": "MCP", "note": "Marketplace de servidores MCP e skills"},
+    {"name": "Skill Sets", "url": "https://skill-sets.md/", "kind": "Skills", "note": "Pacotes combinados de skills em Markdown"},
+    {"name": "AITMPL (Templates & MCPs)", "url": "https://www.aitmpl.com/", "kind": "Templates", "note": "Templates prontos de agentes, hooks e MCPs (ex.: github-official)"},
+]
+
+
 def _load_skills_catalog() -> dict[str, Any]:
     """Le o catalogo de habilidades uma vez e reaproveita enquanto o arquivo nao muda."""
     try:
@@ -926,6 +951,7 @@ class Handler(BaseHTTPRequestHandler):
                     "page_size": page_size,
                     "total_pages": total_pages,
                     "sources": sources,
+                    "hubs": SKILL_HUBS,
                     "items": filtered[start:start + page_size],
                 })
                 return

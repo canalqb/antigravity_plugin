@@ -26,6 +26,7 @@ PROVIDER_ID = "antigravity-canalqb"
 PROVIDER_NAME = "Antigravity CanalQb (gateway local)"
 PLACEHOLDER_KEY = "antigravity-local"
 NPM_PACKAGE = "@ai-sdk/openai-compatible"
+V2_PACKAGE = "@opencode/ai/providers/openai-compatible"
 PROVIDER_TIMEOUTS = (
     ("timeout", 1800000),
     ("chunkTimeout", 1200000),
@@ -551,8 +552,56 @@ def _insert_member_edits(text: str, tokens: list[tuple[str, int, int]], open_idx
     return edits
 
 
+def _render_provider_v2_block(models: list[dict], base_url: str, indent: str, eol: str) -> str:
+    """Renderiza o provedor no formato OpenCode v2 (providers + discovery)."""
+    ind = indent
+    i1 = ind + "  "
+    i2 = i1 + "  "
+    i3 = i2 + "  "
+    entries: dict[str, dict] = {}
+    for m in models:
+        for key, entry in _model_variants(m):
+            if key not in entries:
+                entries[key] = entry
+    ordered = sorted(entries.items(), key=lambda kv: (kv[0].casefold(), kv[0]))
+    lines = [
+        ind + '"%s": {' % PROVIDER_ID,
+        i1 + '"package": %s,' % json.dumps(V2_PACKAGE),
+        i1 + '"name": %s,' % json.dumps(PROVIDER_NAME, ensure_ascii=False),
+        i1 + '"options": {',
+        i2 + '"baseURL": %s,' % json.dumps(base_url),
+        i2 + '"apiKey": %s,' % json.dumps(PLACEHOLDER_KEY),
+    ]
+    for idx, (name, value) in enumerate(PROVIDER_TIMEOUTS):
+        comma = "," if idx < len(PROVIDER_TIMEOUTS) - 1 else ""
+        lines.append(i2 + "%s: %d%s" % (json.dumps(name), value, comma))
+    lines.append(i1 + "},")
+    lines.append(i1 + '"discovery": { "format": "openai" },')
+    if not ordered:
+        lines.append(i1 + '"models": {}')
+    else:
+        lines.append(i1 + '"models": {')
+        for idx, (key, entry) in enumerate(ordered):
+            com = "," if idx < len(ordered) - 1 else ""
+            lines.append(i2 + "%s: {" % json.dumps(key, ensure_ascii=False))
+            fields = [
+                '"name": %s' % json.dumps(entry["name"], ensure_ascii=False),
+                '"limit": { "context": %d, "output": %d }' % (entry["limit"]["context"], entry["limit"]["output"]),
+                '"reasoning": %s' % ("true" if entry["reasoning"] else "false"),
+                '"tool_call": %s' % ("true" if entry["tool_call"] else "false"),
+            ]
+            if entry.get("attachment"):
+                fields.append('"attachment": true')
+            for fi, field in enumerate(fields):
+                lines.append(i3 + field + ("," if fi < len(fields) - 1 else ""))
+            lines.append(i2 + "}" + com)
+        lines.append(i1 + "}")
+    lines.append(ind + "}")
+    return eol.join(lines)
+
+
 def _apply_managed_provider(text: str, models: list[dict], base_url: str) -> tuple[str, bool]:
-    """Insere/atualiza o provedor gerenciado preservando o restante do arquivo."""
+    """Insere/atualiza o provedor gerenciado preservando o restante do arquivo (v1 e v2)."""
     eol = "\r\n" if "\r\n" in text else "\n"
     tokens = list(iter_tokens(text))
     if not tokens or tokens[0][0] != "{" or tokens[-1][0] != "}":
@@ -567,14 +616,19 @@ def _apply_managed_provider(text: str, models: list[dict], base_url: str) -> tup
         return prefix if prefix.strip() == "" else ""
 
     root_children = _object_children(tokens, text, 0)
-    provider = next((c for c in root_children if c[0] == "provider"), None)
+    provider_v1 = next((c for c in root_children if c[0] == "provider"), None)
+    providers_v2 = next((c for c in root_children if c[0] == "providers"), None)
+    use_v2 = providers_v2 is not None and provider_v1 is None
+    target_key = "providers" if use_v2 else "provider"
+    provider = providers_v2 if use_v2 else provider_v1
+    render_fn = _render_provider_v2_block if use_v2 else _render_provider_block
     edits: list[tuple[int, int, str]] = []
     old_block = ""
 
     if provider is not None:
         _, p_key_idx, p_val_start, p_val_end = provider
         if tokens[p_val_start][0] != "{":
-            raise JSONCError('o campo "provider" precisa ser um objeto { ... }',
+            raise JSONCError('o campo "%s" precisa ser um objeto { ... }' % target_key,
                              text, tokens[p_val_start][1])
         children = _object_children(tokens, text, p_val_start)
         child_indent = indent_of(tokens[children[0][1]][1]) if children else ""
@@ -585,24 +639,24 @@ def _apply_managed_provider(text: str, models: list[dict], base_url: str) -> tup
             m_key_pos = tokens[managed[1]][1]
             m_val_end = tokens[managed[3]][2]
             span_start = line_start(m_key_pos) if indent_of(m_key_pos) else m_key_pos
-            block = _render_provider_block(models, base_url, child_indent, eol)
+            block = render_fn(models, base_url, child_indent, eol)
             old_block = text[span_start:m_val_end]
             if old_block == block:
                 return text, False
             edits.append((span_start, m_val_end, block))
         else:
-            if not models:
+            if not models and not use_v2:
                 return text, False
-            block = _render_provider_block(models, base_url, child_indent, eol)
+            block = render_fn(models, base_url, child_indent, eol)
             edits.extend(_insert_member_edits(text, tokens, p_val_start, p_val_end, block, eol))
     else:
         if not models:
             return text, False
         root_indent = indent_of(tokens[root_children[0][1]][1]) if root_children else ""
         child_indent = root_indent + "  " if root_indent else "  "
-        block = _render_provider_block(models, base_url, child_indent + "  ", eol)
+        block = render_fn(models, base_url, child_indent + "  ", eol)
         provider_text = eol.join([
-            child_indent + '"provider": {',
+            child_indent + '"%s": {' % target_key,
             block,
             child_indent + "}",
         ])
@@ -610,7 +664,8 @@ def _apply_managed_provider(text: str, models: list[dict], base_url: str) -> tup
 
     new_text = _apply_text_edits(text, edits)
     data = parse_jsonc(new_text)
-    if not isinstance(data, dict) or not isinstance((data.get("provider") or {}).get(PROVIDER_ID), dict):
+    container = (data.get(target_key) or {}) if isinstance(data, dict) else {}
+    if not isinstance(data, dict) or not isinstance(container.get(PROVIDER_ID), dict):
         raise JSONCError("nao foi possivel gravar o provedor %s" % PROVIDER_ID, new_text, 0)
     return new_text, True
 
@@ -660,10 +715,12 @@ def _sort_object_members(text: str, tokens: list[tuple[str, int, int]],
 
 
 def _sort_provider_keys(text: str) -> tuple[str, bool]:
-    """Ordena alfabeticamente as chaves do objeto 'provider' do opencode.jsonc."""
+    """Ordena alfabeticamente as chaves do objeto 'provider' ou 'providers' do opencode.jsonc."""
     tokens = list(iter_tokens(text))
     root_children = _object_children(tokens, text, 0)
     provider = next((c for c in root_children if c[0] == "provider"), None)
+    if provider is None:
+        provider = next((c for c in root_children if c[0] == "providers"), None)
     if provider is None or tokens[provider[2]][0] != "{":
         return text, False
     new_text, changed = _sort_object_members(
@@ -676,17 +733,31 @@ def _sort_provider_keys(text: str) -> tuple[str, bool]:
 
 def _inspect(text: str) -> dict:
     info: dict[str, Any] = {"valid": True, "fixes_needed": 0, "integrated": False,
-                            "models_in_block": 0, "base_url": "", "error": ""}
+                            "models_in_block": 0, "base_url": "", "error": "",
+                            "schema_version": "v1", "discovery": False}
     repaired, fixes = repair_jsonc(text)
     info["fixes_needed"] = len(fixes)
     data = parse_jsonc(repaired)
-    provider = ((data.get("provider") or {}) if isinstance(data, dict) else {}).get(PROVIDER_ID)
+    if not isinstance(data, dict):
+        return info
+    prov_v1 = data.get("provider") if isinstance(data.get("provider"), dict) else None
+    prov_v2 = data.get("providers") if isinstance(data.get("providers"), dict) else None
+    if prov_v2 is not None and prov_v1 is None:
+        info["schema_version"] = "v2"
+        provider = prov_v2.get(PROVIDER_ID)
+    else:
+        info["schema_version"] = "v1"
+        provider = (prov_v1 or {}).get(PROVIDER_ID)
+        if not isinstance(provider, dict) and isinstance(prov_v2, dict) and isinstance(prov_v2.get(PROVIDER_ID), dict):
+            info["schema_version"] = "v2"
+            provider = prov_v2.get(PROVIDER_ID)
     if isinstance(provider, dict):
         info["integrated"] = True
         models = provider.get("models") if isinstance(provider.get("models"), dict) else {}
         info["models_in_block"] = len(models)
         options = provider.get("options") if isinstance(provider.get("options"), dict) else {}
         info["base_url"] = str(options.get("baseURL") or "")
+        info["discovery"] = isinstance(provider.get("discovery"), dict)
     return info
 
 

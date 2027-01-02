@@ -166,8 +166,16 @@ def clear_smtp_config() -> None:
 
 def smtp_status() -> dict:
     """Estado publico do SMTP: nunca devolve endereco completo nem senha."""
-    _u, _p, source = _load_smtp_config_detailed()
-    return {"configured": bool(source), "source": source}
+    u, p, source = _load_smtp_config_detailed()
+    warning = ""
+    if source and u.lower().endswith("@gmail.com"):
+        compact = re.sub(r"\s+", "", p or "")
+        if len(compact) != 16:
+            warning = (
+                "A senha de app do Gmail geralmente possui 16 caracteres (4 blocos de 4 letras); "
+                "verifique a configuracao SMTP se o envio falhar."
+            )
+    return {"configured": bool(source), "source": source, "warning": warning}
 
 
 def smtp_configured() -> bool:
