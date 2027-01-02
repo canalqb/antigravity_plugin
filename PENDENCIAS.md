@@ -7,13 +7,13 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 
 | Situação | Quantidade |
 |---|---:|
-| Concluídos | 77 |
+| Concluídos | 78 |
 | Pendentes | 0 |
-| **Total** | **77** |
+| **Total** | **78** |
 
 ---
 
-## Concluídos (75)
+## Concluídos (78)
 
 | # | Item | Evidência |
 |---|---|---|
@@ -94,6 +94,7 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 | 75 | **Auditoria completa de `nao_enviar_para_github` e fechamento das pendências restantes (Linux `systemd --user`, `install/instalar.sh`, OpenCode v2 `providers` + `discovery`, 21 Hubs de Skills/MCP, filtro na tabela de Editores e validação segura de senha SMTP)** | `startup.py`, `install/instalar.sh`, `opencode_integration.py`, `server.py` (`SKILL_HUBS`), `ui.html`/`site/index.html`, `user_reports.py`; `tests/test_linux_and_hubs.py` (5 OK); arquivos de plano/guia sem segredos removidos de `nao_enviar_para_github` após processamento (credenciais preservadas com segurança) |
 | 76 | **Correção do timeout do MCP `antigravity-canalqb` no OpenCode** | `mcp_bridge.py` passou a emitir JSON delimitado por linha (JSONL), padrão do MCP em stdio, em vez de `Content-Length` (LSP) — causa do erro "Request timed out"; entrada MCP gerada para o OpenCode ganhou `timeout: 120000` (`agent_tools.py`); handshake real validado em subprocesso (initialize ~1,9 s, 23 ferramentas em 0,02 s), `.agents/` ignorado no Git; `tests/test_mcp_bridge.py` com 7 testes OK |
 | 77 | **Logo de fornecedor restaurado e testes de cache estáveis sob carga** | `providerLogoUrl` em `ui.html` protege o acesso a `FAVICON_HOST_ALIASES` quando ausente (corrige a falha "logo nvidia nao resolvido"), `site/index.html` regenerado e esperas de `ServiceStatusCacheTests` ampliadas para 10 s; `tests/test_plugin.py` verde |
+| 78 | **Ajuda documenta o servidor MCP e como conectar OpenCode e Google Antigravity** | `renderHelp()` em `ui.html` ganhou seção com o funcionamento do MCP `antigravity-canalqb` (JSONL, `2024-11-05`, gateway `50998`), ferramentas fixas e modulares e exemplos de configuração para OpenCode (`opencode.jsonc`, `mcp.servers`, `timeout: 120000`) e Google Antigravity (`mcpServers`, `.agents/mcp_config.json`), além de botões para copiar comandos; `test_help_documents_mcp_server_and_agent_connection` em `tests/test_plugin.py` passou e a suíte do arquivo ficou com 89 testes OK; `site/index.html` regenerado |
 
 ---
 
