@@ -631,8 +631,11 @@ def main() -> int:
             continue
         reply = handle_message(msg)
         if reply is not None:
-            data = json.dumps(reply, ensure_ascii=False).encode("utf-8")
-            sys.stdout.buffer.write(b"Content-Length: %d\r\n\r\n" % len(data) + data)
+            # Protocolo MCP stdio usa JSON delimitado por linha (JSONL); o
+            # enquadramento Content-Length (estilo LSP) nao e reconhecido por
+            # clientes como OpenCode/Claude e causa "Request timed out".
+            data = json.dumps(reply, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            sys.stdout.buffer.write(data.replace(b"\n", b"\\n").replace(b"\r", b"\\r") + b"\n")
             sys.stdout.buffer.flush()
     return 0
 
