@@ -7,9 +7,9 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 
 | Situação | Quantidade |
 |---|---:|
-| Concluídos | 75 |
+| Concluídos | 76 |
 | Pendentes | 0 |
-| **Total** | **75** |
+| **Total** | **76** |
 
 ---
 
@@ -92,6 +92,7 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 | 73 | **Conclusão integral das Fases 2 a 7 do plano `le.txt`** | `src/antigravity_plugin/le_extensions.py` + 10 novas ferramentas em `mcp_bridge.py` + rotas `/api/modules/hud/daily`, `/api/modules/profiles*`, `/api/modules/memory`, `/api/modules/tasks`, `/api/modules/workflows`, `/api/modules/reverse-api/har` em `server.py` + HUD diário, CC Switch 1-clique e modal Importar HAR em `ui.html`/`site/index.html`: medição antes/depois de economia de tokens, edição por símbolo com diff+confirmação (Serena), grafo persistente código+docs com impacto transitivo (Graphify), conteúdo real de docs (Context7), perfil isolado (Chrome DevTools), importador HAR+teste gerado (reverse-api-engineer), Spec→TDD→QA (Spec Kit/Superpowers/gstack), esquadrão sob 1 orquestrador (ruflo/oh-my-claudecode/wshobson-agents), detecção GPU/Blender + cena revisável (`vork`) e remoção de `@latest`; `tests/test_le_plan_complete.py` (8 OK) |
 | 74 | **Configuração automática dos módulos MCP nos caminhos oficiais do Antigravity IDE, Claude Desktop e OpenCode (v1 e v2+)** | `agent_tools.sync_mcp_to_agents(workspace_dir=...)` + `claude_integration.register_mcp` + `cli.py sync-agents --workspace` + `server.py` + `ui.html`: grava `~/.gemini/config/mcp_config.json` (inclusive arquivo vazio), `~/.gemini/antigravity/mcp_config.json`, `<projeto>/.agents/mcp_config.json`, `%APPDATA%\Claude\claude_desktop_config.json`, pacote Store MSIX `LocalCache\Roaming\Claude\claude_desktop_config.json`, macOS `~/Library/Application Support/Claude/claude_desktop_config.json`, OpenCode global/APPDATA/projeto em v1 (`mcp.<nome>`) e v2+ (`mcp.servers.<nome>`); `tests/test_agent_automation.py` (9 OK) |
 | 75 | **Auditoria completa de `nao_enviar_para_github` e fechamento das pendências restantes (Linux `systemd --user`, `install/instalar.sh`, OpenCode v2 `providers` + `discovery`, 21 Hubs de Skills/MCP, filtro na tabela de Editores e validação segura de senha SMTP)** | `startup.py`, `install/instalar.sh`, `opencode_integration.py`, `server.py` (`SKILL_HUBS`), `ui.html`/`site/index.html`, `user_reports.py`; `tests/test_linux_and_hubs.py` (5 OK); arquivos de plano/guia sem segredos removidos de `nao_enviar_para_github` após processamento (credenciais preservadas com segurança) |
+| 76 | **Correção do timeout do MCP `antigravity-canalqb` no OpenCode** | `mcp_bridge.py` passou a emitir JSON delimitado por linha (JSONL), padrão do MCP em stdio, em vez de `Content-Length` (LSP) — causa do erro "Request timed out"; entrada MCP gerada para o OpenCode ganhou `timeout: 120000` (`agent_tools.py`); handshake real validado em subprocesso (initialize ~1,9 s, 23 ferramentas em 0,02 s), `.agents/` ignorado no Git; `tests/test_mcp_bridge.py` com 7 testes OK |
 
 ---
 
