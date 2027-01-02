@@ -7,9 +7,9 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 
 | Situação | Quantidade |
 |---|---:|
-| Concluídos | 78 |
+| Concluídos | 79 |
 | Pendentes | 0 |
-| **Total** | **78** |
+| **Total** | **79** |
 
 ---
 
@@ -95,6 +95,8 @@ Repositório: `C:\Users\Qb\Desktop\abc` (branch `main`)
 | 76 | **Correção do timeout do MCP `antigravity-canalqb` no OpenCode** | `mcp_bridge.py` passou a emitir JSON delimitado por linha (JSONL), padrão do MCP em stdio, em vez de `Content-Length` (LSP) — causa do erro "Request timed out"; entrada MCP gerada para o OpenCode ganhou `timeout: 120000` (`agent_tools.py`); handshake real validado em subprocesso (initialize ~1,9 s, 23 ferramentas em 0,02 s), `.agents/` ignorado no Git; `tests/test_mcp_bridge.py` com 7 testes OK |
 | 77 | **Logo de fornecedor restaurado e testes de cache estáveis sob carga** | `providerLogoUrl` em `ui.html` protege o acesso a `FAVICON_HOST_ALIASES` quando ausente (corrige a falha "logo nvidia nao resolvido"), `site/index.html` regenerado e esperas de `ServiceStatusCacheTests` ampliadas para 10 s; `tests/test_plugin.py` verde |
 | 78 | **Ajuda documenta o servidor MCP e como conectar OpenCode e Google Antigravity** | `renderHelp()` em `ui.html` ganhou seção com o funcionamento do MCP `antigravity-canalqb` (JSONL, `2024-11-05`, gateway `50998`), ferramentas fixas e modulares e exemplos de configuração para OpenCode (`opencode.jsonc`, `mcp.servers`, `timeout: 120000`) e Google Antigravity (`mcpServers`, `.agents/mcp_config.json`), além de botões para copiar comandos; `test_help_documents_mcp_server_and_agent_connection` em `tests/test_plugin.py` passou e a suíte do arquivo ficou com 89 testes OK; `site/index.html` regenerado |
+
+| 79 | **Instalador instala e testa os requisitos de todos os 21 módulos de IA; MCP executa todos os módulos** | `modules.py` (`requirements`/`install_plan`, `install_enabled_modules` com relatório por módulo e isolamento de falhas, `test_enabled_modules`), `le_extensions.py` (`failover_router_control`, `happy_remote_session`, `agent_skills_search`), `mcp_bridge.py` (ferramentas cobrindo os 21 módulos), `cli.py` (`test-modules`), `install/INSTALADOR.ps1` (`Ensure-Uv`, `Ensure-ClaudeCli`, `-TimeoutMs 1800000`, `test-modules`); `tests/test_modules_install_all.py` (11 OK) e `tests/test_installer.py` (8 OK); suíte completa: 347 testes OK (3 pulados) |
 
 ---
 
