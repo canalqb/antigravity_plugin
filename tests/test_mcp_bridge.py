@@ -2,6 +2,8 @@
 import json
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -60,6 +62,23 @@ class McpBridgeTests(unittest.TestCase):
         res = mcp_bridge.handle_message({"jsonrpc": "2.0", "id": 5, "method": "tools/call",
                                          "params": {"name": "inexistente", "arguments": {}}})
         self.assertEqual(res["error"]["code"], -32601)
+
+    def test_stdio_responds_with_newline_delimited_json(self):
+        """Clientes MCP (OpenCode/Claude) exigem JSON por linha, sem Content-Length."""
+        env = dict(os.environ)
+        env["ANTIGRAVITY_PLUGIN_DATA_DIR"] = self.tmp
+        env["PYTHONPATH"] = str(Path(mcp_bridge.__file__).resolve().parents[1])
+        req = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        proc = subprocess.run(
+            [sys.executable, "-m", "antigravity_plugin.mcp_bridge"],
+            input=req + "\n", capture_output=True, text=True, encoding="utf-8", errors="replace",
+            env=env, timeout=30,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr[:400])
+        first = proc.stdout.splitlines()[0]
+        self.assertFalse(first.lower().startswith("content-length"), first[:80])
+        reply = json.loads(first)
+        self.assertEqual(reply["result"]["serverInfo"]["name"], "antigravity-canalqb")
 
     def test_register_mcp_writes_claude_desktop_config(self):
         from antigravity_plugin import claude_integration as ci
