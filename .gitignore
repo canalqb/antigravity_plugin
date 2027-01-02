@@ -53,3 +53,6 @@ site/antigravity_plugin.zip
 # Windows
 Thumbs.db
 desktop.ini
+
+# Configuracao MCP gerada por projeto
+/.agents/
