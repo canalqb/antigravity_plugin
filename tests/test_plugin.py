@@ -2530,6 +2530,24 @@ class UiEnhancementsAndStarsTests(unittest.TestCase):
         self.assertIn("Melhores indicações", text)
         self.assertIn("Conexão local com o Antigravity IDE", text)
 
+    def test_help_documents_mcp_server_and_agent_connection(self):
+        text = self._ui_text()
+        for needle in (
+            "Servidor MCP antigravity-canalqb",
+            "antigravity_plugin.mcp_bridge",
+            "pythonw.exe",
+            "list_gateway_models",
+            "ask_gateway_model",
+            "gateway_status",
+            "opencode.jsonc",
+            "mcp.servers",
+            "mcpServers",
+            "Antigravity",
+            "sync-agents",
+            "timeout",
+        ):
+            self.assertIn(needle, text)
+
     def test_stars_toggle_and_sort_by_best_recommendations(self):
         import subprocess
         node = shutil.which("node")
