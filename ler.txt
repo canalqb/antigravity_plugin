@@ -376,3 +376,19 @@ os modulos precisam estar configurado nos agentes, exemplo do antigravity (~/.ge
 ## 52. leia todos os arquivos de nao_enviar_para_github, veja o que existe de pendencias, evolua nosso sistema e ao terminar de ler pode deletar
 
 leia todos os arquivos de nao_enviar_para_github e veja o que existe de pendencias e evolua nosso sistema, ao terminar de ler o arquivo pode deletar
+
+## 53. erros 404 de favicons no console (aionlabs.ai, lepton.ai, codebuff.com, codebuddy.ai)
+
+Erros 404 de favicons no console ao abrir o site oficial (corrigidos todos os 9 favicons para HTTP 200).
+
+## 54. site preso na tela inicial sem ir para o dashboard (porta 50998 ocupada)
+
+algo gerou um novo problema, agora ele instala, adiciona o aplicativo no systray, mas não esta direcionando para a tela correta https://antigravity.canalqb.com.br/ fica preso na tela inicial, nao vai para a tela de dashboard
+
+## 55. integracao / login do Claude Desktop 3P ("Este servidor não está configurado para login")
+
+este aplicativo também serve para logar o claude como se estive logado em um integração "Este servidor não está configurado para login. Verifique o endereço do servidor ou fale com o administrador de TI." ,mas agora não está mais funcionando
+
+## 56. apenas uma barra de progresso na mesma linha e linha abaixo mostrando o que esta sendo instalado no INSTALADOR.ps1
+
+quero apenas uma barra de progresso e vai atualizando na mesma linha, então na linha de baixo mostra o que está sendo instalado, melhore o ps1

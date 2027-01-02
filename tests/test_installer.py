@@ -203,15 +203,54 @@ class InstallerRegressionTests(unittest.TestCase):
         self.assertIn("@anthropic-ai/claude-code", text)
         # Invoke-PluginCli aceita timeout configuravel (modulos podem baixar/instalar por minutos)
         self.assertIn("[int]$TimeoutMs = 180000", text)
-        self.assertIn("WaitForExit($TimeoutMs)", text)
+        # Nunca trava: le stdout/stderr em paralelo, fecha stdin, aplica o tempo limite e mata a arvore
+        self.assertIn("ReadToEndAsync()", text)
+        self.assertIn("StandardInput.Close()", text)
+        self.assertIn("$p.WaitForExit(200)", text)
+        self.assertIn("taskkill.exe /F /T /PID", text)
+        self.assertIn("TimedOut = $timedOut", text)
         # Etapa 8.1 instala os modulos com timeout estendido e testa cada modulo
         self.assertIn("install-modules", text)
         self.assertIn("-TimeoutMs 1800000", text)
         self.assertIn("test-modules", text)
         self.assertIn("installed_count", text)
         self.assertIn("failed_count", text)
+        self.assertIn("excedeu o tempo limite", text)
         # Lista por modulo e continuidade mesmo com falhas parciais
         self.assertIn("modules", text.lower())
+
+    def test_invoke_plugin_cli_does_not_deadlock_and_enforces_timeout(self):
+        # Pacote falso que escreve muito em stderr (encheria o buffer do pipe e travaria a leitura sequencial)
+        big = self.tmp / "big"
+        pkg = big / "src" / "antigravity_plugin"
+        pkg.mkdir(parents=True)
+        (pkg / "__init__.py").write_text("", encoding="utf-8")
+        (pkg / "__main__.py").write_text(
+            "import sys\nsys.stderr.write('x' * 200000)\nsys.stderr.flush()\nprint('{\"ok\":true}')\n",
+            encoding="utf-8",
+        )
+        ps = "\n".join([
+            "$tokens = $null; $errors = $null",
+            "$ast = [System.Management.Automation.Language.Parser]::ParseFile(%s, [ref]$tokens, [ref]$errors)" % _ps_quote(str(INSTALLER)),
+            "$fn = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Invoke-PluginCli' }, $true) | Select-Object -First 1",
+            "Invoke-Expression $fn.Extent.Text",
+            "$r1 = Invoke-PluginCli -PythonExe %s -SourceRoot %s -DataDirectory %s -CliArgs @() -TimeoutMs 20000 -Label 'teste grande'" % (
+                _ps_quote(sys.executable), _ps_quote(str(big)), _ps_quote(str(self.tmp))),
+            "Write-Output ('R1=' + $r1.Code + '|' + $r1.Out.Trim() + '|' + $r1.TimedOut + '|' + $r1.Err.Length)",
+            "$sw = [System.Diagnostics.Stopwatch]::StartNew()",
+            "$r2 = Invoke-PluginCli -PythonExe %s -SourceRoot %s -DataDirectory %s -CliArgs @() -TimeoutMs 1500 -Label 'teste timeout'" % (
+                _ps_quote(sys.executable), _ps_quote(str(self.fake)), _ps_quote(str(self.tmp))),
+            "$sw.Stop()",
+            "Write-Output ('R2=' + $r2.Code + '|' + $r2.TimedOut + '|' + [int]$sw.Elapsed.TotalSeconds)",
+            "Write-Output ('R2ERR=' + ($r2.Err -replace '[\\r\\n]+', ' '))",
+        ])
+        cp = _run_ps(ps, timeout=60)
+        self.assertEqual(cp.returncode, 0, cp.stdout + cp.stderr)
+        self.assertIn("R1=0|{\"ok\":true}|False|200000", cp.stdout)
+        self.assertRegex(cp.stdout, r"R2=124\|True\|\d+")
+        m = __import__("re").search(r"R2=124\|True\|(\d+)", cp.stdout)
+        self.assertLess(int(m.group(1)), 20, "tempo limite nao encerrou o processo travado")
+        self.assertIn("Tempo limite", cp.stdout)
 
     def test_sync_fails_cleanly_when_src_is_locked_by_running_process(self):
         self.assertTrue(HELPERS.is_file(), "install/install_helpers.ps1 ausente")
@@ -263,6 +302,37 @@ class InstallerRegressionTests(unittest.TestCase):
         self.assertFalse((self.install / "src" / "antigravity_plugin" / "stale_module.py").exists())
         self.assertTrue((self.install / "tray" / "antigravity_tray.ps1").is_file())
         self.assertTrue((self.install / "assets" / "tray.ico").is_file())
+
+    def test_single_inplace_progress_bar_and_status_line(self):
+        text = INSTALLER.read_text(encoding="utf-8-sig", errors="replace")
+        self.assertNotIn("Write-Progress", text, "nao deve duplicar barra com Write-Progress")
+        self.assertIn("function Init-InstallProgress", text)
+        self.assertIn("function Update-InstallProgress", text)
+        self.assertIn("function Finish-InstallProgress", text)
+        self.assertIn("[Console]::SetCursorPosition(0, $script:ProgressTop)", text)
+        self.assertIn("[Console]::SetCursorPosition(0, $script:ProgressTop + 1)", text)
+        self.assertIn("Instalando: ", text)
+        # Exercita as funcoes em modo redirecionado (sem TTY) para garantir ausencia de erro de handle
+        ps = "\n".join([
+            "$errors = $null; $tokens = $null",
+            "$ast = [System.Management.Automation.Language.Parser]::ParseFile(%s, [ref]$tokens, [ref]$errors)" % _ps_quote(str(INSTALLER)),
+            "foreach ($name in @('Get-ElapsedText','Get-ConsoleSafeWidth','Init-InstallProgress','Update-InstallProgress','Finish-InstallProgress')) {",
+            "  $fn = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name }, $true) | Select-Object -First 1",
+            "  Invoke-Expression $fn.Extent.Text",
+            "}",
+            "$script:Stopwatch = [System.Diagnostics.Stopwatch]::StartNew()",
+            "$script:TotalSteps = 10; $script:CurrentStep = 3; $VerboseLog = $false",
+            "$script:ProgressActive = $false; $script:ProgressTop = -1; $script:ProgressCanRewrite = $false",
+            "$script:ProgressPct = 0; $script:ProgressDetail = ''; $script:ProgressStepTitle = ''",
+            "Init-InstallProgress",
+            "Update-InstallProgress -Percent 35 -Detail 'Node.js v24'",
+            "Finish-InstallProgress -FinalMessage 'Concluido!'",
+        ])
+        cp = _run_ps(ps)
+        self.assertEqual(cp.returncode, 0, cp.stdout + cp.stderr)
+        self.assertIn("35%", cp.stdout)
+        self.assertIn("Node.js v24", cp.stdout)
+        self.assertIn("100%", cp.stdout)
 
 
 if __name__ == "__main__":

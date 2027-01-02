@@ -93,10 +93,39 @@ $script:CurrentStep = 0
 
 # --- Bootstrap: permite executar este PS1 baixado sozinho pelo site oficial ---
 if (-not $Uninstall -and -not (Test-Path -LiteralPath (Join-Path $RepoRoot 'src\antigravity_plugin\__main__.py'))) {
-    Write-Host ''
-    Write-Host '┌──────────────────────────────────────────────────────────────────┐' -ForegroundColor Cyan
-    Write-Host '│  Antigravity plugin canalqb · Bootstrap de Instalação            │' -ForegroundColor Cyan
-    Write-Host '└──────────────────────────────────────────────────────────────────┘' -ForegroundColor Cyan
+    $bsCanRewrite = $true
+    try { $null = [Console]::CursorTop } catch { $bsCanRewrite = $false }
+    function Write-BootstrapLine([int]$Pct, [string]$Status) {
+        $barLen = 30
+        $filled = [int][Math]::Round(($Pct / 100.0) * $barLen)
+        $bar = ('█' * $filled) + ('░' * ($barLen - $filled))
+        $w = 78
+        try { $w = [Math]::Max(60, [Console]::WindowWidth - 2) } catch { }
+        $l1 = ("  [{0}] {1,3}%  ·  Preparando instalador" -f $bar, $Pct)
+        $l2 = ("  Instalando: {0}" -f $Status)
+        if ($l1.Length -gt $w) { $l1 = $l1.Substring(0, $w - 3) + '...' }
+        if ($l2.Length -gt $w) { $l2 = $l2.Substring(0, $w - 3) + '...' }
+        if ($bsCanRewrite) {
+            if ($null -eq $script:BsTop) {
+                Write-Host ''
+                $script:BsTop = [Console]::CursorTop
+                Write-Host ''
+                Write-Host ''
+            }
+            try {
+                [Console]::SetCursorPosition(0, $script:BsTop)
+                Write-Host ($l1.PadRight($w)) -ForegroundColor Cyan -NoNewline
+                [Console]::SetCursorPosition(0, $script:BsTop + 1)
+                Write-Host ($l2.PadRight($w)) -ForegroundColor Gray -NoNewline
+            } catch {
+                $script:bsCanRewrite = $false
+                Write-Host $l1 -ForegroundColor Cyan
+                Write-Host $l2 -ForegroundColor Gray
+            }
+        } else {
+            Write-Host ("[{0,3}%] {1}" -f $Pct, $Status) -ForegroundColor Cyan
+        }
+    }
     $zipUrl = 'https://antigravity.canalqb.com.br/antigravity_plugin.zip'
     $tmpRoot = Join-Path $env:TEMP ('antigravity-plugin-bootstrap-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
     $exitCode = 1
@@ -108,7 +137,7 @@ if (-not $Uninstall -and -not (Test-Path -LiteralPath (Join-Path $RepoRoot 'src\
         $lastErr = ''
         for ($attempt = 1; $attempt -le 3; $attempt++) {
             try {
-                Write-Host ("  [>>] Baixando pacote oficial (tentativa {0}/3)..." -f $attempt) -ForegroundColor Gray
+                Write-BootstrapLine -Pct (15 * $attempt) -Status ("Baixando pacote oficial (tentativa {0}/3)..." -f $attempt)
                 $prevProg = $ProgressPreference
                 $ProgressPreference = 'SilentlyContinue'
                 try { Invoke-WebRequest -Uri $zipUrl -OutFile $zip -UseBasicParsing -TimeoutSec 120 } finally { $ProgressPreference = $prevProg }
@@ -122,7 +151,7 @@ if (-not $Uninstall -and -not (Test-Path -LiteralPath (Join-Path $RepoRoot 'src\
             }
         }
         if (-not $downloaded) { throw ("Download falhou após 3 tentativas: " + $lastErr) }
-        Write-Host '  [OK] Pacote baixado. Extraindo arquivos...' -ForegroundColor Green
+        Write-BootstrapLine -Pct 75 -Status 'Extraindo arquivos do pacote oficial...'
         $prevProg = $ProgressPreference
         $ProgressPreference = 'SilentlyContinue'
         try { Expand-Archive -LiteralPath $zip -DestinationPath $tmpRoot -Force } finally { $ProgressPreference = $prevProg }
@@ -134,10 +163,24 @@ if (-not $Uninstall -and -not (Test-Path -LiteralPath (Join-Path $RepoRoot 'src\
             else { $reArgs += ('-' + $kv.Key); $reArgs += [string]$kv.Value }
         }
         foreach ($a in $args) { $reArgs += [string]$a }
-        Write-Host '  [OK] Iniciando instalador...' -ForegroundColor Green
+        Write-BootstrapLine -Pct 100 -Status 'Iniciando instalador...'
+        if ($bsCanRewrite -and $null -ne $script:BsTop) {
+            try {
+                $wClear = [Math]::Max(60, [Console]::WindowWidth - 2)
+                [Console]::SetCursorPosition(0, $script:BsTop)
+                Write-Host (' ' * $wClear) -NoNewline
+                [Console]::SetCursorPosition(0, $script:BsTop + 1)
+                Write-Host (' ' * $wClear) -NoNewline
+                [Console]::SetCursorPosition(0, $script:BsTop)
+            } catch { Write-Host '' }
+        }
         & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $extracted.FullName 'install\INSTALADOR.ps1') @reArgs
         $exitCode = $LASTEXITCODE
     } catch {
+        if ($bsCanRewrite -and $null -ne $script:BsTop) {
+            try { [Console]::SetCursorPosition(0, $script:BsTop + 2) } catch { }
+        }
+        Write-Host ''
         Write-Host ("  [ERRO] Falha no bootstrap: " + $_.Exception.Message) -ForegroundColor Red
         Write-Host ("  Baixe manualmente " + $zipUrl + " e execute install\INSTALADOR.ps1.") -ForegroundColor Yellow
         $exitCode = 1
@@ -200,25 +243,150 @@ function Show-Banner {
     Write-Host ('└' + $line + '┘') -ForegroundColor Cyan
 }
 
+$script:ProgressActive = $false
+$script:ProgressTop = -1
+$script:ProgressCanRewrite = $false
+$script:ProgressPct = 0
+$script:ProgressDetail = ''
+$script:ProgressStepTitle = ''
+$script:InstallWarnings = New-Object System.Collections.Generic.List[string]
+$script:InstallModulesSummary = ''
+$script:InstallAgentsSummary = ''
+
+function Get-ConsoleSafeWidth {
+    try { return [Math]::Max(64, [Console]::WindowWidth - 2) } catch { return 78 }
+}
+
+function Init-InstallProgress {
+    if ($VerboseLog) { $script:ProgressActive = $false; return }
+    $script:ProgressCanRewrite = $true
+    try {
+        $null = [Console]::CursorTop
+        $null = [Console]::WindowWidth
+    } catch {
+        $script:ProgressCanRewrite = $false
+    }
+    $script:ProgressActive = $true
+    if ($script:ProgressCanRewrite) {
+        try { [Console]::CursorVisible = $false } catch { }
+        Write-Host ''
+        $script:ProgressTop = [Console]::CursorTop
+        # Reserva exatamente 2 linhas: [linha 0 = barra de progresso] e [linha 1 = item em instalacao]
+        Write-Host ''
+        Write-Host ''
+        try {
+            if ($script:ProgressTop + 1 -ge [Console]::BufferHeight) {
+                $script:ProgressTop = [Math]::Max(0, [Console]::CursorTop - 2)
+            }
+        } catch { }
+    }
+}
+
+function Update-InstallProgress {
+    param(
+        [int]$Percent = -1,
+        [string]$Detail = '',
+        [string]$Spinner = '',
+        [string]$DetailColor = 'Gray'
+    )
+    if ($Percent -ge 0) { $script:ProgressPct = [Math]::Max(0, [Math]::Min(100, $Percent)) }
+    if ($Detail) { $script:ProgressDetail = $Detail }
+    if (-not $script:ProgressActive) { return }
+
+    $barLen = 30
+    $filled = [int][Math]::Round(($script:ProgressPct / 100.0) * $barLen)
+    $bar = ('█' * $filled) + ('░' * ($barLen - $filled))
+    $stepLabel = if ($script:CurrentStep -gt 0) { ("Etapa {0}/{1}" -f $script:CurrentStep, $script:TotalSteps) } else { 'Preparando' }
+    $line1 = ("  [{0}] {1,3}%  ·  {2}  ·  {3}" -f $bar, $script:ProgressPct, $stepLabel, (Get-ElapsedText))
+    $prefix = if ($Spinner) { ("  [{0}] Instalando: " -f $Spinner) } else { '  Instalando: ' }
+    $line2 = $prefix + $(if ($script:ProgressDetail) { $script:ProgressDetail } else { $script:ProgressStepTitle })
+
+    $w = Get-ConsoleSafeWidth
+    if ($line1.Length -gt $w) { $line1 = $line1.Substring(0, $w - 3) + '...' }
+    if ($line2.Length -gt $w) { $line2 = $line2.Substring(0, $w - 3) + '...' }
+
+    if ($script:ProgressCanRewrite -and $script:ProgressTop -ge 0) {
+        try {
+            [Console]::SetCursorPosition(0, $script:ProgressTop)
+            Write-Host ($line1.PadRight($w)) -ForegroundColor Cyan -NoNewline
+            [Console]::SetCursorPosition(0, $script:ProgressTop + 1)
+            Write-Host ($line2.PadRight($w)) -ForegroundColor $DetailColor -NoNewline
+            return
+        } catch {
+            $script:ProgressCanRewrite = $false
+        }
+    }
+    if (-not $Spinner) {
+        Write-Host ("[{0,3}%] {1} — {2}" -f $script:ProgressPct, $stepLabel, $script:ProgressDetail) -ForegroundColor Cyan
+    }
+}
+
+function Finish-InstallProgress {
+    param([string]$FinalMessage = 'Instalação concluída!')
+    if ($script:ProgressActive) {
+        Update-InstallProgress -Percent 100 -Detail $FinalMessage -DetailColor 'Green'
+        if ($script:ProgressCanRewrite -and $script:ProgressTop -ge 0) {
+            try {
+                [Console]::SetCursorPosition(0, $script:ProgressTop + 2)
+                Write-Host ''
+            } catch { Write-Host '' }
+        }
+        $script:ProgressActive = $false
+    }
+    try { [Console]::CursorVisible = $true } catch { }
+}
+
 function Write-Step {
     param([int]$Number, [int]$Total, [string]$Title)
     $script:CurrentStep = $Number
-    $pct = [int][Math]::Min(100, [Math]::Round(($Number / [Math]::Max(1, $Total)) * 100))
-    $filled = [int][Math]::Round(($pct / 100.0) * 14)
-    $bar = ('█' * $filled) + ('░' * (14 - $filled))
-    try {
-        Write-Progress -Id 1 -Activity "$ProductName v$Version" -Status ("Etapa {0}/{1}: {2}" -f $Number, $Total, $Title) -PercentComplete $pct
-    } catch { }
-    Write-Host ''
-    Write-Host ("[{0}] {1,3}%  Etapa {2}/{3} · {4}  ({5})" -f $bar, $pct, $Number, $Total, $Title, (Get-ElapsedText)) -ForegroundColor Cyan
+    $script:ProgressStepTitle = $Title
+    $pct = [int][Math]::Min(99, [Math]::Round((($Number - 1) / [Math]::Max(1, $Total)) * 100) + 4)
+    if ($Number -ge $Total) { $pct = 96 }
     Write-Log ("== Etapa {0}/{1}: {2}" -f $Number, $Total, $Title)
+    if ($script:ProgressActive) {
+        Update-InstallProgress -Percent $pct -Detail $Title -DetailColor 'Gray'
+    } else {
+        $filled = [int][Math]::Round(($pct / 100.0) * 20)
+        $bar = ('█' * $filled) + ('░' * (20 - $filled))
+        Write-Host ''
+        Write-Host ("[{0}] {1,3}%  Etapa {2}/{3} · {4}  ({5})" -f $bar, $pct, $Number, $Total, $Title, (Get-ElapsedText)) -ForegroundColor Cyan
+    }
 }
 
-function Write-Ok([string]$Msg) { Write-Host "  [OK] $Msg" -ForegroundColor Green; Write-Log "[ok] $Msg" }
-function Write-Info([string]$Msg) { Write-Host "  [..] $Msg" -ForegroundColor Gray; Write-Log "[info] $Msg" }
-function Write-Aviso([string]$Msg) { Write-Host "  [!!] $Msg" -ForegroundColor Yellow; Write-Log "[aviso] $Msg" }
+function Write-Ok([string]$Msg) {
+    Write-Log "[ok] $Msg"
+    if ($script:ProgressActive) {
+        Update-InstallProgress -Detail $Msg -DetailColor 'Green'
+    } else {
+        Write-Host "  [OK] $Msg" -ForegroundColor Green
+    }
+}
+function Write-Info([string]$Msg) {
+    Write-Log "[info] $Msg"
+    if ($script:ProgressActive) {
+        Update-InstallProgress -Detail $Msg -DetailColor 'Gray'
+    } else {
+        Write-Host "  [..] $Msg" -ForegroundColor Gray
+    }
+}
+function Write-Aviso([string]$Msg) {
+    Write-Log "[aviso] $Msg"
+    try { [void]$script:InstallWarnings.Add($Msg) } catch { }
+    if ($script:ProgressActive) {
+        Update-InstallProgress -Detail $Msg -DetailColor 'Yellow'
+    } else {
+        Write-Host "  [!!] $Msg" -ForegroundColor Yellow
+    }
+}
 function Fail([string]$Msg) {
-    try { Write-Progress -Id 1 -Activity $ProductName -Completed } catch { }
+    try {
+        if ($script:ProgressActive -and $script:ProgressCanRewrite -and $script:ProgressTop -ge 0) {
+            Update-InstallProgress -Detail ("Erro: " + $Msg) -DetailColor 'Red'
+            [Console]::SetCursorPosition(0, $script:ProgressTop + 2)
+        }
+    } catch { }
+    try { [Console]::CursorVisible = $true } catch { }
+    $script:ProgressActive = $false
     try {
         if ($script:ReopenStatePath) { [void](Restore-ClosedApps -StatePath $script:ReopenStatePath) }
     } catch { }
@@ -286,13 +454,20 @@ function Invoke-Native {
         $proc = Start-Process @spArgs
         $frames = @('|', '/', '-', '\')
         $idx = 0
-        if (-not $canRewrite) { Write-Host ("  [..] {0}..." -f $Label) -ForegroundColor Gray }
+        if ($script:ProgressActive) {
+            Update-InstallProgress -Detail ("{0}..." -f $Label) -Spinner $frames[0] -DetailColor 'DarkCyan'
+        } elseif (-not $canRewrite) {
+            Write-Host ("  [..] {0}..." -f $Label) -ForegroundColor Gray
+        }
         while (-not $proc.HasExited) {
             if ($sw.Elapsed.TotalSeconds -gt $TimeoutSeconds) {
                 try { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } catch { }
                 throw ("Tempo limite de ${TimeoutSeconds}s excedido em: $Label")
             }
-            if ($canRewrite) {
+            if ($script:ProgressActive) {
+                Update-InstallProgress -Detail ("{0}... ({1:0}s)" -f $Label, $sw.Elapsed.TotalSeconds) -Spinner $frames[$idx % 4] -DetailColor 'DarkCyan'
+                $idx++
+            } elseif ($canRewrite) {
                 $msg = ("`r  [{0}] {1}... ({2:0.0}s)   " -f $frames[$idx % 4], $Label, $sw.Elapsed.TotalSeconds)
                 Write-Host -NoNewline $msg -ForegroundColor DarkCyan
                 $idx++
@@ -306,7 +481,7 @@ function Invoke-Native {
         if (Test-Path -LiteralPath $tmpOut) { $combined += @(Get-Content -LiteralPath $tmpOut -ErrorAction SilentlyContinue) }
         if (Test-Path -LiteralPath $tmpErr) { $combined += @(Get-Content -LiteralPath $tmpErr -ErrorAction SilentlyContinue) }
         foreach ($l in $combined) { Write-Log ('  ' + $l) }
-        if ($canRewrite) {
+        if (-not $script:ProgressActive -and $canRewrite) {
             $clear = "`r" + (' ' * 76) + "`r"
             Write-Host -NoNewline $clear
         }
@@ -314,8 +489,10 @@ function Invoke-Native {
             Write-Ok ("{0} ({1:0.1}s)" -f $Label, $sw.Elapsed.TotalSeconds)
         } else {
             Write-Aviso ("{0} retornou codigo {1} ({2:0.1}s)" -f $Label, $code, $sw.Elapsed.TotalSeconds)
-            $tail = @($combined | Where-Object { $_ -and $_.Trim() -ne '' } | Select-Object -Last 12)
-            foreach ($tl in $tail) { Write-Host ('    ' + $tl) -ForegroundColor DarkYellow }
+            if (-not $script:ProgressActive) {
+                $tail = @($combined | Where-Object { $_ -and $_.Trim() -ne '' } | Select-Object -Last 12)
+                foreach ($tl in $tail) { Write-Host ('    ' + $tl) -ForegroundColor DarkYellow }
+            }
         }
         return $code
     } finally {
@@ -505,10 +682,19 @@ function Invoke-PluginCli {
     $timedOut = $false
     $canRewrite = $true
     try { $null = [Console]::CursorLeft } catch { $canRewrite = $false }
-    if ($Label -and -not $canRewrite) { Write-Host ("  [..] {0}..." -f $Label) -ForegroundColor Gray }
+    $hasSingleBar = $false
+    try { $hasSingleBar = [bool]($script:ProgressActive -and (Get-Command Update-InstallProgress -ErrorAction SilentlyContinue)) } catch { $hasSingleBar = $false }
+    if ($Label -and $hasSingleBar) {
+        Update-InstallProgress -Detail ("{0}..." -f $Label) -Spinner $frames[0] -DetailColor 'DarkCyan'
+    } elseif ($Label -and -not $canRewrite) {
+        Write-Host ("  [..] {0}..." -f $Label) -ForegroundColor Gray
+    }
     while (-not $p.WaitForExit(200)) {
         if ($sw.ElapsedMilliseconds -gt $TimeoutMs) { $timedOut = $true; break }
-        if ($Label -and $canRewrite) {
+        if ($Label -and $hasSingleBar) {
+            Update-InstallProgress -Detail ("{0}... ({1:0}s)" -f $Label, $sw.Elapsed.TotalSeconds) -Spinner $frames[$idx % 4] -DetailColor 'DarkCyan'
+            $idx++
+        } elseif ($Label -and $canRewrite) {
             $msg = ("`r  [{0}] {1}... ({2:0}s)   " -f $frames[$idx % 4], $Label, $sw.Elapsed.TotalSeconds)
             Write-Host -NoNewline $msg -ForegroundColor DarkCyan
             $idx++
@@ -525,7 +711,7 @@ function Invoke-PluginCli {
     $err = ''
     try { if ($outTask.Wait(5000)) { $out = [string]$outTask.Result } } catch { }
     try { if ($errTask.Wait(5000)) { $err = [string]$errTask.Result } } catch { }
-    if ($Label -and $canRewrite) { Write-Host -NoNewline ("`r" + (' ' * 90) + "`r") }
+    if ($Label -and -not $hasSingleBar -and $canRewrite) { Write-Host -NoNewline ("`r" + (' ' * 90) + "`r") }
     $sw.Stop()
     $code = 1
     if ($timedOut) {
@@ -723,7 +909,7 @@ if ($Uninstall) {
     } else {
         Write-Info "Dados e credenciais preservados em $DataDir (use -RemoveData para apagar)."
     }
-    try { Write-Progress -Id 1 -Activity $ProductName -Completed } catch { }
+    Finish-InstallProgress -FinalMessage 'Desinstalação concluída!'
     Write-Host ''
     Write-Host ("  Desinstalação concluída em {0}." -f (Get-ElapsedText)) -ForegroundColor Green
     exit 0
@@ -744,6 +930,7 @@ Show-Banner -Subtitle 'Instalador automático · Proxy, Gateway IA e Systray' -M
     'Dados'      = $DataDir
 })
 Write-Log "Inicio da instalacao v$Version (Port=$Port Silent=$Silent Repair=$Repair)"
+Init-InstallProgress
 
 if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot 'src\antigravity_plugin\__main__.py'))) {
     Fail "Arquivos do plugin não encontrados em $RepoRoot. Execute este instalador a partir da pasta do projeto (install\INSTALADOR.ps1)."
@@ -959,7 +1146,7 @@ $agentRows = @(
     @{ Name = 'WorkBuddy AI'; Detected = $workbuddyPresent; Action = $(if ($workbuddyPresent) { 'Sync pela aba Agentes' } else { '—' }) },
     @{ Name = 'Kimi Code'; Detected = $kimiPresent; Action = $(if ($kimiPresent) { 'Sync pela aba Agentes' } else { '—' }) }
 )
-Show-AgentsTable -Agents $agentRows
+if (-not $script:ProgressActive) { Show-AgentsTable -Agents $agentRows }
 
 $useClaude = $claudePresent
 $useOpencode = $opencodePresent
@@ -970,12 +1157,12 @@ Write-Log ("Agentes detectados: Claude=$claudePresent OpenCode=$opencodePresent 
 $sel = @('Antigravity IDE')
 if ($useClaude) { $sel += 'Claude' }
 if ($useOpencode) { $sel += 'OpenCode' }
-Write-Ok ('Integrações ativas: ' + ($sel -join ', '))
+$script:InstallAgentsSummary = ($sel -join ', ')
+Write-Ok ('Integrações ativas: ' + $script:InstallAgentsSummary)
 
 # --- 8.1/10 Instalar modulos ativados e conectar MCP/skills ----------------
 if (-not $NoLaunch -and -not $SkipModules) {
-    Write-Info 'Instalando requisitos de TODOS os módulos ativados e conectando MCP + skills aos agentes (Antigravity, OpenCode, Claude Desktop)...'
-    Write-Info 'Na primeira vez pode levar alguns minutos (downloads via npm/uv). O progresso aparece abaixo.'
+    Update-InstallProgress -Percent 76 -Detail 'Instalando módulos IA ativados e conectando MCP + skills aos agentes...'
     $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('install-modules', '--json') -TimeoutMs 1800000 -Label 'Instalando módulos ativados e conectando MCP + skills'
     $instSummary = $null
     try { $instSummary = $res.Out | ConvertFrom-Json } catch { }
@@ -984,10 +1171,11 @@ if (-not $NoLaunch -and -not $SkipModules) {
         Write-Aviso 'Use o botão "Instalar" na aba Módulos IA da interface para concluir os módulos pendentes.'
     }
     if ($instSummary -and $null -ne $instSummary.installed_count) {
+        $script:InstallModulesSummary = ("{0} instalados · {1} falha(s)" -f $instSummary.installed_count, $instSummary.failed_count)
         Write-Ok ("Módulos instalados: {0} · falhas: {1} · ignorados: {2}" -f $instSummary.installed_count, $instSummary.failed_count, $instSummary.skipped_count)
         foreach ($m in @($instSummary.modules)) {
-            if ($m.ok) { Write-Ok ("  [{0}] {1} — {2}" -f $m.status, $m.id, $m.detail) }
-            else { Write-Aviso ("  [{0}] {1} — {2}" -f $m.status, $m.id, $m.detail) }
+            if ($m.ok) { Write-Log ("[ok] [{0}] {1} — {2}" -f $m.status, $m.id, $m.detail) }
+            else { Write-Aviso ("[{0}] {1} — {2}" -f $m.status, $m.id, $m.detail) }
         }
     } elseif ($res.Code -eq 0) {
         Write-Ok 'Módulos ativados processados; configurações de MCP e skills dos agentes conectadas'
@@ -996,20 +1184,24 @@ if (-not $NoLaunch -and -not $SkipModules) {
     }
     if ($res.Code -ne 0 -and $res.Err) {
         Write-Log ($res.Out + "`n" + $res.Err)
-        $tail = @(($res.Err -split "`r?`n") | Where-Object { $_ -and $_.Trim() -ne '' } | Select-Object -Last 8)
-        foreach ($tl in $tail) { Write-Host ('    ' + $tl.Trim()) -ForegroundColor DarkYellow }
+        if (-not $script:ProgressActive) {
+            $tail = @(($res.Err -split "`r?`n") | Where-Object { $_ -and $_.Trim() -ne '' } | Select-Object -Last 8)
+            foreach ($tl in $tail) { Write-Host ('    ' + $tl.Trim()) -ForegroundColor DarkYellow }
+        }
     }
-    Write-Info 'Testando cada módulo ativado (saúde, executável e ferramenta MCP)...'
+    Update-InstallProgress -Percent 82 -Detail 'Testando cada módulo IA ativado (saúde, executável e MCP)...'
     $resT = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('test-modules', '--json') -TimeoutMs 600000 -Label 'Testando módulos ativados'
     $testSummary = $null
     try { $testSummary = $resT.Out | ConvertFrom-Json } catch { }
     if ($testSummary) {
         if ($testSummary.ok) {
+            $script:InstallModulesSummary = ("{0}/{0} ativos e testados" -f $testSummary.total)
             Write-Ok ("Todos os {0} módulos ativados passaram no teste" -f $testSummary.total)
         } else {
+            $script:InstallModulesSummary = ("{0} ok · {1} falha(s)" -f $testSummary.passed, $testSummary.failed)
             Write-Aviso ("Teste dos módulos: {0} ok · {1} falha(s)" -f $testSummary.passed, $testSummary.failed)
             foreach ($t in @($testSummary.items)) {
-                if (-not $t.ok) { Write-Aviso ("  [{0}] {1} — {2}" -f $t.id, $t.detail, (@($t.tools) -join ', ')) }
+                if (-not $t.ok) { Write-Aviso ("[{0}] {1} — {2}" -f $t.id, $t.detail, (@($t.tools) -join ', ')) }
             }
         }
     } elseif ($resT.Code -eq 0) {
@@ -1070,11 +1262,10 @@ if (-not $liveStatus) {
 }
 if ($liveStatus -and $liveStatus.web_port) { $webPort = [int]$liveStatus.web_port }
 
-try { Write-Progress -Id 1 -Activity $ProductName -Completed } catch { }
+Finish-InstallProgress -FinalMessage ("$ProductName v$Version instalado e validado!")
 
 $w = 66
 $border = '─' * $w
-Write-Host ''
 Write-Host ('┌' + $border + '┐') -ForegroundColor Green
 $okHead = ("  $ProductName v$Version instalado com sucesso!  (" + (Get-ElapsedText) + ")")
 if ($okHead.Length -gt $w) { $okHead = $okHead.Substring(0, $w) }
@@ -1088,6 +1279,12 @@ $summaryRows = @(
     @('Instalação', $InstallDir),
     @('Dados/Logs', $DataDir)
 )
+if ($script:InstallAgentsSummary) {
+    $summaryRows = @(@('Agentes', $script:InstallAgentsSummary)) + $summaryRows
+}
+if ($script:InstallModulesSummary) {
+    $summaryRows = @(@('Módulos IA', $script:InstallModulesSummary)) + $summaryRows
+}
 if ($liveStatus -and $liveStatus.counts) {
     $svcSt = if ($liveStatus.service -and $liveStatus.service.status) { [string]$liveStatus.service.status } else { 'verificando' }
     $summaryRows = @(
@@ -1101,6 +1298,13 @@ foreach ($row in $summaryRows) {
     Write-Host ('│' + $line.PadRight($w) + '│') -ForegroundColor White
 }
 Write-Host ('└' + $border + '┘') -ForegroundColor Green
+if ($script:InstallWarnings.Count -gt 0) {
+    Write-Host ''
+    Write-Host '  Avisos registrados durante a instalação:' -ForegroundColor Yellow
+    foreach ($wn in ($script:InstallWarnings | Select-Object -Unique | Select-Object -First 6)) {
+        Write-Host ("  [!!] {0}" -f $wn) -ForegroundColor Yellow
+    }
+}
 Write-Host ''
 Write-Host '  • O ícone "Antigravity plugin canalqb" está na bandeja (ao lado do relógio).' -ForegroundColor Cyan
 Write-Host '  • Clique esquerdo abre o painel; clique direito abre o menu rápido.' -ForegroundColor Cyan
