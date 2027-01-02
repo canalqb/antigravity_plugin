@@ -63,6 +63,12 @@ class McpBridgeTests(unittest.TestCase):
                                          "params": {"name": "inexistente", "arguments": {}}})
         self.assertEqual(res["error"]["code"], -32601)
 
+    def test_opencode_mcp_entry_has_generous_timeout(self):
+        from antigravity_plugin import agent_tools
+        entry = agent_tools._opencode_mcp_entry()
+        self.assertEqual(entry["timeout"], 120000)
+        self.assertTrue(entry["enabled"])
+
     def test_stdio_responds_with_newline_delimited_json(self):
         """Clientes MCP (OpenCode/Claude) exigem JSON por linha, sem Content-Length."""
         env = dict(os.environ)
