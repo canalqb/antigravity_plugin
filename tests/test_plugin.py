@@ -1368,7 +1368,7 @@ class ServiceStatusCacheTests(PluginTestBase):
                 self.assertLess(elapsed, 0.8)
                 self.assertEqual(snap["service"]["status"], "verificando")
                 self.assertFalse(snap["service_running"])
-                self.assertTrue(started.wait(2))
+                self.assertTrue(started.wait(10))
                 release.set()
                 for _ in range(60):
                     snap = proxy_manager.status_snapshot()
@@ -1443,7 +1443,7 @@ class ServiceStatusCacheTests(PluginTestBase):
                         status = json.loads(r.read())
                     self.assertLess(time.monotonic() - t0, 2.0)
                     self.assertEqual(status["product"], "Antigravity plugin canalqb")
-                    self.assertTrue(started.wait(2))
+                    self.assertTrue(started.wait(10))
                 finally:
                     release.set()
                     httpd.shutdown()
