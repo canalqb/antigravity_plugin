@@ -807,6 +807,7 @@ def _opencode_mcp_entry() -> dict[str, Any]:
         "command": [base["command"], *base["args"]],
         "environment": dict(base["env"]),
         "enabled": True,
+        "timeout": 120000,
     }
 
 
