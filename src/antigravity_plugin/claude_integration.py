@@ -258,8 +258,12 @@ def register_mcp(restart_app: bool = True) -> dict:
         primary = Path(os.path.expandvars(r"%APPDATA%\Claude\claude_desktop_config.json"))
 
     targets: list[Path] = [primary]
-    # Pacote Windows Store (MSIX) do Claude Desktop, quando instalado
+    # Claude Desktop 3P (%LOCALAPPDATA%\Claude-3p\claude_desktop_config.json)
     localapp = Path(os.environ.get("LOCALAPPDATA") or "")
+    claude_3p_cfg = localapp / "Claude-3p" / "claude_desktop_config.json"
+    if claude_3p_cfg.parent.is_dir() and claude_3p_cfg not in targets:
+        targets.append(claude_3p_cfg)
+    # Pacote Windows Store (MSIX) do Claude Desktop, quando instalado
     pkg_dir = localapp / "Packages"
     if pkg_dir.is_dir():
         try:
@@ -305,7 +309,78 @@ def register_mcp(restart_app: bool = True) -> dict:
     return out
 
 
-def integrate(validate: bool = True, restart_app: bool = True, allow_unvalidated: bool = False) -> dict:
+def sync_gateway_url() -> dict:
+    """Atualiza rapidamente URL do gateway e autenticacao estatica no Claude CLI e Desktop 3P.
+
+    Seguro para rodar na inicializacao do servidor (inclusive quando a porta local muda de 50998
+    para outra porta livre), sem reiniciar o Claude Desktop nem disparar chamadas HTTP externas.
+    """
+    url = GATEWAY % proxy_manager.get_web_port()
+    out: dict[str, Any] = {"ok": True, "gateway": url, "cli_updated": False, "desktop_updated": False}
+
+    cli_path = detect_cli_settings()
+    if cli_path:
+        try:
+            data = json.loads(cli_path.read_text(encoding="utf-8"))
+            env = data.get("env") if isinstance(data.get("env"), dict) else None
+            if env is not None:
+                cur_base = str(env.get("ANTHROPIC_BASE_URL") or env.get("ANTHROPIC_API_BASE_URL") or "")
+                if cur_base.startswith("http://127.0.0.1:") or cur_base.startswith("http://localhost:"):
+                    changed = False
+                    for key in ("ANTHROPIC_BASE_URL", "ANTHROPIC_API_BASE_URL", "CLAUDE_AGENT_API_BASE_URL"):
+                        if env.get(key) != url:
+                            env[key] = url
+                            changed = True
+                    if not env.get("ANTHROPIC_API_KEY"):
+                        env["ANTHROPIC_API_KEY"] = PLACEHOLDER_KEY
+                        changed = True
+                    if changed:
+                        _backup(cli_path)
+                        _write_json(cli_path, data)
+                        out["cli_updated"] = True
+        except Exception:
+            pass
+
+    profile = detect_desktop_profile()
+    if profile:
+        cfg_path, _meta_path, cfg = profile
+        try:
+            cur_base = str(cfg.get("inferenceGatewayBaseUrl") or "")
+            is_local = (
+                cur_base.startswith("http://127.0.0.1:")
+                or cur_base.startswith("http://localhost:")
+                or str(cfg.get("inferenceProvider") or "") == "gateway"
+            )
+            if is_local:
+                changed = False
+                if cfg.get("inferenceGatewayBaseUrl") != url:
+                    cfg["inferenceGatewayBaseUrl"] = url
+                    changed = True
+                if cfg.get("inferenceProvider") != "gateway":
+                    cfg["inferenceProvider"] = "gateway"
+                    changed = True
+                if cfg.get("inferenceCredentialKind") != "static":
+                    cfg["inferenceCredentialKind"] = "static"
+                    changed = True
+                if cfg.get("inferenceGatewayAuthScheme") != "x-api-key":
+                    cfg["inferenceGatewayAuthScheme"] = "x-api-key"
+                    changed = True
+                if not cfg.get("inferenceGatewayApiKey"):
+                    cfg["inferenceGatewayApiKey"] = PLACEHOLDER_KEY
+                    changed = True
+                if cfg.get("modelDiscoveryEnabled") is not False:
+                    cfg["modelDiscoveryEnabled"] = False
+                    changed = True
+                if changed:
+                    _backup(cfg_path)
+                    _write_json(cfg_path, cfg)
+                    out["desktop_updated"] = True
+        except Exception:
+            pass
+    return out
+
+
+def integrate(validate: bool = True, restart_app: bool = True, allow_unvalidated: bool = True) -> dict:
     """Aplica a integracao Claude CLI + Desktop; segura para reexecutar."""
     db.init_db()
     result: dict[str, Any] = {"ok": True, "gateway": GATEWAY % proxy_manager.get_web_port()}
@@ -316,7 +391,7 @@ def integrate(validate: bool = True, restart_app: bool = True, allow_unvalidated
         saved = json.loads(db.get_setting("anthropic_route_map", "{}") or "{}")
     except Exception:
         saved = {}
-    if isinstance(saved, dict) and len(saved) >= 10 and all(v in by_ext for v in saved.values()):
+    if isinstance(saved, dict) and len(saved) >= 3 and all(v in by_ext for v in saved.values()):
         route_map = {k: v for k, v in saved.items() if v in by_ext}
         entries = []
         for name, ext in route_map.items():
@@ -336,9 +411,10 @@ def integrate(validate: bool = True, restart_app: bool = True, allow_unvalidated
     result["route_map_count"] = len(route_map)
     result["entries"] = [e["labelOverride"] for e in entries]
     result["validated"] = validated
-    db.set_setting("anthropic_route_map", json.dumps(route_map, ensure_ascii=False), "claude_integration")
-    db.set_setting("anthropic_default_model", next(iter(route_map.values()), providers.DEFAULT_ANTHROPIC_MODEL),
-                   "claude_integration")
+    if route_map:
+        db.set_setting("anthropic_route_map", json.dumps(route_map, ensure_ascii=False), "claude_integration")
+        db.set_setting("anthropic_default_model", next(iter(route_map.values()), providers.DEFAULT_ANTHROPIC_MODEL),
+                       "claude_integration")
 
     # Claude Code CLI
     cli_path = detect_cli_settings()
@@ -372,7 +448,8 @@ def integrate(validate: bool = True, restart_app: bool = True, allow_unvalidated
             cfg["inferenceCredentialKind"] = "static"
             cfg["inferenceProvider"] = "gateway"
             cfg["inferenceGatewayApiKey"] = PLACEHOLDER_KEY
-            cfg["inferenceModels"] = entries
+            if entries:
+                cfg["inferenceModels"] = entries
             cfg["modelDiscoveryEnabled"] = False
             _write_json(cfg_path, cfg)
             meta_backup = ""

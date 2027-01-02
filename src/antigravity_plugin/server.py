@@ -72,6 +72,32 @@ SKILL_HUBS: list[dict[str, str]] = [
 ]
 
 
+_OAUTH_LOCK = threading.Lock()
+_OAUTH_DEVICES: dict[str, dict[str, Any]] = {}
+
+
+def _oauth_base_url(handler: Any) -> str:
+    host = (handler.headers.get("Host") or "").strip()
+    if host.startswith(("127.0.0.1:", "localhost:", "[::1]:")):
+        return "http://" + host
+    return "http://127.0.0.1:%d" % proxy_manager.get_web_port()
+
+
+def _oauth_read_params(handler: Any) -> dict[str, str]:
+    length = int(handler.headers.get("Content-Length") or "0")
+    raw = handler.rfile.read(min(length, 65536)).decode("utf-8", errors="replace") if length > 0 else ""
+    ctype = (handler.headers.get("Content-Type") or "").lower()
+    if "application/json" in ctype or raw.lstrip().startswith("{"):
+        try:
+            data = json.loads(raw) if raw.strip() else {}
+            if isinstance(data, dict):
+                return {str(k): str(v) for k, v in data.items() if v is not None}
+        except Exception:
+            pass
+    parsed = urllib.parse.parse_qs(raw, keep_blank_values=True)
+    return {str(k): str(v[0]) for k, v in parsed.items() if v}
+
+
 def _load_skills_catalog() -> dict[str, Any]:
     """Le o catalogo de habilidades uma vez e reaproveita enquanto o arquivo nao muda."""
     try:
@@ -820,6 +846,60 @@ class Handler(BaseHTTPRequestHandler):
                 from . import editors
                 self._json(editors.editors_state())
                 return
+            if path in ("/.well-known/oauth-authorization-server", "/.well-known/openid-configuration"):
+                base = _oauth_base_url(self)
+                self._json({
+                    "issuer": base,
+                    "authorization_endpoint": base + "/oauth/authorize",
+                    "device_authorization_endpoint": base + "/oauth/device/code",
+                    "token_endpoint": base + "/oauth/token",
+                    "userinfo_endpoint": base + "/oauth/userinfo",
+                    "grant_types_supported": [
+                        "urn:ietf:params:oauth:grant-type:device_code",
+                        "authorization_code",
+                        "refresh_token",
+                    ],
+                    "response_types_supported": ["code"],
+                    "scopes_supported": ["openid", "profile", "email", "user:inference", "user:profile"],
+                    "token_endpoint_auth_methods_supported": ["none", "client_secret_post"],
+                    "code_challenge_methods_supported": ["S256", "plain"],
+                })
+                return
+            if path in ("/oauth/device/verify", "/oauth/authorize"):
+                user_code = ((qs.get("user_code") or [""])[0] or "").strip()
+                redirect_uri = ((qs.get("redirect_uri") or [""])[0] or "").strip()
+                state_val = ((qs.get("state") or [""])[0] or "").strip()
+                if path == "/oauth/authorize" and redirect_uri and redirect_uri.startswith(("http://127.0.0.1:", "http://localhost:", "claude://")):
+                    sep = "&" if "?" in redirect_uri else "?"
+                    loc = "%s%scode=antigravity-local-code%s" % (
+                        redirect_uri, sep, ("&state=" + urllib.parse.quote(state_val)) if state_val else ""
+                    )
+                    self.send_response(302)
+                    self.send_header("Location", loc)
+                    self.end_headers()
+                    return
+                with _OAUTH_LOCK:
+                    for dev in _OAUTH_DEVICES.values():
+                        if not user_code or dev.get("user_code") == user_code:
+                            dev["approved"] = True
+                html = (
+                    "<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'>"
+                    "<title>Login local — Antigravity CanalQb</title></head>"
+                    "<body style='font-family:system-ui,sans-serif;max-width:520px;margin:48px auto;padding:24px'>"
+                    "<h2>Login local aprovado</h2>"
+                    "<p>O gateway local <strong>Antigravity plugin canalqb</strong> autorizou o acesso do Claude Desktop neste computador.</p>"
+                    "<p>Você pode fechar esta aba e voltar para o Claude Desktop.</p>"
+                    "</body></html>"
+                )
+                self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
+                return
+            if path == "/oauth/userinfo":
+                self._json({
+                    "sub": "antigravity-local-user",
+                    "name": "Antigravity CanalQb (Local)",
+                    "email": "local@antigravity.canalqb.com.br",
+                })
+                return
             if path == "/api/opencode":
                 from . import opencode_integration
                 self._json(opencode_integration.state())
@@ -1243,6 +1323,53 @@ class Handler(BaseHTTPRequestHandler):
                     "session": user_reports.session_public(session) if session else None,
                 }
                 self._json(body, headers=hdrs)
+                return
+            if path == "/oauth/device/code" and method == "POST":
+                if self._client_ip() not in ("127.0.0.1", "::1", ""):
+                    raise ApiError(403, "Somente loopback local")
+                import secrets as _sec
+                params = _oauth_read_params(self)
+                base = _oauth_base_url(self)
+                device_code = "agdev_" + _sec.token_urlsafe(24)
+                user_code = "%04d-%04d" % (_sec.randbelow(10000), _sec.randbelow(10000))
+                scope = params.get("scope") or "user:inference"
+                with _OAUTH_LOCK:
+                    now_ts = time.time()
+                    for k in [k for k, v in _OAUTH_DEVICES.items() if now_ts - v.get("created_at", 0) > 900]:
+                        _OAUTH_DEVICES.pop(k, None)
+                    _OAUTH_DEVICES[device_code] = {
+                        "user_code": user_code,
+                        "scope": scope,
+                        "approved": True,
+                        "created_at": now_ts,
+                    }
+                self._json({
+                    "device_code": device_code,
+                    "user_code": user_code,
+                    "verification_uri": base + "/oauth/device/verify",
+                    "verification_uri_complete": base + "/oauth/device/verify?user_code=" + user_code,
+                    "expires_in": 600,
+                    "interval": 1,
+                })
+                return
+            if path == "/oauth/token" and method == "POST":
+                if self._client_ip() not in ("127.0.0.1", "::1", ""):
+                    raise ApiError(403, "Somente loopback local")
+                params = _oauth_read_params(self)
+                scope = params.get("scope") or "user:inference"
+                dev_code = params.get("device_code") or ""
+                if dev_code:
+                    with _OAUTH_LOCK:
+                        entry = _OAUTH_DEVICES.get(dev_code)
+                    if entry and entry.get("scope"):
+                        scope = entry["scope"]
+                self._json({
+                    "access_token": "antigravity-local",
+                    "token_type": "Bearer",
+                    "expires_in": 86400,
+                    "refresh_token": "antigravity-local-refresh",
+                    "scope": scope,
+                })
                 return
             if path == "/api/auth/logout" and method == "POST":
                 token = self._session_token()
@@ -1898,6 +2025,11 @@ def make_server(host: str = "127.0.0.1", port: int | None = None) -> ThreadingHT
                 _sync()
             except Exception:
                 pass
+    try:
+        from . import claude_integration
+        claude_integration.sync_gateway_url()
+    except Exception:
+        pass
     httpd.daemon_threads = True
     httpd.restart_requested = threading.Event()
     httpd.update_requested = threading.Event()
