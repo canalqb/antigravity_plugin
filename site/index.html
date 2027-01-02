@@ -1028,7 +1028,8 @@ function providerLogoUrl(p){
       const stripped=parts.length>2 && /^(www|studio|api|router|inference|integrate|models|gateway|open|console|platform|build|cloud|ai|docs|developers)$/.test(parts[0])
         ? parts.slice(1).join(".")
         : host;
-      const rootHost=FAVICON_HOST_ALIASES[stripped] || FAVICON_HOST_ALIASES[host] || stripped;
+      const aliases=(typeof FAVICON_HOST_ALIASES!=="undefined" && FAVICON_HOST_ALIASES) ? FAVICON_HOST_ALIASES : {};
+      const rootHost=aliases[stripped] || aliases[host] || stripped;
       return "https://www.google.com/s2/favicons?domain="+encodeURIComponent(rootHost)+"&sz=64";
     }catch(e){}
   }
