@@ -3921,11 +3921,12 @@ function copyText(txt, btn){
     if(btn){ const old=btn.innerHTML; btn.textContent="Copiado!"; setTimeout(()=>{btn.innerHTML=old;},1500); }
   }catch(e){ toast("Não foi possível copiar; selecione o texto manualmente.","err"); }
 }
+const WEB_PORT_CANDIDATES = [50998, 50997, 50996, 50995, 50994, 50993, 50992, 50991, 50990, 51001, 51002, 51003, 51004, 51005];
 async function checkBackend(timeoutMs){
   const ms = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 3500;
-  const probe = async (base)=>{
+  const probe = async (base, limitMs)=>{
     try{
-      const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(), ms);
+      const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(), limitMs || ms);
       const opt={signal: ctrl.signal, cache:"no-store"};
       if(!LOCAL_HOST){ opt.mode="cors"; opt.targetAddressSpace="loopback"; }
       const r=await fetch(base + "/api/status", opt);
@@ -3934,24 +3935,31 @@ async function checkBackend(timeoutMs){
       if(typeof r.json==="function"){
         try{
           const data=await r.json();
-          if(data && typeof data==="object"){
-            if("product" in data && !String(data.product||"").toLowerCase().includes("antigravity")) return false;
-            if(data.counts && typeof state!=="undefined") state.status=data;
-          }
-        }catch(e){}
+          if(!data || typeof data!=="object") return false;
+          if("product" in data && !String(data.product||"").toLowerCase().includes("antigravity")) return false;
+          if(data.counts && typeof state!=="undefined") state.status=data;
+        }catch(e){ return false; }
       }
       return true;
     }catch(e){ return false; }
   };
-  if(await probe(API_BASE)){
+  if(await probe(API_BASE, ms)){
     try{ if(!LOCAL_HOST && API_BASE) localStorage.setItem("apc_api_base", API_BASE); }catch(e){}
     return true;
   }
-  const defBase="http://127.0.0.1:50998";
-  if(!LOCAL_HOST && API_BASE && API_BASE!==defBase && await probe(defBase)){
-    API_BASE=defBase;
-    try{ localStorage.setItem("apc_api_base", API_BASE); }catch(e){}
-    return true;
+  if(!LOCAL_HOST){
+    // Se a porta padrao (50998) estiver ocupada por outro app (ex.: WorkBuddy), descobre
+    // automaticamente em qual porta livre da faixa o plugin local subiu.
+    const candidates = WEB_PORT_CANDIDATES
+      .map(p => "http://127.0.0.1:" + p)
+      .filter(b => b !== API_BASE);
+    const results = await Promise.all(candidates.map(async b => (await probe(b, Math.min(ms, 2200))) ? b : ""));
+    const found = results.find(Boolean);
+    if(found){
+      API_BASE = found;
+      try{ localStorage.setItem("apc_api_base", API_BASE); }catch(e){}
+      return true;
+    }
   }
   return false;
 }

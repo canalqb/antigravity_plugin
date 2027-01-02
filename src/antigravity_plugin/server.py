@@ -1060,6 +1060,28 @@ class Handler(BaseHTTPRequestHandler):
                     "Content-Disposition": 'attachment; filename="%s"' % filename,
                 })
                 return
+            if path == "/api/logs":
+                from . import activity_log
+                self._json(activity_log.dashboard(
+                    category=(qs.get("category") or [""])[0],
+                    level=(qs.get("level") or [""])[0],
+                    q=(qs.get("q") or [""])[0],
+                    limit=(qs.get("limit") or [activity_log.DEFAULT_LIMIT])[0],
+                ))
+                return
+            if path == "/api/logs/export":
+                from . import activity_log
+                raw, filename, content_type = activity_log.export_log(
+                    fmt=(qs.get("format") or ["json"])[0],
+                    category=(qs.get("category") or [""])[0],
+                    level=(qs.get("level") or [""])[0],
+                    q=(qs.get("q") or [""])[0],
+                    limit=(qs.get("limit") or [activity_log.MAX_EXPORT])[0],
+                )
+                self._send(200, raw, content_type, headers={
+                    "Content-Disposition": 'attachment; filename="%s"' % filename,
+                })
+                return
             if path == "/api/about":
                 self._json({
                     "product": paths.PRODUCT_NAME, "version": paths.version(), "publisher": paths.PUBLISHER,
@@ -1265,6 +1287,44 @@ class Handler(BaseHTTPRequestHandler):
                 self._require_local_admin(data, require_confirm=False)
                 deleted = monitor.clear_logs()
                 self._json({"ok": True, "deleted": deleted})
+                return
+            if path == "/api/logs/client" and method == "POST":
+                data = self._read_json()
+                origin = str(self.headers.get("Origin") or "").strip().lower()
+                if origin and origin not in self.ALLOWED_ORIGINS and not origin.startswith(("http://127.0.0.1:", "http://localhost:")):
+                    raise ApiError(403, "Origem nao autorizada")
+                from . import activity_log
+                ev = activity_log.record(
+                    category=str(data.get("category") or "site"),
+                    message=str(data.get("message") or "Evento do site"),
+                    level=str(data.get("level") or "info"),
+                    source=str(data.get("source") or "site"),
+                    detail=str(data.get("detail") or "")[:1500],
+                    module=str(data.get("module") or "site")[:120],
+                )
+                self._json({"ok": True, "time": ev.get("time"), "category": ev.get("category")})
+                return
+            if path == "/api/logs/clear" and method == "POST":
+                data = self._read_json()
+                self._require_local_admin(data, require_confirm=False)
+                from . import activity_log
+                deleted = activity_log.clear_logs()
+                self._json({"ok": True, "deleted": deleted})
+                return
+            if path == "/api/logs/report-errors" and method == "POST":
+                data = self._read_json()
+                self._require_local_admin(data, require_confirm=False)
+                from . import activity_log
+                token = self._session_token()
+                csrf = (self.headers.get("X-CSRF-Token") or data.get("csrf_token") or "").strip()
+                desc = activity_log.report_errors_text()
+                res = user_reports.submit_report(token, csrf, "Logs", desc, ip=self._client_ip())
+                if res.get("ok"):
+                    self._json({"ok": True, "message": res.get("message") or user_reports.SUCCESS_REPORT_MSG})
+                    return
+                err = res.get("error") or ""
+                hdrs = self._report_cookie_header("", 0) if err == "unauthenticated" else None
+                self._json(_report_public_result(res), _report_error_status(err), headers=hdrs)
                 return
             if path == "/api/monitor/report" and method == "POST":
                 data = self._read_json()
@@ -1771,10 +1831,56 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "Erro interno (%s)" % type(exc).__name__}, 500)
 
 
+class _LocalHTTPServer(ThreadingHTTPServer):
+    """Servidor HTTP local que nao rouba nem compartilha portas ja ocupadas no Windows."""
+
+    allow_reuse_address = os.name != "nt"
+
+
+def _bind_local_server(host: str, requested_port: int | None) -> tuple[ThreadingHTTPServer, int]:
+    """Abre o listener na porta pedida ou cai automaticamente para a proxima porta livre da faixa."""
+    if requested_port is not None and int(requested_port) == 0:
+        httpd = _LocalHTTPServer((host, 0), Handler)
+        return httpd, int(httpd.server_address[1])
+
+    preferred = int(requested_port) if (requested_port is not None and int(requested_port) > 0) else proxy_manager.get_web_port()
+    forbidden = {proxy_manager.get_port(), 11434}
+    candidates: list[int] = []
+    for p in (preferred, *proxy_manager.WEB_PORT_CANDIDATES):
+        if p not in candidates and p not in forbidden and 1024 <= p <= 65535:
+            candidates.append(p)
+    last_err: OSError | None = None
+    for cand in candidates:
+        if proxy_manager.port_in_use(cand, host):
+            continue
+        try:
+            httpd = _LocalHTTPServer((host, cand), Handler)
+            return httpd, int(httpd.server_address[1])
+        except OSError as exc:
+            last_err = exc
+            continue
+    # Ultimo recurso se toda a faixa fixa estiver ocupada: porta livre do SO.
+    try:
+        httpd = _LocalHTTPServer((host, 0), Handler)
+        return httpd, int(httpd.server_address[1])
+    except OSError:
+        if last_err is not None:
+            raise last_err
+        raise
+
+
 def make_server(host: str = "127.0.0.1", port: int | None = None) -> ThreadingHTTPServer:
     db.init_db()
+    configured_port = proxy_manager.get_web_port()
+    httpd, bound_port = _bind_local_server(host, port)
+    port_changed = bool(port != 0 and bound_port != configured_port)
+    if port_changed:
+        try:
+            db.set_setting("web_port", str(bound_port), "auto_port")
+        except Exception:
+            pass
     try:
-        if providers.deduplicate_credentials() > 0:
+        if providers.deduplicate_credentials() > 0 or port_changed:
             proxy_manager.write_addon_models()
     except Exception:
         pass
@@ -1792,11 +1898,21 @@ def make_server(host: str = "127.0.0.1", port: int | None = None) -> ThreadingHT
                 _sync()
             except Exception:
                 pass
-    port = int(port or proxy_manager.get_web_port())
-    httpd = ThreadingHTTPServer((host, port), Handler)
     httpd.daemon_threads = True
     httpd.restart_requested = threading.Event()
     httpd.update_requested = threading.Event()
+    try:
+        from . import activity_log
+        msg = "Servidor local iniciado na porta %s" % bound_port
+        if port_changed:
+            msg += " (porta anterior %s ocupada por outro aplicativo)" % configured_port
+        activity_log.log_service(
+            msg,
+            detail="Interface e API locais em execucao",
+            source="server",
+        )
+    except Exception:
+        pass
     proxy_manager.prewarm_service_status()
     return httpd
 
@@ -1992,27 +2108,55 @@ def serve_forever(port: int | None = None) -> None:
 
 
 def is_serving(port: int | None = None) -> bool:
+    """True apenas se a porta responder HTTP 200 com JSON valido do Antigravity plugin canalqb."""
     import urllib.request
 
     port = int(port or proxy_manager.get_web_port())
     try:
         with urllib.request.urlopen("http://127.0.0.1:%d/api/status" % port, timeout=1.5) as r:
-            return r.status == 200
+            if r.status != 200:
+                return False
+            raw = r.read(65536).decode("utf-8", errors="replace")
+            data = json.loads(raw)
+            return isinstance(data, dict) and "antigravity" in str(data.get("product") or "").lower()
     except Exception:
         return False
 
 
-def ensure_server() -> str:
-    """Garante o servidor da UI rodando em segundo plano; devolve a URL.
+def find_running_web_port() -> int | None:
+    """Localiza em qual porta o servidor do plugin ja esta respondendo."""
+    seen: list[int] = []
+    for cand in (proxy_manager.get_web_port(), *proxy_manager.WEB_PORT_CANDIDATES):
+        if cand not in seen:
+            seen.append(cand)
+    for cand in seen:
+        if is_serving(cand):
+            return cand
+    return None
 
-    Antes de lancar um novo processo aguarda a trava de copia do atualizador em segundo plano
-    (para nao subir no meio de uma copia de arquivos) e, ao iniciar com sucesso, limpa o
-    pending_restart porque o servidor novo ja carregou o codigo atualizado.
+
+def ensure_server() -> str:
+    """Garante o servidor da UI rodando em segundo plano; devolve a URL ativa.
+
+    Se a porta padrao (50998) estiver ocupada por outro aplicativo (ex.: WorkBuddy),
+    seleciona automaticamente a proxima porta livre, salva em web_port e sobe o servidor.
     """
-    port = proxy_manager.get_web_port()
+    running_port = find_running_web_port()
+    if running_port is not None:
+        if running_port != proxy_manager.get_web_port():
+            try:
+                db.set_setting("web_port", str(running_port), "auto_port")
+            except Exception:
+                pass
+        return "http://127.0.0.1:%d/" % running_port
+
+    port = proxy_manager.pick_available_web_port(proxy_manager.get_web_port())
+    if port != proxy_manager.get_web_port():
+        try:
+            db.set_setting("web_port", str(port), "auto_port")
+        except Exception:
+            pass
     url = "http://127.0.0.1:%d/" % port
-    if is_serving(port):
-        return url
     import subprocess
     import sys
     import time
@@ -2044,13 +2188,18 @@ def ensure_server() -> str:
                              creationflags=creation, close_fds=True)
     except Exception:
         return url
-    started = False
+    started_port: int | None = None
     for _ in range(40):
         time.sleep(0.25)
         if is_serving(port):
-            started = True
+            started_port = port
             break
-    if started:
+        cur = proxy_manager.get_web_port()
+        if cur != port and is_serving(cur):
+            started_port = cur
+            break
+    if started_port is not None:
+        url = "http://127.0.0.1:%d/" % started_port
         try:
             from . import updater
             updater.clear_pending_restart()

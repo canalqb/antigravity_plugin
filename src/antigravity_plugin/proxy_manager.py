@@ -33,6 +33,12 @@ def _addon_data_dir() -> Path:
     return p
 
 
+WEB_PORT_CANDIDATES: tuple[int, ...] = (
+    50998, 50997, 50996, 50995, 50994, 50993, 50992, 50991, 50990,
+    51001, 51002, 51003, 51004, 51005,
+)
+
+
 def get_port() -> int:
     try:
         return int(db.get_setting("access_port", "50999"))
@@ -59,13 +65,48 @@ def port_in_use(port: int, host: str = "127.0.0.1") -> bool:
 
 
 def port_is_free(port: int, host: str = "127.0.0.1") -> bool:
+    if port_in_use(port, host):
+        return False
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if os.name == "nt":
+            if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                try:
+                    s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+                except OSError:
+                    pass
+        else:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         s.bind((host, int(port)))
         return True
     except OSError:
         return False
+    finally:
+        s.close()
+
+
+def pick_available_web_port(preferred: int | None = None, host: str = "127.0.0.1") -> int:
+    """Escolhe uma porta livre para a API/UI local sem colidir com o proxy do IDE nem com outros apps."""
+    forbidden = {get_port(), 11434}
+    order: list[int] = []
+    if preferred is not None and int(preferred) > 0:
+        order.append(int(preferred))
+    cur = get_web_port()
+    if cur not in order:
+        order.append(cur)
+    for cand in WEB_PORT_CANDIDATES:
+        if cand not in order:
+            order.append(cand)
+    for cand in order:
+        if cand in forbidden or cand < 1024 or cand > 65535:
+            continue
+        if port_is_free(cand, host):
+            return cand
+    # Ultimo recurso: porta efemera atribuida pelo sistema operacional.
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        s.bind((host, 0))
+        return int(s.getsockname()[1])
     finally:
         s.close()
 

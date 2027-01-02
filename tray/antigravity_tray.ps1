@@ -847,12 +847,13 @@ try {
         try {
             $webPort = 50998
             if ($script:Status -and $script:Status.web_port) { $webPort = [int]$script:Status.web_port }
-            $tcp = New-Object System.Net.Sockets.TcpClient
-            $ar = $tcp.BeginConnect('127.0.0.1', $webPort, $null, $null)
-            $ok = $ar.AsyncWaitHandle.WaitOne(400, $false)
-            if ($ok -and $tcp.Connected) { $tcp.EndConnect($ar); $tcp.Close(); return }
-            try { $tcp.Close() } catch { }
-            Write-TrayLog "Servidor local (porta $webPort) inativo; reiniciando automaticamente..."
+            $alive = $false
+            try {
+                $r = Invoke-WebRequest -Uri ("http://127.0.0.1:$webPort/api/status") -TimeoutSec 2 -UseBasicParsing -ErrorAction Stop
+                if ($r.StatusCode -eq 200 -and ([string]$r.Content) -match '(?i)antigravity') { $alive = $true }
+            } catch { $alive = $false }
+            if ($alive) { return }
+            Write-TrayLog "Servidor local (porta $webPort) inativo ou ocupado por outro app; recuperando automaticamente..."
             [void](Invoke-Cli -CliArgs @('ensure-server'))
         } catch { }
     }

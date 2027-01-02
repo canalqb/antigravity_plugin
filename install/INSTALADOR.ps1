@@ -465,7 +465,14 @@ function Ensure-ClaudeCli {
 }
 
 function Invoke-PluginCli {
-    param([string]$PythonExe, [string]$SourceRoot, [string]$DataDirectory, [string[]]$CliArgs, [int]$TimeoutMs = 180000)
+    param(
+        [string]$PythonExe,
+        [string]$SourceRoot,
+        [string]$DataDirectory,
+        [string[]]$CliArgs,
+        [int]$TimeoutMs = 180000,
+        [string]$Label = ''
+    )
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $PythonExe
     $all = @('-m', 'antigravity_plugin') + $CliArgs
@@ -477,17 +484,58 @@ function Invoke-PluginCli {
     $psi.WorkingDirectory = $SourceRoot
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = $true
+    $psi.RedirectStandardInput = $true
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
     $psi.EnvironmentVariables['PYTHONPATH'] = (Join-Path $SourceRoot 'src')
     $psi.EnvironmentVariables['ANTIGRAVITY_PLUGIN_DATA_DIR'] = $DataDirectory
+    $psi.EnvironmentVariables['PYTHONIOENCODING'] = 'utf-8'
+    $psi.EnvironmentVariables['PYTHONUNBUFFERED'] = '1'
     $p = New-Object System.Diagnostics.Process
     $p.StartInfo = $psi
     [void]$p.Start()
-    $out = $p.StandardOutput.ReadToEnd()
-    $err = $p.StandardError.ReadToEnd()
-    [void]$p.WaitForExit($TimeoutMs)
-    return @{ Code = $p.ExitCode; Out = $out; Err = $err }
+    # Fecha o stdin do filho: nenhum comando interativo (npm/npx/claude) pode ficar esperando o usuario.
+    try { $p.StandardInput.Close() } catch { }
+    # Le stdout e stderr em paralelo para nao travar quando um dos buffers enche.
+    $outTask = $p.StandardOutput.ReadToEndAsync()
+    $errTask = $p.StandardError.ReadToEndAsync()
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $frames = @('|', '/', '-', '\')
+    $idx = 0
+    $timedOut = $false
+    $canRewrite = $true
+    try { $null = [Console]::CursorLeft } catch { $canRewrite = $false }
+    if ($Label -and -not $canRewrite) { Write-Host ("  [..] {0}..." -f $Label) -ForegroundColor Gray }
+    while (-not $p.WaitForExit(200)) {
+        if ($sw.ElapsedMilliseconds -gt $TimeoutMs) { $timedOut = $true; break }
+        if ($Label -and $canRewrite) {
+            $msg = ("`r  [{0}] {1}... ({2:0}s)   " -f $frames[$idx % 4], $Label, $sw.Elapsed.TotalSeconds)
+            Write-Host -NoNewline $msg -ForegroundColor DarkCyan
+            $idx++
+        }
+    }
+    if ($timedOut) {
+        try { & taskkill.exe /F /T /PID $p.Id 2>$null | Out-Null } catch { }
+        try { if (-not $p.HasExited) { $p.Kill() } } catch { }
+        try { [void]$p.WaitForExit(5000) } catch { }
+    } else {
+        try { $p.WaitForExit() } catch { }
+    }
+    $out = ''
+    $err = ''
+    try { if ($outTask.Wait(5000)) { $out = [string]$outTask.Result } } catch { }
+    try { if ($errTask.Wait(5000)) { $err = [string]$errTask.Result } } catch { }
+    if ($Label -and $canRewrite) { Write-Host -NoNewline ("`r" + (' ' * 90) + "`r") }
+    $sw.Stop()
+    $code = 1
+    if ($timedOut) {
+        $code = 124
+        $limitText = [int]($TimeoutMs / 1000)
+        $err = ($err.TrimEnd() + "`nTempo limite de ${limitText}s excedido em: $Label (processo encerrado)").Trim()
+    } else {
+        try { $code = [int]$p.ExitCode } catch { $code = 1 }
+    }
+    return @{ Code = $code; Out = $out; Err = $err; TimedOut = $timedOut }
 }
 
 function Stop-TrayProcesses {
@@ -552,7 +600,10 @@ function Wait-LocalApiReady {
         try {
             $r = Invoke-WebRequest -Uri $url -TimeoutSec 2 -UseBasicParsing -ErrorAction Stop
             if ($r.StatusCode -eq 200) {
-                try { return ($r.Content | ConvertFrom-Json) } catch { return $true }
+                try {
+                    $obj = $r.Content | ConvertFrom-Json
+                    if ($obj -and ([string]$obj.product) -match '(?i)antigravity') { return $obj }
+                } catch { }
             }
         } catch { }
         Start-Sleep -Milliseconds 350
@@ -924,9 +975,14 @@ Write-Ok ('Integrações ativas: ' + ($sel -join ', '))
 # --- 8.1/10 Instalar modulos ativados e conectar MCP/skills ----------------
 if (-not $NoLaunch -and -not $SkipModules) {
     Write-Info 'Instalando requisitos de TODOS os módulos ativados e conectando MCP + skills aos agentes (Antigravity, OpenCode, Claude Desktop)...'
-    $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('install-modules', '--json') -TimeoutMs 1800000
+    Write-Info 'Na primeira vez pode levar alguns minutos (downloads via npm/uv). O progresso aparece abaixo.'
+    $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('install-modules', '--json') -TimeoutMs 1800000 -Label 'Instalando módulos ativados e conectando MCP + skills'
     $instSummary = $null
     try { $instSummary = $res.Out | ConvertFrom-Json } catch { }
+    if ($res.TimedOut) {
+        Write-Aviso 'A instalação dos módulos excedeu o tempo limite de 30 minutos e foi interrompida; o instalador continuará sem travar.'
+        Write-Aviso 'Use o botão "Instalar" na aba Módulos IA da interface para concluir os módulos pendentes.'
+    }
     if ($instSummary -and $null -ne $instSummary.installed_count) {
         Write-Ok ("Módulos instalados: {0} · falhas: {1} · ignorados: {2}" -f $instSummary.installed_count, $instSummary.failed_count, $instSummary.skipped_count)
         foreach ($m in @($instSummary.modules)) {
@@ -935,11 +991,16 @@ if (-not $NoLaunch -and -not $SkipModules) {
         }
     } elseif ($res.Code -eq 0) {
         Write-Ok 'Módulos ativados processados; configurações de MCP e skills dos agentes conectadas'
-    } else {
+    } elseif (-not $res.TimedOut) {
         Write-Aviso 'Instalação automática de alguns módulos não concluída; use o botão "Token" e "Instalar" na aba Módulos IA da interface.'
     }
+    if ($res.Code -ne 0 -and $res.Err) {
+        Write-Log ($res.Out + "`n" + $res.Err)
+        $tail = @(($res.Err -split "`r?`n") | Where-Object { $_ -and $_.Trim() -ne '' } | Select-Object -Last 8)
+        foreach ($tl in $tail) { Write-Host ('    ' + $tl.Trim()) -ForegroundColor DarkYellow }
+    }
     Write-Info 'Testando cada módulo ativado (saúde, executável e ferramenta MCP)...'
-    $resT = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('test-modules', '--json') -TimeoutMs 600000
+    $resT = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('test-modules', '--json') -TimeoutMs 600000 -Label 'Testando módulos ativados'
     $testSummary = $null
     try { $testSummary = $resT.Out | ConvertFrom-Json } catch { }
     if ($testSummary) {
@@ -953,6 +1014,8 @@ if (-not $NoLaunch -and -not $SkipModules) {
         }
     } elseif ($resT.Code -eq 0) {
         Write-Ok 'Módulos ativados testados'
+    } elseif ($resT.TimedOut) {
+        Write-Aviso 'O teste dos módulos excedeu o tempo limite; o instalador continuará. Veja a aba Módulos IA depois.'
     } else {
         Write-Aviso 'Não foi possível testar todos os módulos agora; veja a aba Módulos IA.'
     }
@@ -967,7 +1030,10 @@ if ($NoLaunch) {
     if ($res.Code -eq 0) { Write-Ok "Proxy local iniciado na porta $Port" } else { Write-Aviso 'Proxy não iniciou de imediato; a systray tentará novamente.' }
 
     $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('ensure-server')
-    if ($res.Code -eq 0) { Write-Ok 'Servidor da API local iniciado' } else { Write-Aviso 'Servidor local levou mais tempo para subir; validando na próxima etapa.' }
+    if ($res.Code -eq 0) {
+        if ($res.Out -match '127\.0\.0\.1:(\d+)') { $script:DetectedWebPort = [int]$Matches[1] }
+        Write-Ok 'Servidor da API local iniciado'
+    } else { Write-Aviso 'Servidor local levou mais tempo para subir; validando na próxima etapa.' }
 
     if ($useClaude) {
         $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('integrate-claude', '--json')
@@ -986,7 +1052,7 @@ if ($NoLaunch) {
 
 # --- 10/10 Validacao final ao vivo -----------------------------------------
 Write-Step -Number 10 -Total $script:TotalSteps -Title 'Validação final ao vivo'
-$webPort = 50998
+$webPort = if ($script:DetectedWebPort) { [int]$script:DetectedWebPort } else { 50998 }
 $liveStatus = $null
 if (-not $NoLaunch) {
     $liveStatus = Wait-LocalApiReady -WebPort $webPort -TimeoutSeconds 10
@@ -994,6 +1060,13 @@ if (-not $NoLaunch) {
 if (-not $liveStatus) {
     $res = Invoke-PluginCli -PythonExe $pythonExe -SourceRoot $InstallDir -DataDirectory $DataDir -CliArgs @('status', '--json')
     if ($res.Out) { try { $liveStatus = $res.Out | ConvertFrom-Json } catch { } }
+    if ($liveStatus -and $liveStatus.web_port -and [int]$liveStatus.web_port -ne $webPort) {
+        $webPort = [int]$liveStatus.web_port
+        if (-not $NoLaunch) {
+            $retryLive = Wait-LocalApiReady -WebPort $webPort -TimeoutSeconds 6
+            if ($retryLive) { $liveStatus = $retryLive }
+        }
+    }
 }
 if ($liveStatus -and $liveStatus.web_port) { $webPort = [int]$liveStatus.web_port }
 

@@ -154,6 +154,35 @@ class LinuxSystemdAndOpenCodeV2Tests(unittest.TestCase):
         self.assertIn("systemd/user/antigravity-plugin.service", text)
         self.assertIn("sync-agents", text)
 
+    def test_make_server_falls_back_when_preferred_port_is_occupied_by_other_app(self):
+        import socket
+        from antigravity_plugin import proxy_manager
+
+        blocker = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        blocker.bind(("127.0.0.1", 0))
+        blocker.listen(1)
+        busy_port = int(blocker.getsockname()[1])
+        free_probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        free_probe.bind(("127.0.0.1", 0))
+        fallback_port = int(free_probe.getsockname()[1])
+        free_probe.close()
+
+        try:
+            db.set_setting("web_port", str(busy_port), "test")
+            with mock.patch.object(proxy_manager, "WEB_PORT_CANDIDATES", (busy_port, fallback_port)), \
+                 mock.patch.object(proxy_manager, "prewarm_service_status", return_value=None), \
+                 mock.patch.object(proxy_manager, "write_addon_models", return_value=None):
+                self.assertFalse(server.is_serving(busy_port))
+                httpd = server.make_server("127.0.0.1", busy_port)
+                try:
+                    bound = int(httpd.server_address[1])
+                    self.assertEqual(bound, fallback_port)
+                    self.assertEqual(proxy_manager.get_web_port(), fallback_port)
+                finally:
+                    httpd.server_close()
+        finally:
+            blocker.close()
+
 
 if __name__ == "__main__":
     unittest.main()
